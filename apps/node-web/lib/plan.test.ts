@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attemptLabel, attemptsToShow, blockedReason, candidateLabel, checkTally, heldState, isWorkCard, leftLines, ledgerSummary, missionView, planProgress, requirementBadge, stepBadges, stepKindLine, stepName, stepRequirements, strengthWords, verdictLabel } from "./plan";
+import { attemptLabel, attemptsToShow, blockedReason, candidateLabel, checkTally, heldState, isWorkCard, leftLines, ledgerSummary, missionView, planAsks, planNote, planProgress, requirementBadge, stepBadges, stepKindLine, stepName, stepRequirements, strengthWords, verdictLabel } from "./plan";
 import type { PlanStep } from "./types";
 
 const step = (id: string, extra: Partial<PlanStep> = {}): PlanStep => ({
@@ -135,4 +135,24 @@ test("reports v2: partial, uncertain and stopped hold the steps after them, and 
   assert.equal(strengthWords("A"), "Evidence A: made and measured now");
   assert.equal(strengthWords("C"), "Evidence C: from memory");
   assert.equal(strengthWords(undefined), null);
+});
+
+test("the lead's note shows its latest line while the plan runs, and nothing without one", () => {
+  assert.deepEqual(planNote({ status: "running", note: { text: "Change taken:  tests first.\n", at: "2026-11-29T10:00:00Z" } }), { text: "Change taken: tests first.", at: "2026-11-29T10:00:00Z" });
+  assert.equal(planNote({ status: "running" }), null, "an older Ensemble sends no note");
+  assert.equal(planNote({ status: "running", note: { text: "  ", at: "2026-11-29T10:00:00Z" } }), null);
+  assert.equal(planNote({ status: "succeeded", note: { text: "Waiting for Studio to come back online.", at: "2026-11-29T10:00:00Z" } }), null, "an ended plan's last note is stale");
+});
+
+test("a plan's questions: those waiting, those answered, and the steps that wait on one", () => {
+  const card = (id: string, seq: number, status: string, stepId?: string) => ({ id, seq, kind: "approval" as const, createdAt: `2026-11-29T10:00:0${seq}Z`, data: { type: "run_decision", status, ...(stepId ? { plan: { id: "p", step: stepId } } : {}) } });
+  const asks = planAsks([
+    card("late", 4, "pending", "s2"),
+    { id: "run", seq: 1, kind: "run" as const, createdAt: "2026-11-29T10:00:01Z", data: { status: "running" } },
+    card("first", 2, "pending"),
+    card("done", 3, "answered", "s1"),
+  ]);
+  assert.deepEqual(asks.open, ["first", "late"]);
+  assert.deepEqual(asks.settled, ["done"]);
+  assert.deepEqual([...asks.stepsAsking], ["s2"]);
 });

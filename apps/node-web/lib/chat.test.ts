@@ -8,6 +8,7 @@ import {
   highlightParts,
   inTimeline,
   keepOlder,
+  planHolders,
   matchesAuthor,
   mentionsMe,
   messagePreview,
@@ -142,9 +143,33 @@ test("a message with only files previews as its files", () => {
   assert.equal(messagePreview({ authorKind: "human", body: "", data: { media } }), "", "only a node's message carries media");
 });
 
-test("a plan step's run card shows in its plan, but a question to its owner always shows in the chat", () => {
+test("a plan step's run card shows in its plan; a question to its owner shows there only when that plan's card holds it", () => {
   assert.equal(inTimeline({ planId: null, kind: "text" }), true);
   assert.equal(inTimeline({ planId: "plan-1", kind: "run" }), false);
-  assert.equal(inTimeline({ planId: "plan-1", kind: "approval" }), true);
+  assert.equal(inTimeline({ planId: "plan-1", kind: "approval" }), true, "no plan card shown: the question stays in the chat");
+  assert.equal(inTimeline({ planId: "plan-1", kind: "approval" }, new Set(["plan-1"])), false, "inside its plan's card, not a member's row in the chat");
+  assert.equal(inTimeline({ planId: "plan-2", kind: "approval" }, new Set(["plan-1"])), true, "its plan's card is not loaded: never missed");
+  assert.equal(inTimeline({ planId: null, kind: "approval" }, new Set(["plan-1"])), true, "an older Ensemble's card without a plan stays as it was");
   assert.equal(inTimeline({ kind: "plan" }), true);
+});
+
+test("a crew's plan card holds its cards; a node's own work card does not", () => {
+  const steps = (count: number) => Array.from({ length: count }, (_, at) => ({ id: `s${at}` }));
+  const list = [
+    { id: "crew-plan", kind: "plan" as const, data: { type: "plan", kind: "plan", steps: steps(3) } },
+    { id: "old-plan", kind: "plan" as const, data: { type: "plan", steps: steps(1) } },
+    { id: "work", kind: "plan" as const, data: { type: "plan", kind: "self", steps: steps(1) } },
+    { id: "text", kind: "text" as const, data: {} },
+  ];
+  assert.deepEqual([...planHolders(list)].sort(), ["crew-plan", "old-plan"]);
+});
+
+test("the New divider skips what the unread count skips: status lines and cards inside a plan card", () => {
+  const list = [
+    { id: "a", seq: 5, authorKind: "system" as const, authorAccountId: "x", kind: "status" as const },
+    { id: "b", seq: 6, authorKind: "node" as const, authorAccountId: "me", kind: "approval" as const, planId: "plan-1" },
+    { id: "c", seq: 7, authorKind: "node" as const, authorAccountId: "me", kind: "plan" as const },
+  ];
+  assert.equal(firstUnread(list, 4, "me"), "c");
+  assert.equal(firstUnread(list.slice(0, 2), 4, "me"), null);
 });

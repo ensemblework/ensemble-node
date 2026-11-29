@@ -1,4 +1,4 @@
-import { inTimeline } from "./chat";
+import { countsUnread } from "./chat";
 import type { Message, Room, RoomKind, Run } from "./types";
 
 export type ConversationFilter = "all" | "unread" | "groups";
@@ -44,14 +44,15 @@ export function recentConversations(rooms: readonly Room[], filter: Conversation
 
 /** Reactions and old message edits change their preview, never the conversation's position or count. */
 export function roomWithMessage(room: Room, message: Message, meId: string): Room {
-  // A plan step's run card is shown inside its plan card: no preview, no unread.
-  if (!inTimeline(message)) return room;
+  // A plan's card (a step's run, a question to me) is shown inside its plan card: no preview, no unread, as Ensemble counts.
+  if (message.planId) return room;
   const same = room.last?.id === message.id || Boolean(message.clientId && room.last?.clientId === message.clientId);
   const pending = Boolean(message.sending || message.failed);
   const newer = !pending && message.seq > room.lastSeq;
   if (!same && !pending && !newer) return room;
   const last = newer && !same && room.last?.sending && Date.parse(room.last.createdAt) > Date.parse(message.createdAt) ? room.last : message;
-  const counts = newer && !same && !(message.authorKind === "human" && message.authorAccountId === meId) ? 1 : 0;
+  // A status line (joined, stopped, a reminder) moves the preview but is not news.
+  const counts = newer && !same && countsUnread(message, meId) ? 1 : 0;
   // A room with other people counts each tab on its own: My crew's private messages, the Room's public ones.
   const tabs = room.kind === "room" && (typeof room.unreadRoom === "number" || typeof room.unreadCrew === "number") ? (message.private ? { unreadCrew: (room.unreadCrew ?? 0) + counts } : { unreadRoom: (room.unreadRoom ?? 0) + counts }) : {};
   return {

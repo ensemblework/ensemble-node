@@ -2,6 +2,7 @@
 import { messageFiles } from "./attachments";
 import { readableBody } from "./entity-text";
 import { evidenceCount, mediaItems } from "./evidence";
+import { isWorkCard } from "./plan";
 import type { Message, MessageFile, ReplyTo } from "./types";
 import { wireQuotes, type FileQuote, type FileTarget } from "./original-files";
 
@@ -19,11 +20,20 @@ export function matchesAuthor(message: Pick<Message, "authorKind">, author: "all
 }
 
 /**
- * Whether a message shows in the conversation's timeline. A plan step's run card shows inside its plan's
- * card instead; a question to its owner (an approval card) always shows in the chat, plan step or not,
- * so it can be answered where the node is talking.
+ * The plans whose card holds their own cards: a crew's plan card in this list (not a node's own work card,
+ * which stays one compact block). Its approval cards are answered inside it.
  */
-export const inTimeline = (message: Pick<Message, "planId" | "kind">): boolean => !message.planId || message.kind === "approval";
+export function planHolders(list: ReadonlyArray<Pick<Message, "id" | "kind" | "data">>): Set<string> {
+  return new Set(list.filter((row) => row.kind === "plan" && !isWorkCard({ kind: row.data?.kind, steps: Array.isArray(row.data?.steps) ? row.data.steps : [] })).map((row) => row.id));
+}
+
+/**
+ * Whether a message shows in the conversation's timeline. A plan step's run card shows inside its plan's
+ * card instead, and so does a question to its owner (an approval card) when that plan's card is shown
+ * (`holders`, from `planHolders`). Without its plan's card (not loaded, a work card, or an older Ensemble
+ * that leaves the plan out) the question stays in the chat, so it is never missed.
+ */
+export const inTimeline = (message: Pick<Message, "planId" | "kind">, holders?: ReadonlySet<string>): boolean => !message.planId || (message.kind === "approval" && !holders?.has(message.planId));
 
 export function mentionsMe(message: Pick<Message, "mentions">, meId: string): boolean {
   return (message.mentions ?? []).some((row) => row.kind === "human" && row.id === meId);
@@ -79,9 +89,13 @@ export function dayLabel(iso: string, now = Date.now()): string {
   return date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
 }
 
-/** The first message someone else wrote after what I had read, for the "New" divider. */
-export function firstUnread(list: ReadonlyArray<Pick<Message, "id" | "seq" | "authorKind" | "authorAccountId" | "kind">>, readSeq: number, meId: string): string | null {
-  const hit = list.find((row) => row.seq > readSeq && row.kind !== "status" && !(row.authorKind === "human" && row.authorAccountId === meId));
+/** Whether a message counts as unread news, as Ensemble counts it: not my own, not a status line, not a card of a plan (it is in the plan's card). */
+export const countsUnread = (message: Pick<Message, "authorKind" | "authorAccountId" | "kind" | "planId">, meId: string): boolean =>
+  message.kind !== "status" && !message.planId && !(message.authorKind === "human" && message.authorAccountId === meId);
+
+/** The first message someone else wrote after what I had read, for the "New" divider: the first one the unread count counts. */
+export function firstUnread(list: ReadonlyArray<Pick<Message, "id" | "seq" | "authorKind" | "authorAccountId" | "kind" | "planId">>, readSeq: number, meId: string): string | null {
+  const hit = list.find((row) => row.seq > readSeq && countsUnread(row, meId));
   return hit?.id ?? null;
 }
 

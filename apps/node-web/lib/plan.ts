@@ -4,7 +4,8 @@
  * attempts and the requirements ledger. Plans made before outcomes existed (contract 1, status
  * "done") read the same way with what they have.
  */
-import type { Attempt, Candidate, Check, MissionStatus, PlanData, PlanStep, Requirement, RequirementStatus, StepOutcome } from "./types";
+import { cardOpen } from "./checkpoints";
+import type { Attempt, Candidate, Check, Message, MissionStatus, PlanData, PlanNote, PlanStep, Requirement, RequirementStatus, StepOutcome } from "./types";
 
 export type Tone = "muted" | "accent" | "ok" | "warn" | "danger";
 export type Badge = { label: string; tone: Tone };
@@ -229,4 +230,26 @@ export function leftLines(report: { remaining?: unknown; ownerDecision?: unknown
   const remaining = Array.isArray(report?.remaining) ? report.remaining.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()) : [];
   const decision = typeof report?.ownerDecision === "string" && report.ownerDecision.trim() ? report.ownerDecision.trim() : null;
   return [remaining.length ? `Left to do: ${remaining.join("; ")}` : null, decision ? `Needs you: ${decision}` : null].filter((line): line is string => Boolean(line));
+}
+
+/**
+ * The lead's note on its card (`data.note`, the latest only): shown while the plan runs, since a note such
+ * as "Waiting for Studio to come back online." stays on the mission after it ends. Null when there is none.
+ */
+export function planNote(plan: Pick<PlanData, "note" | "status">): PlanNote | null {
+  const note = plan.note;
+  if (!note || typeof note.text !== "string" || !note.text.trim() || !missionView(plan.status).live) return null;
+  return { text: note.text.replace(/\s+/g, " ").trim(), at: typeof note.at === "string" ? note.at : "" };
+}
+
+/**
+ * A plan's questions to its owner (its approval cards), shown inside its card, oldest first: those that wait
+ * (`open`, the "Needs you" row) and those answered (`settled`, folded into checkpoints). `stepsAsking` are the
+ * steps with a question waiting, for their row's mark.
+ */
+export function planAsks(cards: readonly Pick<Message, "id" | "kind" | "data" | "createdAt" | "seq">[]): { open: string[]; settled: string[]; stepsAsking: Set<string> } {
+  const asks = cards.filter((row) => row.kind === "approval").sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.seq - b.seq);
+  const open = asks.filter((row) => cardOpen(row.data));
+  const stepsAsking = new Set(open.map((row) => (typeof row.data?.plan?.step === "string" ? row.data.plan.step : null)).filter((step): step is string => Boolean(step)));
+  return { open: open.map((row) => row.id), settled: asks.filter((row) => !cardOpen(row.data)).map((row) => row.id), stepsAsking };
 }

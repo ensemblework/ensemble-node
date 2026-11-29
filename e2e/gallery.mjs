@@ -16,7 +16,7 @@ const WEB = process.env.NODE_WEB ?? "http://localhost:3392";
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(WEB).hostname), "Use an isolated local Node server.");
 const shots = process.env.NODE_CHAT_SHOTS ?? "/tmp/node-gallery";
 mkdirSync(shots, { recursive: true });
-const scenes = (process.env.NODE_GALLERY ?? "crew,panel,dm,room,home,collapsed,settings").split(",");
+const scenes = (process.env.NODE_GALLERY ?? "crew,panel,dm,room,home,collapsed,settings,pages").split(",");
 const widths = (process.env.NODE_GALLERY_WIDTHS ?? "1440,390").split(",").map(Number);
 const themes = (process.env.NODE_GALLERY_THEMES ?? "dark,light").split(",");
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
@@ -151,6 +151,8 @@ async function open(width, theme) {
     if (path === "/api/settings") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false } }, connectors: [] });
     if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25000000 } });
     if (path === "/api/node/routines") return json({ routines: [] });
+    if (path === "/api/node/sessions") return json({ sessions: [] });
+    if (/^\/api\/node\/sessions\/[^/]+$/.test(path)) return json({ session: null }, 404);
     if (path.endsWith("/memory")) return json({ memories: [] });
     const file = /^\/api\/node\/evidence\/([^/]+)/.exec(path) ?? /\/files\/([^/]+)/.exec(path);
     if (file && FILES[file[1]]) return route.fulfill({ body: FILES[file[1]].body, headers: { ...headers, "content-type": FILES[file[1]].type } });
@@ -231,6 +233,12 @@ try {
       await page.locator(".chat-timeline").waitFor();
       await page.getByRole("button", { name: "Scout's settings" }).first().click();
       await shoot("settings");
+    }
+    if (scenes.includes("pages")) {
+      for (const [name, path] of [["page-new", "/new"], ["page-settings", "/settings"], ["page-sessions", "/sessions"], ["page-routines", "/routines"], ["page-connections", "/connections"]]) {
+        await page.goto(`${WEB}${path}`);
+        await shoot(name);
+      }
     }
     if (unexpected.size) console.log(`unmocked (${width} ${theme}): ${[...unexpected].join(", ")}`);
     await context.close();

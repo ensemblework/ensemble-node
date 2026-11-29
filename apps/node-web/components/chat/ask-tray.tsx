@@ -55,7 +55,7 @@ export function AskTray({ asks, ctx, nodes, current, onCurrent }: { asks: Messag
   const go = (step: number) => onCurrent(asks[(index + step + asks.length) % asks.length]!.id);
   return (
     <section aria-label="Questions for you" data-ask-tray className="ask-tray mx-auto mb-2 w-full max-w-[800px] px-3 md:px-6">
-      <div className="overflow-hidden rounded-[20px] bg-panel shadow-[inset_0_0_0_1px_rgb(var(--warn)/.38),0_10px_30px_-14px_rgb(0_0_0/.55)]">
+      <div className="overflow-hidden rounded-[20px] bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line)),0_10px_30px_-14px_rgb(0_0_0/.55)]">
         <div className="flex h-10 items-center gap-2 pl-3.5 pr-1.5">
           <span className="needs-you-dot" aria-hidden />
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px]">

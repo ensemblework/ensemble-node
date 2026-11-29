@@ -158,7 +158,7 @@ export function HelperThreadChip({ thread }: { thread: HelperThread }) {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={id}
-        className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs text-muted transition hover:border-muted hover:text-ink ${thread.originPrivate ? "border-private/30 bg-private/5" : "border-line bg-bg"}`}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs text-muted transition hover:border-muted hover:text-ink ${thread.originPrivate ? "border-transparent bg-private/10" : "border-line bg-bg"}`}
       >
         {thread.helper ? <NodeAvatar node={thread.helper} size={16} thinking={working} /> : <MessagesSquare size={13} aria-hidden />}
         <span className="min-w-0 truncate">{threadLabel(thread, working)}</span>

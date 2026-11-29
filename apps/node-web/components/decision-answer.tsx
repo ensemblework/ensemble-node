@@ -81,7 +81,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
       <div className="space-y-2">
         <ul className="flex flex-wrap gap-1.5">
           {(decision.detail?.options ?? []).map((option) => (
-            <li key={option} className={`rounded-lg border px-2 py-1 ${text} ${option === decision.detail?.recommended ? "border-accent/60 text-accent" : "border-line"}`}>
+            <li key={option} className={`rounded-lg border px-2 py-1 ${text} ${option === decision.detail?.recommended ? "border-transparent text-accent" : "border-line"}`}>
               {option}
               {option === decision.detail?.recommended ? " · suggested" : ""}
             </li>
@@ -102,7 +102,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
     );
   } else if (confirming) {
     body = (
-      <div className="space-y-2 rounded-xl border border-danger/40 bg-danger/5 p-3" role="alertdialog" aria-label="Confirm">
+      <div className="space-y-2 rounded-xl border border-transparent bg-danger/10 p-3" role="alertdialog" aria-label="Confirm">
         <p className={`flex items-start gap-2 ${text}`}>
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" />
           <span>
@@ -131,7 +131,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
                   type="button"
                   disabled={Boolean(busy)}
                   onClick={() => allow(`option:${option}`, false, option)}
-                  className={`grid w-full grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-left ${text} transition hover:bg-raised disabled:opacity-50 ${option === view.recommended ? "border-accent/60" : "border-line"}`}
+                  className={`grid w-full grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-left ${text} transition hover:bg-raised disabled:opacity-50 ${option === view.recommended ? "border-transparent" : "border-line"}`}
                 >
                   <span className="mt-px w-4 shrink-0 font-mono text-[11px] text-muted" aria-hidden>
                     {String.fromCharCode(65 + index)}

@@ -27,7 +27,7 @@ export function ModeChoice({ value, onChange, name }: { value: WorkMode; onChang
     <fieldset className="space-y-1.5">
       <legend className="mb-1 text-xs font-medium text-muted">How should it run?</legend>
       {WORK_MODES.map((mode) => (
-        <label key={mode.id} className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 text-sm transition ${value === mode.id ? "border-accent/60 bg-accent/5" : "border-line bg-bg/60 hover:border-muted"}`}>
+        <label key={mode.id} className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 text-sm transition ${value === mode.id ? "border-transparent bg-accent/10" : "border-line bg-bg/60 hover:border-muted"}`}>
           <input type="radio" name={name} className="mt-1 accent-[rgb(var(--accent))]" checked={value === mode.id} onChange={() => onChange(mode.id)} />
           <span className="min-w-0">
             <span className="block font-medium">
@@ -135,7 +135,7 @@ const SUBJECT_ICON = { task: CheckSquare, page: FileText, message: MessageSquare
 /** Where a subject of the room's space opens: in Ensemble, in that space; a room message, here. */
 function SubjectChip({ subject, ctx }: { subject: EventSubject; ctx: MessageContext }) {
   const Icon = SUBJECT_ICON[subject.kind];
-  const style = "inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:border-accent";
+  const style = "inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:bg-ink/[.04]";
   if (subject.kind === "message") {
     return (
       <button type="button" className={style} onClick={() => ctx.onJump(subject.id)}>
@@ -285,7 +285,7 @@ export function DigestCard({ message, ctx }: { message: Message; ctx: MessageCon
   const sections = digestSections(message.data.items);
   const since = typeof message.data.since === "string" ? message.data.since : null;
   return (
-    <div className="rounded-2xl border border-private/30 bg-private/5 px-3 py-2.5" data-digest>
+    <div className="rounded-2xl border border-transparent bg-private/10 px-3 py-2.5" data-digest>
       <p className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
         <Inbox size={13} className="text-private" aria-hidden />
         <span className="font-medium text-ink/80">{digestTitle(message.data.reason)}</span>
@@ -298,7 +298,7 @@ export function DigestCard({ message, ctx }: { message: Message; ctx: MessageCon
             {open ? "Hide the details" : "Everything it gathered"}
           </button>
           {open ? (
-            <div className="mt-2 space-y-2 border-t border-private/20 pt-2">
+            <div className="mt-2 space-y-2 border-t border-transparent pt-2">
               {sections.map((section) => (
                 <DigestList key={section.id} section={section} ctx={ctx} />
               ))}
@@ -323,7 +323,7 @@ export function ResultFacts({ data, messageId }: { data: ResultData & { media?: 
       <EvidenceGallery items={media} messageId={messageId} label="Media" />
       {taskId ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 hover:border-accent">
+          <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 hover:bg-ink/[.04]">
             <CheckSquare size={12} className="shrink-0 text-muted" aria-hidden /> <span className="truncate">{task?.title ?? "The task"}</span>
             <ExternalLink size={10} className="shrink-0 text-muted" aria-hidden />
           </External>

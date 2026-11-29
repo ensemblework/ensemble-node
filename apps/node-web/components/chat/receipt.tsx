@@ -44,7 +44,7 @@ export function WorkReceipt({ message, selected, onOpen, asking = false }: { mes
   return (
     <button type="button" onClick={onOpen} aria-current={selected ? "true" : undefined} aria-label={`Open the ${kind.toLowerCase()}: ${title}. ${label}${progress && progress.total > 1 ? `, ${progress.done} of ${progress.total} done` : ""}`}
       data-work-receipt={message.id}
-      className={`work-receipt group/receipt flex min-h-12 w-full max-w-[560px] items-center gap-3 rounded-[16px] px-3.5 py-2 text-left transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[.99] ${selected ? "bg-raised shadow-[inset_0_0_0_1.5px_rgb(var(--ink)/.28)]" : "bg-bubble/70 shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:bg-bubble"}`}>
+      className={`work-receipt group/receipt flex min-h-12 w-full max-w-[560px] items-center gap-3 rounded-[16px] px-3.5 py-2 text-left transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[.99] ${selected ? "bg-raised shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-bubble/70 shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:bg-bubble"}`}>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-ink/[.06]">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[11.5px] leading-4 text-faint">{kind}{progress && progress.total > 1 ? ` · ${progress.done} of ${progress.total} done` : ""}</span>

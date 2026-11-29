@@ -56,7 +56,7 @@ import { NodeAvatar } from "./node-avatar";
 import { Button, Drawer, Field, Input, Notice, Pill, Segmented, Spinner, Textarea } from "./ui";
 
 const TRIGGER_ICON = { schedule: CalendarClock, event: Zap, webhook: Webhook } as const;
-const SELECT = "rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent";
+const SELECT = "rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30";
 
 /** "5m ago", "just now", or the day for older ones. */
 function pastText(iso: string | null | undefined): string {
@@ -111,7 +111,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 export function TokenPanel({ routine, token, onDone }: { routine: Routine; token: string; onDone: () => void }) {
   const url = hookUrl(routine);
   return (
-    <section aria-label="Webhook token" className="mt-2 space-y-3 rounded-xl border border-warn/40 bg-warn/5 p-3">
+    <section aria-label="Webhook token" className="mt-2 space-y-3 rounded-xl border border-transparent bg-warn/10 p-3">
       <p className="flex items-start gap-2 text-sm font-medium">
         <KeyRound size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden />
         Copy the token now. You will not see it again.
@@ -143,7 +143,7 @@ function RoutineSwitch({ routine, busy, onToggle }: { routine: Routine; busy: bo
       className="inline-flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-muted transition hover:text-ink disabled:opacity-50"
     >
       <span aria-hidden>{active ? "Active" : "Paused"}</span>
-      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${active ? "border-accent bg-accent" : "border-line bg-raised"}`} aria-hidden>
+      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${active ? "border-transparent bg-accent" : "border-line bg-raised"}`} aria-hidden>
         <span className={`inline-block h-3.5 w-3.5 rounded-full shadow transition ${active ? "translate-x-[17px] bg-accent-ink" : "translate-x-0.5 bg-muted"}`} />
       </span>
     </button>
@@ -245,7 +245,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
     void act("token", async () => setToken(await actions.newToken(routine)));
   };
   return (
-    <article id={`routine-${routine.id}`} aria-labelledby={titleId} className={`scroll-mt-6 rounded-2xl border bg-panel p-3.5 transition ${highlight ? "border-accent ring-2 ring-accent/40" : "border-line"}`}>
+    <article id={`routine-${routine.id}`} aria-labelledby={titleId} className={`scroll-mt-6 rounded-2xl border bg-panel p-3.5 transition ${highlight ? "border-transparent" : "border-line"}`}>
       <div className="flex items-start gap-2.5">
         <Icon size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
         <div className="min-w-0 flex-1">
@@ -310,7 +310,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
                 aria-expanded={history}
                 aria-controls={historyId}
                 onClick={() => setHistory(!history)}
-                className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+                className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40"
               >
                 <ChevronRight size={13} className={`shrink-0 transition-transform ${history ? "rotate-90" : ""}`} aria-hidden />
                 <History size={14} className="shrink-0" aria-hidden />
@@ -586,7 +586,7 @@ function EventFields({ formId, draft, set, problems }: { formId: string; draft: 
           {actions.map((row) => {
             const on = event.actions.includes(row.id);
             return (
-              <label key={row.id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-accent/60 bg-accent/5" : "border-line"}`}>
+              <label key={row.id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-transparent bg-accent/10" : "border-line"}`}>
                 <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={on} onChange={(change_) => change({ actions: change_.target.checked ? [...event.actions, row.id] : event.actions.filter((action) => action !== row.id) })} />
                 {row.label}
               </label>

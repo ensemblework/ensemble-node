@@ -201,7 +201,7 @@ export function timeLabel(value: string): string {
 type Look = "field" | "inline";
 
 const TRIGGER: Record<Look, string> = {
-  field: "flex w-full min-w-0 items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-left text-sm outline-none transition focus-visible:border-accent",
+  field: "flex w-full min-w-0 items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-left text-sm outline-none transition focus-visible:border-ink/30",
   inline: "-mx-1.5 inline-flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-sm hover:bg-raised",
 };
 
@@ -384,7 +384,7 @@ export function DateInput({ value, onChange, label, placeholder = "Pick a date",
             aria-describedby={describedBy}
             disabled={disabled}
             onClick={toggle}
-            className={cx(TRIGGER[look], "dp-trigger", invalid && "border-danger")}
+            className={cx(TRIGGER[look], "dp-trigger", invalid && "border-transparent")}
             data-open={open || undefined}
           >
             <CalendarDays size={look === "inline" ? 13 : 14} className="dp-icon shrink-0" aria-hidden />

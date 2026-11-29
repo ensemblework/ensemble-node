@@ -354,7 +354,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
         </p>
       ) : null}
       {stale ? (
-        <p className="mx-3 mb-2 flex items-start gap-1.5 rounded-lg border border-warn/40 bg-warn/5 px-2 py-1.5 text-xs text-warn" role="note">
+        <p className="mx-3 mb-2 flex items-start gap-1.5 rounded-lg border border-transparent bg-warn/10 px-2 py-1.5 text-xs text-warn" role="note">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
           <span>{stale}</span>
         </p>

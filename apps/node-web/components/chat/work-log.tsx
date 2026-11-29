@@ -36,7 +36,7 @@ const MORE = 30;
 const NO_HANDLES: ReadonlySet<string> = new Set();
 
 const rowClass = "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left text-[13px] leading-snug";
-const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60";
+const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40";
 
 function Trailing({ status, ms }: { status: WorkEntry["status"] | "group"; ms: number | null }) {
   if (status === "running") return <Spinner className="h-3 w-3 shrink-0 text-accent" />;

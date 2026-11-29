@@ -90,7 +90,7 @@ export default function Landing() {
 
       <section className="relative z-10 mx-auto grid max-w-6xl gap-4 px-5 pb-20 sm:grid-cols-2 lg:grid-cols-4">
         {FEATURES.map(({ icon: Icon, title, body }) => (
-          <div key={title} className="card-frame/70 p-5">
+          <div key={title} className="card-frame p-5">
             <Icon className="mb-3 text-accent" size={22} />
             <h2 className="mb-1 font-semibold">{title}</h2>
             <p className="text-sm text-muted">{body}</p>

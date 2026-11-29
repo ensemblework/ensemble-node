@@ -165,7 +165,7 @@ export function NodeGlyph({ avatar, size = 16, className = "" }: { avatar?: Avat
   return <canvas ref={canvas} width={size} height={size} aria-hidden data-node-glyph className={`inline-block shrink-0 ${className}`} style={{ width: size, height: size }} />;
 }
 
-/** A node's colour as a CSS variable, for its name, mentions and rings (`.node-ink`, `.node-ring`). */
+/** A node's colour as a CSS variable, for its name and mentions (`.node-ink`). */
 export const nodeTint = (avatar?: Avatar | null) => ({ "--node": normalizeFace(avatar ?? DEFAULT_LOOK).color }) as CSSProperties;
 
 export const AVATAR_SHAPES = [...FACE_SHAPES] as Array<Exclude<Avatar["shape"], "puff" | "capsule">>;
@@ -192,7 +192,7 @@ const SHAPE_NAMES: Record<string, string> = {
 /** A colour's name in the picker, or its code for a colour outside the palette. */
 export const colorName = (color: string): string => COLOR_NAMES[color.toUpperCase()] ?? color.toUpperCase();
 
-const PICKED = "bg-raised outline outline-2 outline-offset-1 outline-ink";
+const PICKED = "bg-ink/[.12]";
 
 /**
  * The look of a node: its shape, colour and eyes, with a live preview. Used when creating a node, for
@@ -207,7 +207,7 @@ export function AppearancePicker({ value, onChange, preview = true, compact = fa
   return (
     <div className="flex items-start gap-3" data-appearance-picker>
       {preview ? (
-        <div className="shrink-0 rounded-2xl border border-line bg-bg p-1.5 sm:p-2" aria-hidden>
+        <div className="shrink-0 rounded-2xl bg-ink/[.04] p-1.5 sm:p-2" aria-hidden>
           <NodeAvatar avatar={value} size={compact ? 40 : 52} />
         </div>
       ) : null}
@@ -233,11 +233,13 @@ export function AppearancePicker({ value, onChange, preview = true, compact = fa
                   type="button"
                   title={colorName(color)}
                   onClick={() => onChange({ ...value, color })}
-                  className={`${compact ? "h-6 w-6" : "h-6 w-6 sm:h-7 sm:w-7"} rounded-full transition ${on ? "outline outline-2 outline-offset-2 outline-ink" : "hover:scale-110"}`}
+                  className={`${compact ? "h-6 w-6" : "h-6 w-6 sm:h-7 sm:w-7"} flex items-center justify-center rounded-full transition-transform duration-150 ease-out ${on ? "" : "hover:scale-110"}`}
                   style={{ background: color, boxShadow: `inset 0 0 0 1.5px ${avatarTones(color).edge}` }}
                   aria-label={colorName(color)}
                   aria-pressed={on}
-                />
+                >
+                  {on ? <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke={avatarTones(color).eyes} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg> : null}
+                </button>
               );
             })}
           </div>

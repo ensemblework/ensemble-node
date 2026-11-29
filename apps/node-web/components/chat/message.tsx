@@ -249,7 +249,7 @@ function Reactions({ message, ctx, mine }: { message: Message; ctx: MessageConte
           aria-label={`${row.emoji} ${row.count}: ${row.names}. ${row.mine ? "Take back yours" : "Add yours"}`}
           aria-pressed={row.mine}
           onClick={() => react.mutate({ message, emoji: row.emoji })}
-          className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-100 ${row.mine ? "bg-accent/[.16] text-ink shadow-[inset_0_0_0_1px_rgb(var(--accent)/.45)]" : "bg-raised text-muted shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:text-ink"}`}
+          className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-100 ${row.mine ? "bg-accent/[.22] text-ink" : "bg-raised text-muted shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:text-ink"}`}
         >
           <span className="text-sm leading-none">{row.emoji}</span>
           <span className="tabular-nums">{row.count}</span>
@@ -468,7 +468,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
     const type = message.data?.type;
     if (type === "status_cards" || type === "space_offer" || type === "digest" || type === "room_events") {
       return (
-        <div id={`m-${message.id}`} data-new-message={fresh || undefined} className={`chat-message mt-6 rounded-2xl transition ${highlighted ? "ring-2 ring-accent/70 ring-offset-2 ring-offset-bg" : ""}`}>
+        <div id={`m-${message.id}`} data-new-message={fresh || undefined} className={`chat-message mt-6 rounded-2xl transition ${highlighted ? "msg-highlight" : ""}`}>
           {type === "status_cards" ? (
             <StatusCardsMessage message={message} ctx={ctx} />
           ) : type === "space_offer" ? (
@@ -476,7 +476,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
           ) : type === "digest" ? (
             <DigestCard message={message} ctx={ctx} />
           ) : (
-            <div className="rounded-2xl border border-private/30 bg-private/5 px-3 py-2">
+            <div className="rounded-2xl border border-transparent bg-private/10 px-3 py-2">
               <RichText text={message.body} handles={ctx.handles} />
               <RoomEventsExtras message={message} ctx={ctx} />
             </div>
@@ -505,7 +505,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
   const deleted = isDeleted(message);
   const reply = message.data?.replyTo as ReplyTo | undefined;
   const pinned = ctx.pinned.has(message.id);
-  const ring = highlighted ? "ring-2 ring-accent/70 ring-offset-2 ring-offset-bg" : "";
+  const ring = highlighted ? "msg-highlight" : "";
 
   // GrokBot's bubbles: corners tighten to 6px on the sender's side where a group's bubbles join.
   const joined = (side: "l" | "r") => `${grouped ? `rounded-t${side}-md` : ""} ${tail ? "" : `rounded-b${side}-md`}`;

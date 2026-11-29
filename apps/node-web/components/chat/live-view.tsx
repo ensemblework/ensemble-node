@@ -55,7 +55,7 @@ export function LiveView({ jobId, enabled, onTakeOver }: { jobId: string; enable
         aria-expanded={large}
         aria-label={large ? "Show the live view smaller" : "Show the live view larger"}
         style={{ aspectRatio: frame.width && frame.height ? `${frame.width} / ${frame.height}` : "16 / 10" }}
-        className={`relative block shrink-0 overflow-hidden rounded-lg border border-line bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${large ? "w-full max-w-2xl" : "w-28 sm:w-36"}`}
+        className={`relative block shrink-0 overflow-hidden rounded-lg border border-line bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 ${large ? "w-full max-w-2xl" : "w-28 sm:w-36"}`}
       >
         <img src={frame.image} alt={title ? `Live view of ${title}` : "Live view of the agent's browser tab"} className="h-full w-full object-cover object-top" />
         <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded bg-black/65 px-1 py-px text-[10px] font-medium text-white">

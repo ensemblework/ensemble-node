@@ -766,7 +766,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       ) : null}
       <PinnedBar room={room} ctx={ctx} onAll={() => setPanel("pins")} />
       {filter !== "all" ? (
-        <div className="flex items-center justify-center gap-2 border-b border-line bg-accent/5 px-3 py-1.5 text-xs">
+        <div className="flex items-center justify-center gap-2 border-b border-line bg-accent/10 px-3 py-1.5 text-xs">
           <filterInfo.icon size={13} className="text-accent" /> Showing {filterInfo.label.toLowerCase()}
           <button type="button" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink" onClick={() => setFilter("all")}>
             <X size={12} /> Show everything

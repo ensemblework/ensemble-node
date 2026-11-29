@@ -24,7 +24,7 @@ import { RichText } from "./rich-text";
 /** What the agent was told: the packet Ensemble compiled for it (`data.told`, Markdown with its parts as small labels), scrolling inside the card. */
 export function ToldView({ told, handles, id }: { told: string; handles: ReadonlySet<string>; id?: string }) {
   return (
-    <div id={id} role="region" aria-label="What the agent was told" tabIndex={0} className="scroll-thin mt-1.5 max-h-80 overflow-auto rounded-lg bg-ink/[.035] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+    <div id={id} role="region" aria-label="What the agent was told" tabIndex={0} className="scroll-thin mt-1.5 max-h-80 overflow-auto rounded-lg bg-ink/[.035] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40">
       <RichText text={told} handles={handles} small kindLinks labelHeadings />
     </div>
   );
@@ -67,7 +67,7 @@ export function SettingsView({ settings }: { settings: RunSettings | null | unde
           {/* Phones: one block per setting; wider screens: a table. */}
           <dl className="divide-y divide-line/70 text-[11px] sm:hidden">
             {rows.map((row) => (
-              <div key={row.key} className={`px-2 py-1 ${row.mismatch ? "bg-warn/5" : ""}`}>
+              <div key={row.key} className={`px-2 py-1 ${row.mismatch ? "bg-warn/10" : ""}`}>
                 <dt className="inline-flex items-center gap-1 font-medium text-muted">
                   {row.mismatch ? <AlertTriangle size={11} className="text-warn" role="img" aria-label="Not as asked" /> : null}
                   {row.label}
@@ -109,7 +109,7 @@ export function SettingsView({ settings }: { settings: RunSettings | null | unde
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.key} className={`border-t border-line/70 ${row.mismatch ? "bg-warn/5" : ""}`}>
+                <tr key={row.key} className={`border-t border-line/70 ${row.mismatch ? "bg-warn/10" : ""}`}>
                   <th scope="row" className="whitespace-nowrap px-2 py-1 font-medium text-muted">
                     <span className="inline-flex items-center gap-1">
                       {row.mismatch ? <AlertTriangle size={11} className="text-warn" role="img" aria-label="Not as asked" /> : null}
@@ -149,7 +149,7 @@ function ActionForm({ mode, queued, busy, onSubmit, onCancel }: { mode: Mode; qu
   const id = useId();
   if (mode === "stop") {
     return (
-      <div className="mt-2 rounded-lg border border-danger/30 bg-danger/5 p-2" role="group" aria-label="Stop the run">
+      <div className="mt-2 rounded-lg border border-transparent bg-danger/10 p-2" role="group" aria-label="Stop the run">
         <p className="text-[13px]">Stop the run? The agent stops where it is; what it changed so far stays.</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {queued ? (
@@ -631,7 +631,7 @@ export function SessionPanel({
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex min-h-8 w-full items-center gap-2 rounded-md text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="flex min-h-8 w-full items-center gap-2 rounded-md text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
       >
         <ChevronRight size={13} className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
         <SquareTerminal size={13} className="shrink-0 text-muted sm:hidden" aria-hidden />

@@ -28,23 +28,37 @@ export function CopyButton({ text, label = "Copy", className = "" }: { text: str
       onClick={copy}
       aria-label={copied ? "Copied" : label}
       title={copied ? "Copied" : label}
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-raised hover:text-ink ${className}`}
+      className={`relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-ink/10 hover:text-ink ${className}`}
     >
-      {copied ? <Check size={13} className="text-ok" /> : <Copy size={13} />}
+      {/* Both icons stay mounted and cross-fade, so the tick never jumps in. */}
+      <Copy size={13} className={`copy-icon absolute ${copied ? "copy-icon-out" : ""}`} aria-hidden />
+      <Check size={13} className={`copy-icon absolute text-ok ${copied ? "" : "copy-icon-out"}`} aria-hidden />
     </button>
   );
 }
 
-/** A fenced code block: the language and a copy button above, the code scrolling sideways on a phone. */
+const DIFF_CLASS = { add: "bg-ok/[.12] text-ok", remove: "bg-danger/[.12] text-danger", hunk: "text-faint", same: "" } as const;
+
+/** A diff's lines by what they do: added, removed, a hunk header, or unchanged. */
+function diffLines(code: string) {
+  return code.split("\n").map((line): { line: string; kind: keyof typeof DIFF_CLASS } => ({ line, kind: line.startsWith("@@") ? "hunk" : line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "remove" : "same" }));
+}
+
+/** A fenced code block: the language and a copy button above, the code scrolling sideways on a phone. Diffs show added and removed lines. */
 export function CodeBlock({ code, lang }: { code: string; lang: string | null }) {
+  const diff = lang === "diff" || lang === "patch";
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-line bg-bg" data-language={lang ?? undefined}>
-      <div className="flex items-center justify-between gap-2 border-b border-line/60 py-0.5 pl-3 pr-1">
-        <span className="truncate font-mono text-[11px] text-muted">{lang ?? "text"}</span>
+    <div className="code-block min-w-0 overflow-hidden rounded-xl bg-bg shadow-[inset_0_0_0_1px_rgb(var(--line))]" data-language={lang ?? undefined}>
+      <div className="flex h-8 items-center justify-between gap-2 pl-3 pr-1">
+        <span className="truncate font-mono text-[11px] text-faint">{lang ?? "text"}</span>
         <CopyButton text={code} label="Copy code" />
       </div>
-      <pre className="scroll-thin overflow-x-auto p-3 font-mono text-xs leading-relaxed" tabIndex={0} aria-label={lang ? `${lang} code` : "Code"}>
-        <code className="whitespace-pre">{code}</code>
+      <pre className="scroll-thin overflow-x-auto px-3 pb-3 pt-0.5 font-mono text-[12.5px] leading-[1.6]" tabIndex={0} aria-label={lang ? `${lang} code` : "Code"}>
+        {diff ? (
+          <code className="block min-w-max whitespace-pre">
+            {diffLines(code).map((row, at) => <span key={at} className={`-mx-3 block px-3 ${DIFF_CLASS[row.kind]}`}>{row.line || " "}</span>)}
+          </code>
+        ) : <code className="whitespace-pre">{code}</code>}
       </pre>
     </div>
   );

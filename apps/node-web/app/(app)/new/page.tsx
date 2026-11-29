@@ -250,12 +250,12 @@ function CrewRow({
         {!made ? <ModelPicker variant="compact" label={`${label}'s model`} value={{ provider: row.provider, model: row.model }} onChange={(next) => onChange(next)} /> : null}
         <span>{templateName ? `from the ${templateName} template` : "blank node"}</span>
         {!made ? (
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 text-accent hover:underline">
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 link-quiet">
             <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /> {open ? "Hide look and instructions" : "Look and instructions"}
           </button>
         ) : null}
         {same ? (
-          <button type="button" className="text-accent hover:underline" onClick={() => onSwap(same)}>
+          <button type="button" className="link-quiet" onClick={() => onSwap(same)}>
             Use your {same.name} (@{same.slug}) instead
           </button>
         ) : null}

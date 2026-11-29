@@ -56,7 +56,7 @@ function InviteCard({ invite, boot }: { invite: IncomingInvite; boot: Bootstrap 
   };
 
   return (
-    <li className="rounded-2xl border border-line bg-panel p-4">
+    <li className="card-frame p-4">
       <div className="flex flex-wrap items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-muted">
           <Hash size={18} />

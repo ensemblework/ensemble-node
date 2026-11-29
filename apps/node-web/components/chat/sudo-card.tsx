@@ -67,7 +67,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
     <OwnerCard title={words.title} state={sudoState(data)}>
       <div className="space-y-2.5">
         <div className="rounded-lg border border-line bg-bg/80">
-          <p className="flex items-center gap-1.5 border-b border-line/70 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1.5 border-b border-line/70 px-2.5 py-1 text-[11px] font-medium text-muted">
             <TerminalSquare size={12} aria-hidden /> Command
           </p>
           <pre className="scroll-thin max-h-48 overflow-auto whitespace-pre-wrap break-all px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="The command">
@@ -93,7 +93,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
             </span>
           ) : null}
           {data.plan?.id ? (
-            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="text-accent hover:underline">
+            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="link-quiet">
               For a step of the plan
             </button>
           ) : null}

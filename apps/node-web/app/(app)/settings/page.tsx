@@ -113,7 +113,7 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:px-8">
         <h1 className="text-2xl font-semibold">Settings</h1>
 
-        <section className="space-y-3 rounded-2xl border border-line bg-panel p-5">
+        <section className="space-y-3 card-frame p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <PersonAvatar name={me.name || me.email} size={44} />
@@ -122,7 +122,7 @@ export default function SettingsPage() {
                 <div className="text-sm text-muted">{me.email}</div>
               </div>
             </div>
-            <External href={ENSEMBLE_LINKS.account} icon className="text-sm text-accent hover:underline">
+            <External href={ENSEMBLE_LINKS.account} icon className="text-sm link-quiet">
               Ensemble account
             </External>
           </div>
@@ -131,15 +131,15 @@ export default function SettingsPage() {
 
         <AppearanceSettings />
 
-        <section className="space-y-3 rounded-2xl border border-line bg-panel p-5">
+        <section className="space-y-3 card-frame p-5">
           <h2 className="font-semibold">Credits</h2>
           <CreditsMeter credits={credits} />
-          <External href={ENSEMBLE_LINKS.metrics} icon className="text-sm text-accent hover:underline">
+          <External href={ENSEMBLE_LINKS.metrics} icon className="text-sm link-quiet">
             Usage by model and purpose
           </External>
         </section>
 
-        <nav className="overflow-hidden rounded-2xl border border-line bg-panel" aria-label="More settings">
+        <nav className="overflow-hidden card-frame" aria-label="More settings">
           {places.map(([href, label, Icon, hint]) => (
             <Link key={href} href={href} className="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0 hover:bg-raised/60">
               <Icon size={18} className="shrink-0 text-accent" />
@@ -167,7 +167,7 @@ export default function SettingsPage() {
             <DeviceList devices={list} />
           )}
           <PairComputer paired={list.length > 0 || computers.length > 0} />
-          <div className="rounded-2xl border border-line bg-panel p-5">
+          <div className="card-frame p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
               <Globe size={16} className="text-accent" aria-hidden /> Browsing
             </h3>
@@ -175,7 +175,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="space-y-2 rounded-2xl border border-line bg-panel p-5 text-sm">
+        <section className="space-y-2 card-frame p-5 text-sm">
           <h2 className="font-semibold">In Ensemble</h2>
           <p className="text-muted">Your nodes use the same workspace, write policy, run profiles and connected apps as the Ensemble assistant.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -187,7 +187,7 @@ export default function SettingsPage() {
                 ["Board", ENSEMBLE_LINKS.board],
               ] as const
             ).map(([label, href]) => (
-              <External key={href} href={href} icon className="text-accent hover:underline">
+              <External key={href} href={href} icon className="link-quiet">
                 {label}
               </External>
             ))}

@@ -432,7 +432,7 @@ export function TakeoverView({
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             {!terminal && page?.popup ? (
-              <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent" data-remote-popup title="A window the page opened">
+              <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-1.5 py-px text-[10px] font-medium text-accent" data-remote-popup title="A window the page opened">
                 Popup
               </span>
             ) : null}

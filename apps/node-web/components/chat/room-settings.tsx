@@ -567,7 +567,7 @@ export function RoomSettings({
             {seats <= 0 ? (
               <p className="text-xs text-muted">
                 This room is full for your limit.{" "}
-                <External href={ENSEMBLE_LINKS.sharing} icon className="text-accent hover:underline">
+                <External href={ENSEMBLE_LINKS.sharing} icon className="link-quiet">
                   Raise it in Ensemble&apos;s Settings › Sharing
                 </External>
               </p>

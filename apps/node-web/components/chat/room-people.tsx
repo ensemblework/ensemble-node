@@ -110,7 +110,7 @@ function ShareableItems({ roomId, open }: { roomId: string; open: boolean }) {
         <p className="text-sm text-muted">Nothing yet.</p>
       )}
       {adding ? (
-        <div className="space-y-1.5 rounded-xl border border-line bg-bg/60 p-2.5">
+        <div className="space-y-1.5 rounded-xl bg-ink/[.035] p-2.5">
           <div className="flex items-center gap-2">
             <Search size={14} className="shrink-0 text-muted" aria-hidden />
             <Input autoFocus aria-label="Find a page, task or file" placeholder="Find a page, task or file" value={q} onChange={(event) => setQ(event.target.value)} className="search-field py-1.5" />
@@ -232,7 +232,7 @@ export function TrustSheet({ room, meId, open, onClose }: { room: Room; meId: st
                   const own = draft === null ? [] : draft ? ["changed"] : ownSettings(person.overrides);
                   const open_ = editing === person.accountId;
                   return (
-                    <li key={person.accountId} className="rounded-xl border border-line bg-bg/60">
+                    <li key={person.accountId} className="rounded-xl bg-ink/[.035]">
                       <div className="flex items-center gap-2.5 px-2.5 py-2">
                         <PersonAvatar name={person.name} size={26} />
                         <span className="min-w-0 flex-1">
@@ -330,7 +330,7 @@ export function MyStatus({ roomId, meId, open }: { roomId: string; meId: string;
           </Button>
         </div>
       ) : editing ? (
-        <div className="space-y-2.5 rounded-xl border border-line bg-bg/60 p-3">
+        <div className="space-y-2.5 rounded-xl bg-ink/[.035] p-3">
           <Field label="How long">
             <select aria-label="How long" value={until} onChange={(event) => setUntil(event.target.value as AwayFor)} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent">
               {choices.map((row) => (
@@ -425,7 +425,7 @@ export function RequestForm({ room, meId, open, onClose, onMade }: { room: Room;
             <Textarea aria-label="What you need" rows={4} maxLength={4000} value={draft.text} onChange={(event) => set({ text: event.target.value })} placeholder={draft.kind === "review" ? "Check the sign-up flow on this build; it should work on a phone." : draft.kind === "work" ? "Add the export button to the reports page." : "When does the API change land?"} />
           </Field>
           {draft.kind === "review" || draft.kind === "work" ? (
-            <div className="space-y-2.5 rounded-xl border border-line bg-bg/60 p-3">
+            <div className="space-y-2.5 rounded-xl bg-ink/[.035] p-3">
               <p className="text-sm font-medium">{draft.kind === "review" ? "What to review" : "What it is about (optional)"}</p>
               <p className="text-xs text-muted">An exact commit in a repository, or a web address.</p>
               <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">

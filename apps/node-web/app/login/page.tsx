@@ -103,7 +103,7 @@ function LoginForm() {
             <Wordmark size={30} />
           </Link>
         </div>
-        <div className="rounded-2xl border border-line bg-panel p-6 shadow-xl">
+        <div className="card-frame p-6 shadow-xl">
           <h1 className="text-xl font-semibold">{mode === "signin" ? "Sign in" : "Create your Ensemble account"}</h1>
           <p className="mt-1 text-sm text-muted">
             {mode === "signin"
@@ -155,7 +155,7 @@ function LoginForm() {
           )}
 
           <div className="mt-5 flex items-center justify-between text-sm">
-            <button className="text-accent hover:underline" onClick={() => (setMode(mode === "signin" ? "signup" : "signin"), setError(null))}>
+            <button className="link-quiet" onClick={() => (setMode(mode === "signin" ? "signup" : "signin"), setError(null))}>
               {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
             </button>
             {mode === "signin" ? (

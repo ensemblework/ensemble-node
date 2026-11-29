@@ -93,9 +93,9 @@ export function ReportView({ report, handles, summary = true }: { report: StepRe
   const reason = report.outcome === "blocked" ? blockedReason(report.blockedBy) : null;
   const links = (report.evidence ?? []).filter((row) => row.kind === "url" && /^https?:\/\//.test(row.ref));
   return (
-    <section className="mt-3 space-y-2 rounded-xl border border-line bg-bg/60 px-2.5 py-2" aria-label="Report">
+    <section className="mt-3 space-y-2 rounded-xl bg-ink/[.035] px-2.5 py-2" aria-label="Report">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className="font-semibold uppercase tracking-wide text-muted">Report</span>
+        <span className="font-medium text-muted">Report</span>
         {badge ? <Pill tone={badge.tone}>{badge.label}</Pill> : null}
         {tally ? <span className="text-muted">{tally}</span> : null}
         {reason ? <span className="text-warn">{reason}</span> : null}
@@ -110,7 +110,7 @@ export function ReportView({ report, handles, summary = true }: { report: StepRe
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           {links.map((row) => (
             <li key={row.ref} className="min-w-0">
-              <External href={row.ref} className="text-accent hover:underline" icon>
+              <External href={row.ref} className="link-quiet" icon>
                 {row.caption || row.ref.replace(/^https?:\/\//, "")}
               </External>
             </li>

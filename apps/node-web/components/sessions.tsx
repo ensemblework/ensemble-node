@@ -37,7 +37,7 @@ function SessionRow({ row }: { row: SessionSummary }) {
   const files = row.files ?? [];
   const shown = expanded ? files : files.slice(0, 2);
   return <li>
-    <article aria-labelledby={titleId} className="session-card rounded-2xl border border-line bg-panel p-4 sm:p-5">
+    <article aria-labelledby={titleId} className="session-card card-frame p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-raised"><ModelLogo provider={row.agent} size={22} /></span>
         <div className="min-w-0 flex-1">

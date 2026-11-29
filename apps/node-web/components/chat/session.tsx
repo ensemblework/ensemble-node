@@ -24,7 +24,7 @@ import { RichText } from "./rich-text";
 /** What the agent was told: the packet Ensemble compiled for it (`data.told`, Markdown with its parts as small labels), scrolling inside the card. */
 export function ToldView({ told, handles, id }: { told: string; handles: ReadonlySet<string>; id?: string }) {
   return (
-    <div id={id} role="region" aria-label="What the agent was told" tabIndex={0} className="scroll-thin mt-1.5 max-h-80 overflow-auto rounded-lg border border-line bg-bg/60 px-2.5 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+    <div id={id} role="region" aria-label="What the agent was told" tabIndex={0} className="scroll-thin mt-1.5 max-h-80 overflow-auto rounded-lg bg-ink/[.035] px-2.5 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
       <RichText text={told} handles={handles} small kindLinks labelHeadings />
     </div>
   );
@@ -63,7 +63,7 @@ export function SettingsView({ settings }: { settings: RunSettings | null | unde
         <ChevronDown size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {open ? (
-        <div id={id} className="mt-1.5 rounded-lg border border-line bg-bg/60">
+        <div id={id} className="mt-1.5 rounded-lg bg-ink/[.035]">
           {/* Phones: one block per setting; wider screens: a table. */}
           <dl className="divide-y divide-line/70 text-[11px] sm:hidden">
             {rows.map((row) => (
@@ -278,7 +278,7 @@ export function SessionManager({ sessionId, managerId, cardId, owner, nodes }: {
           <span>No node manages this session yet.</span>
         )}
         {owner && choices.length && !picking ? (
-          <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1 rounded-md px-1 text-accent hover:underline">
+          <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1 rounded-md px-1 link-quiet">
             <ArrowRightLeft size={12} aria-hidden /> {managerId ? "Hand to…" : "Give to…"}
           </button>
         ) : null}
@@ -330,7 +330,7 @@ export function SessionFooter({ session, cardId, owner, nodes }: { session: RunS
   return (
     <section className="mt-2 rounded-xl border border-line/70 bg-bg/40 px-2.5 py-1.5" aria-label="Agent session">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className="font-semibold uppercase tracking-wide text-muted">Session</span>
+        <span className="font-medium text-muted">Session</span>
         <Pill tone={badge.tone}>{badge.label}</Pill>
         {session.queue.length ? <span className="text-muted">{session.queue.length} queued</span> : null}
       </div>
@@ -417,7 +417,7 @@ function SessionCore({
     <>
       {heading ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className="font-semibold uppercase tracking-wide text-muted">Session</span>
+          <span className="font-medium text-muted">Session</span>
           <Pill tone={badge.tone}>{badge.label}</Pill>
           {queue.queue.length ? <span className="text-muted">{queue.queue.length} queued</span> : null}
           {where ? (
@@ -439,7 +439,7 @@ function SessionCore({
             {now}
           </span>
           {told || prompt ? (
-            <button type="button" onClick={() => setShowTold(!showTold)} aria-expanded={showTold} className="text-xs text-accent hover:underline">
+            <button type="button" onClick={() => setShowTold(!showTold)} aria-expanded={showTold} className="text-xs link-quiet">
               {showTold ? "Hide what it was told" : "What it was told"}
             </button>
           ) : null}
@@ -448,7 +448,7 @@ function SessionCore({
       {showTold && told ? (
         <ToldView told={told} handles={handles} />
       ) : showTold && prompt ? (
-        <pre className="scroll-thin mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-bg p-2 font-sans text-xs" tabIndex={0} aria-label="What the agent was told">
+        <pre className="scroll-thin mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink/[.05] p-2 font-sans text-xs" tabIndex={0} aria-label="What the agent was told">
           {prompt}
         </pre>
       ) : null}
@@ -625,7 +625,7 @@ export function SessionPanel({
   const agent = sessionAgent(session, detail);
   // Folded to one line until opened: the run card's own parts (what it asks you, its result) stay outside.
   return (
-    <section className="mt-3 rounded-xl border border-line bg-bg/60 px-2.5 py-1" aria-label="Agent session">
+    <section className="mt-3 rounded-xl bg-ink/[.035] px-2.5 py-1" aria-label="Agent session">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -635,7 +635,7 @@ export function SessionPanel({
       >
         <ChevronRight size={13} className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
         <SquareTerminal size={13} className="shrink-0 text-muted sm:hidden" aria-hidden />
-        <span className="hidden shrink-0 font-semibold uppercase tracking-wide text-muted sm:inline">Session</span>
+        <span className="hidden shrink-0 font-medium text-muted sm:inline">Session</span>
         <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap">
           {agent.name ? <span className="min-w-[2.5rem] truncate font-medium text-ink/90">{agent.name}</span> : null}
           <span className="shrink-0">
@@ -677,7 +677,7 @@ function RecentRuns({ runs }: { runs: readonly SessionRunRow[] }) {
   if (!runs.length) return null;
   return (
     <section className="space-y-1.5" aria-label="Recent runs">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Recent runs</h3>
+      <h3 className="text-xs font-medium text-muted">Recent runs</h3>
       <ol className="space-y-1.5">
         {runs.map((row) => {
           const label = RUN_LABEL[row.status] ?? row.status.replace(/_/g, " ");
@@ -689,7 +689,7 @@ function RecentRuns({ runs }: { runs: readonly SessionRunRow[] }) {
             <li key={row.jobId} className="rounded-lg border border-line/70 bg-bg/50 px-2.5 py-1.5 text-[13px]">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 {card ? (
-                  <Link href={card.href} onClick={() => requestJump(card.roomId, card.messageId)} title="Open its card in the conversation" className="min-w-0 flex-1 break-words font-medium text-accent hover:underline">
+                  <Link href={card.href} onClick={() => requestJump(card.roomId, card.messageId)} title="Open its card in the conversation" className="min-w-0 flex-1 break-words font-medium link-quiet">
                     {title}
                   </Link>
                 ) : (
@@ -733,7 +733,7 @@ export function SessionDetailView({ sessionId, fallback, nodes }: { sessionId: s
   if (!detail) return <p className="text-sm text-danger">{query.error?.message ?? "That session is not available."}</p>;
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-line bg-bg/60 px-2.5 py-2" aria-label="Agent session">
+      <section className="rounded-xl bg-ink/[.035] px-2.5 py-2" aria-label="Agent session">
         <SessionCore
           sessionId={sessionId}
           status={status}

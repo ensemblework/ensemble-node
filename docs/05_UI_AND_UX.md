@@ -10,6 +10,9 @@ Chat-first teammates with familiar messenger navigation. Node looks like Ensembl
 - **Mentions** show the node's tiny face, drawn once and still (`NodeGlyph`), and its name in its colour. People's mentions are neutral.
 - **Composer.** One pill: attach (+), the text, and send. Who reads it (in rooms) and anything blocking a send sit on a line above, inside the pill.
 - **Questions** dock above the composer: a panel with an amber hairline, "Needs you · node", the question's card in full (its title, "Only you", its choices), and "1 of 3" with previous and next. It folds to one line. Owner cards elsewhere (in the work panel, opened from a checkpoint) have the same frame without the stripe of old: a shield mark, the title, "Only you" and their state.
+- **Cards** (plans, runs, results, files) share one frame (`.card-frame`: a panel with a hairline), flat when shown whole in the work panel. Section names are sentence case, never uppercase kickers. Links inside cards are underlined text (`.link-quiet`); gold stays for your messages, primary actions, focus and unread. A plan reads as its goal, a progress bar and a list of steps (face, name, kind, state), with what a working step is doing under it.
+- **Code** blocks sit darker than their bubble with the language and a copy button (copy cross-fades to a tick); diffs colour added and removed lines.
+- **Phone header**: back, face, name, Stop, work and ⋯; search and changed files move into ⋯ below 640 px.
 - **Work** (plans, agent sessions, helpers) is nested under the open chat in the chat list and opens in a panel on the right; the chat keeps one line for each ([Working on](#working-on)). Tools a reply used fold into one quiet "Used 3 tools" line.
 
 ## Principles

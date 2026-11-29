@@ -110,7 +110,7 @@ function HeldCard({ message, ctx, node }: { message: Message; ctx: MessageContex
       ) : data.type === "login" ? (
         <LoginBox message={message} nodeName={node?.name ?? "The node"} handle={node?.slug ?? "node"} />
       ) : data.type === "session" ? (
-        <p className="whitespace-pre-wrap rounded-lg bg-bg/70 p-2 text-sm">{message.body.replace(/^@\S+ wants to /, "")}</p>
+        <p className="whitespace-pre-wrap rounded-lg bg-ink/[.05] p-2 text-sm">{message.body.replace(/^@\S+ wants to /, "")}</p>
       ) : data.type === "post" && data.status === "posted" ? null : data.type === "post" ? (
         <>
           {pending ? (
@@ -125,7 +125,7 @@ function HeldCard({ message, ctx, node }: { message: Message; ctx: MessageContex
         <ul className="space-y-1.5">
           {calls.map((call) => (
             <li key={call.callId}>
-              <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-bg/70 p-2 text-sm">
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-ink/[.05] p-2 text-sm">
                 {pending && calls.length > 1 ? (
                   <input
                     type="checkbox"

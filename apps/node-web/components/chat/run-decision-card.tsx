@@ -75,7 +75,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
           </p>
         ) : null}
         {data.command ? (
-          <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-bg/80 px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="Command">
+          <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-ink/[.05] px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="Command">
             {data.command}
           </pre>
         ) : null}
@@ -89,7 +89,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
           ) : null}
           {data.runTitle ? (
             runCard ? (
-              <button type="button" onClick={() => ctx.onJump(runCard.id)} className="min-w-0 break-words text-left text-accent hover:underline">
+              <button type="button" onClick={() => ctx.onJump(runCard.id)} className="min-w-0 break-words text-left link-quiet">
                 In the run “{data.runTitle}”
               </button>
             ) : (
@@ -97,7 +97,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
             )
           ) : null}
           {data.plan?.id ? (
-            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="text-accent hover:underline">
+            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="link-quiet">
               For a step of the plan
             </button>
           ) : null}

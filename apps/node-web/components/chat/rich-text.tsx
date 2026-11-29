@@ -93,7 +93,7 @@ export function RichText({
   return (
     <div className={`min-w-0 max-w-full space-y-2 break-words ${small ? "text-[13.5px] leading-[20px]" : "text-[15px] leading-[22px]"}`}>
       {blocks(shown).map((block, index) => {
-        if (block.kind === "heading" && labelHeadings) return <p key={index} className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{block.text}</p>;
+        if (block.kind === "heading" && labelHeadings) return <p key={index} className="pt-1 text-[11px] font-medium text-muted">{block.text}</p>;
         if (block.kind === "heading" && document) {
           const Heading = (["h1", "h2", "h3", "h4"] as const)[block.level - 1] ?? "h4";
           return <Heading key={index} className={`font-semibold ${block.level === 1 ? "text-2xl" : block.level === 2 ? "text-xl" : "text-lg"}`}><Inline text={block.text} handles={handles} /></Heading>;

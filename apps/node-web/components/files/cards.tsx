@@ -12,7 +12,7 @@ export function OriginalFilesCard({ message }: { message: Message }) {
   const [all, setAll] = useState(false);
   const sources = Array.isArray(message.data.sources) ? message.data.sources.filter((file: unknown): file is Changed => Boolean(file && typeof file === "object" && "path" in file && typeof file.path === "string" && "fileId" in file && typeof file.fileId === "string")) : [];
   if (!sources.length) return null;
-  return <section className="mt-2 overflow-hidden rounded-2xl border border-line bg-panel" aria-label="Original files">
+  return <section className="mt-2 overflow-hidden card-frame" aria-label="Original files">
     <header className="border-b border-line px-3.5 py-2.5 text-xs font-medium">{sources.length} {sources.length === 1 ? "file" : "files"} <span className="ml-1 font-normal text-muted">· originals on your computer</span></header>
     <div className="p-1">{(all ? sources : sources.slice(0, 6)).map(file => <button key={file.fileId} type="button" onClick={() => workspace.open({ source: { kind: "node", id: message.id, fileId: file.fileId, path: file.path }, deviceId: message.data.deviceId, folder: file.folder, roomId: message.roomId, nodeId: message.authorNodeId ?? undefined, deleted: file.deleted })} className="group flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-raised" title={file.path}>
       <FileCode2 size={20} strokeWidth={1.5} className="shrink-0 text-accent/80" />

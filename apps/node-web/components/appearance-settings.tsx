@@ -12,7 +12,7 @@ export function AppearanceSettings() {
     onClick: () => update({ [key]: id }),
   });
   return (
-    <section id="appearance" className="scroll-mt-6 space-y-6 rounded-2xl border border-line bg-panel p-5" aria-labelledby="appearance-heading">
+    <section id="appearance" className="scroll-mt-6 space-y-6 card-frame p-5" aria-labelledby="appearance-heading">
       <div>
         <h2 id="appearance-heading" className="font-semibold">Appearance</h2>
         <p className="mt-1 text-sm text-muted">Ensemble colours, a quieter canvas. Saved in this browser.</p>

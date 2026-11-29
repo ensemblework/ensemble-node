@@ -212,7 +212,7 @@ function TraceBody({ view }: { view: TurnTraceView }) {
               </table>
             ) : null}
             {calls.length > shownCalls.length ? (
-              <button type="button" onClick={() => setAllCalls(true)} className="text-xs text-accent hover:underline">
+              <button type="button" onClick={() => setAllCalls(true)} className="text-xs link-quiet">
                 Show all {calls.length}
               </button>
             ) : null}

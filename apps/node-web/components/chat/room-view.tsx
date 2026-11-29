@@ -19,6 +19,7 @@ import { toast, toastError } from "@/lib/toast";
 import type { Bootstrap, Member, Message, MessageFile, NodeFull, Room } from "@/lib/types";
 import { workBoard, workingNodeIds } from "@/lib/work";
 import { NodeCompanion } from "../node-companion";
+import { avatarTones, nodeTint } from "../node-avatar";
 import { RoomAvatar } from "../room-avatar";
 import { useAppearance } from "../appearance-provider";
 import { ToolIcon } from "../tool-icon";
@@ -28,7 +29,7 @@ import { HelperThreadView } from "./helper-thread";
 import { authorLabel, MessageItem, replyOf, type MessageContext } from "./message";
 import { PinnedBar, PinsDrawer } from "./pins";
 import { PlanCard } from "./plan-card";
-import { RichText } from "./rich-text";
+import { MentionLooks, RichText } from "./rich-text";
 import { readableBody } from "@/lib/entity-text";
 import { RoomBoardView } from "./room-board";
 import { RequestForm, TrustSheet } from "./room-people";
@@ -77,7 +78,7 @@ function PeopleEmpty({ tab, title, onSuggest, disabled }: { tab: RoomTab; title:
       </p>
       <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
         {suggestions.map((text) => (
-          <button key={text} onClick={() => onSuggest(text)} disabled={disabled} className="rounded-full border border-line bg-panel px-3 py-1.5 text-sm text-muted hover:border-accent hover:text-ink disabled:opacity-50">
+          <button key={text} onClick={() => onSuggest(text)} disabled={disabled} className="rounded-full bg-raised px-3 py-1.5 text-[13px] text-muted transition-[transform,color,background-color] duration-150 ease-out hover:bg-line/70 hover:text-ink active:scale-[.96] disabled:opacity-50">
             {text}
           </button>
         ))}
@@ -570,25 +571,28 @@ export function RoomView({ roomId }: { roomId: string }) {
     }
   };
 
+  const mentionLooks = new Map(room.members.map((row) => [row.handle.toLowerCase(), row.kind === "node" ? { avatar: row.node.avatar } : { person: true }] as const));
+
   const exportRoom = () => {
     setMenu(false);
     void download(`/api/node/rooms/${room.id}/export`, `${room.title.replace(/[^\w.-]+/g, "-") || "conversation"}.md`).then(() => toast("Exported as Markdown.", "ok"), toastError);
   };
 
   return (
-    <div className="chat-conversation chat-wallpaper relative isolate flex h-full flex-col">
-      <header className="chat-header flex shrink-0 items-center gap-2 border-b border-line bg-bg/95 px-3 py-2.5 md:gap-3 md:px-6">
-        <IconButton label="Open conversations" className="chat-open-conversations relative md:hidden" onClick={() => window.dispatchEvent(new Event("node:open-chats"))}><ArrowLeft size={19} /></IconButton>
+    <MentionLooks value={mentionLooks}>
+    <div className="chat-conversation chat-wallpaper relative isolate flex h-full flex-col" style={dmNode ? ({ "--chat-tint": dmNode.avatar.color, "--chat-tint-ink": avatarTones(dmNode.avatar.color).eyes } as React.CSSProperties) : undefined}>
+      <header className="chat-header flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-bg px-2 md:gap-2 md:px-4">
+        <IconButton label="Open conversations" className="chat-open-conversations relative md:hidden" onClick={() => window.dispatchEvent(new Event("node:open-chats"))}><ArrowLeft /></IconButton>
         {dmNode ? (
-          <NodeCompanion key={dmNode.id} node={dmNode} size={38} thinking={workingNodes.has(dmNode.id)} workingMotion={false} lastActivity={room.lastMessageAt} visit onActivate={() => setPanel("settings")} />
+          <NodeCompanion key={dmNode.id} node={dmNode} size={36} thinking={workingNodes.has(dmNode.id)} workingMotion={false} lastActivity={room.lastMessageAt} visit onActivate={() => setPanel("settings")} />
         ) : (
-          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-raised" aria-label={`${room.title} settings`} onClick={() => setPanel("settings")}><RoomAvatar room={room} size={40} busy={workingNodes} rotate /></button>
+          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors duration-100 hover:bg-raised" aria-label={`${room.title} settings`} onClick={() => setPanel("settings")}><RoomAvatar room={room} size={38} busy={workingNodes} rotate /></button>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h1 className="min-w-0 truncate font-semibold"><button type="button" className="block max-w-full truncate text-left hover:text-accent" title={dmNode ? `${dmNode.name}'s settings` : "Conversation details"} onClick={() => setPanel("settings")}>{room.title}</button></h1>
+            <h1 className="min-w-0 truncate text-[15px] font-semibold leading-5 tracking-[-0.01em]"><button type="button" className="block max-w-full truncate text-left transition-colors duration-100 hover:text-ink/75" title={dmNode ? `${dmNode.name}'s settings` : "Conversation details"} onClick={() => setPanel("settings")}>{room.title}</button></h1>
           </div>
-          <div className="flex min-w-0 items-center gap-1 text-xs text-muted">
+          <div className="flex min-w-0 items-center gap-1 text-xs leading-4 text-faint">
             {dmNode ? (
               <button type="button" className="flex min-w-0 items-center gap-1 truncate text-left hover:text-ink" onClick={() => setPanel("settings")}>
                 <span className="truncate">@{dmNode.slug} · {dmNode.role}</span>
@@ -614,28 +618,28 @@ export function RoomView({ roomId }: { roomId: string }) {
             disabled={stopping}
             aria-label="Stop this conversation's work"
             title="Stop this conversation's work"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-danger/40 px-2.5 text-xs font-medium text-danger transition hover:bg-danger/10 disabled:opacity-50"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 text-xs font-medium text-danger transition-[transform,background-color] duration-150 ease-out hover:bg-danger/[.16] enabled:active:scale-[.96] disabled:opacity-50"
           >
             {stopping ? <Spinner className="h-3.5 w-3.5" /> : <CircleStop size={16} aria-hidden />}
             <span className="hidden sm:inline">Stop</span>
           </button>
         ) : null}
         <IconButton label="Search this conversation" onClick={() => setSearching(!searching)} className={searching ? "bg-raised text-ink" : ""}>
-          <Search size={18} />
+          <Search />
         </IconButton>
-        {(workspace.active || workspace.shared) && workspace.mode === "chat" ? <IconButton label="Open editor" onClick={workspace.restore}><Columns2 size={18} /></IconButton> : null}
-        <IconButton label={workspace.filesOpen ? "Hide changed files" : "Show changed files"} aria-pressed={workspace.filesOpen} onClick={workspace.toggleFiles} className={workspace.filesOpen ? "bg-raised text-ink" : ""}><Files size={18} /></IconButton>
+        {(workspace.active || workspace.shared) && workspace.mode === "chat" ? <IconButton label="Open editor" onClick={workspace.restore}><Columns2 /></IconButton> : null}
+        <IconButton label={workspace.filesOpen ? "Hide changed files" : "Show changed files"} aria-pressed={workspace.filesOpen} onClick={workspace.toggleFiles} className={workspace.filesOpen ? "bg-raised text-ink" : ""}><Files /></IconButton>
         <div ref={menuBox} className="relative">
           <IconButton label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className={`relative ${menu ? "bg-raised text-ink" : ""}`}>
-            <Ellipsis size={18} />
+            <Ellipsis />
             {filter !== "all" ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" /> : null}
           </IconButton>
           {menu ? (
-            <div role="menu" className="absolute right-0 z-40 mt-1 w-60 rounded-2xl border border-line bg-panel p-1.5 shadow-2xl">
-              <div className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Show</div>
+            <div role="menu" className="popover-in absolute right-0 z-40 mt-1.5 w-60 rounded-xl bg-panel p-1 shadow-pop">
+              <div className="px-2 pb-1 pt-1.5 text-[11px] text-faint">Show</div>
               {FILTERS.map((row) => (
                 <MenuItem key={row.id} checked={filter === row.id} onClick={() => (setFilter(row.id), setMenu(false))}>
-                  <row.icon size={15} /> {row.label}
+                  <row.icon size={14} /> {row.label}
                 </MenuItem>
               ))}
               <div className="my-1 border-t border-line" />
@@ -667,7 +671,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         </div>
       </header>
       {isPeople ? (
-        <div role="tablist" aria-label="Room, My crew or Board" className="flex shrink-0 items-end gap-1 border-b border-line bg-bg/95 px-3 md:px-6">
+        <div role="tablist" aria-label="Room, My crew or Board" className="flex h-10 shrink-0 items-end gap-0.5 border-b border-line bg-bg px-2 md:px-4">
           {TABS.map((row) => {
             const selected = row.id === "board" ? boardOpen : !boardOpen && tab === row.id;
             const count = row.id === "board" || selected ? 0 : tabCounts[row.id];
@@ -681,16 +685,16 @@ export function RoomView({ roomId }: { roomId: string }) {
                 aria-controls={row.id === "board" ? "room-board" : "room-timeline"}
                 title={row.title}
                 onClick={() => (row.id === "board" ? openBoard() : showTab(row.id))}
-                className={`relative inline-flex items-center gap-1.5 px-3 pb-2 pt-2.5 text-sm transition ${selected ? "font-medium text-ink" : "text-muted hover:text-ink"}`}
+                className={`relative inline-flex h-10 items-center gap-1.5 px-2.5 text-[13px] transition-colors duration-100 ${selected ? "font-medium text-ink" : "text-muted hover:text-ink"}`}
               >
                 {row.id === "room" ? <Users size={14} aria-hidden /> : row.id === "crew" ? <Lock size={14} className={selected ? "text-private" : ""} aria-hidden /> : <KanbanSquare size={14} aria-hidden />}
                 {row.label}
                 {count ? (
-                  <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-4 text-accent-ink" aria-label={`${count} unread`}>
+                  <span className="min-w-[18px] rounded-full bg-accent px-1.5 text-center text-[10.5px] font-semibold leading-[18px] text-accent-ink" aria-label={`${count} unread`}>
                     {count}
                   </span>
                 ) : null}
-                {selected ? <span className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full ${row.id === "crew" ? "bg-private" : "bg-accent"}`} aria-hidden /> : null}
+                {selected ? <span className={`absolute inset-x-2.5 -bottom-px h-0.5 rounded-full ${row.id === "crew" ? "bg-private" : "bg-ink"}`} aria-hidden /> : null}
               </button>
             );
           })}
@@ -750,10 +754,10 @@ export function RoomView({ roomId }: { roomId: string }) {
         aria-relevant="additions"
         {...(isPeople ? { id: "room-timeline", role: "tabpanel", "aria-labelledby": `tab-${tab}` } : {})}
       >
-        <div ref={content} className="mx-auto w-full max-w-[840px] px-4 pb-8 pt-5 md:px-8">
+        <div ref={content} className="mx-auto w-full max-w-[800px] px-3 pb-6 pt-4 md:px-6">
           {hasOlder ? (
             <div className="flex justify-center pb-2">
-              <button type="button" onClick={() => void older()} disabled={loadingOlder} className="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted hover:text-ink disabled:opacity-60">
+              <button type="button" onClick={() => void older()} disabled={loadingOlder} className="inline-flex h-7 items-center gap-2 rounded-full bg-raised px-3 text-xs text-muted transition-colors duration-100 hover:text-ink disabled:opacity-60">
                 {loadingOlder ? <Spinner className="h-3 w-3" /> : null} Load earlier messages
               </button>
             </div>
@@ -796,7 +800,7 @@ export function RoomView({ roomId }: { roomId: string }) {
               </p>
               <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
                 {SUGGESTIONS[room.kind].map((text) => (
-                  <button key={text} onClick={() => send.mutate({ body: text, private: false, clientId: crypto.randomUUID() })} disabled={!me.verified} className="rounded-full border border-line bg-panel px-3 py-1.5 text-sm text-muted hover:border-accent hover:text-ink disabled:opacity-50">
+                  <button key={text} onClick={() => send.mutate({ body: text, private: false, clientId: crypto.randomUUID() })} disabled={!me.verified} className="rounded-full bg-raised px-3 py-1.5 text-[13px] text-muted transition-[transform,color,background-color] duration-150 ease-out hover:bg-line/70 hover:text-ink active:scale-[.96] disabled:opacity-50">
                     {text}
                   </button>
                 ))}
@@ -808,15 +812,18 @@ export function RoomView({ roomId }: { roomId: string }) {
                 <DayPill label={day.label} scroller={scroller} />
                 {day.items.map((message, index) => {
                   const previous = day.items[index - 1];
+                  const next = day.items[index + 1];
                   const divider = message.id === unreadId;
+                  // The last bubble of a sender's run carries their face (GrokBot).
+                  const tail = !(next && next.id !== unreadId && grouped(next, message));
                   return (
                     <Fragment key={message.clientId ?? message.id}>
                       {divider ? (
-                        <div id="unread-divider" className="my-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-accent" role="separator">
-                          <span className="h-px flex-1 bg-accent/40" /> New messages <span className="h-px flex-1 bg-accent/40" />
+                        <div id="unread-divider" className="my-4 flex items-center gap-3 text-[11px] font-medium text-accent" role="separator">
+                          <span className="h-px flex-1 bg-accent/30" /> New <span className="h-px flex-1 bg-accent/30" />
                         </div>
                       ) : null}
-                      <MessageItem message={message} ctx={ctx} grouped={!divider && grouped(message, previous)} highlighted={highlight === message.id} fresh={message.sending || message.seq > (opened.current?.last ?? lastSeq)} />
+                      <MessageItem message={message} ctx={ctx} grouped={!divider && grouped(message, previous)} tail={tail} highlighted={highlight === message.id} fresh={message.sending || message.seq > (opened.current?.last ?? lastSeq)} />
                     </Fragment>
                   );
                 })}
@@ -828,39 +835,41 @@ export function RoomView({ roomId }: { roomId: string }) {
             ? liveHere.map((row) => {
                 const node = ctx.nodes.get(row.nodeId);
                 return (
-                  <div key={row.nodeId} className="mt-4 flex gap-3" data-live-row={row.waiting ? "waiting" : "thinking"}>
-                    <NodeCompanion node={node} size={40} thinking={!row.waiting} compact />
-                    <div data-message-surface className="min-w-0 flex-1 rounded-2xl bg-bg px-3 py-2">
-                      <div className="mb-0.5 text-sm">
-                        <span className="font-semibold">{node?.name ?? "A node"}</span> {!row.waiting ? <WorkingStatus writing={Boolean(row.text)} /> : null}
+                  <div key={row.nodeId} className="mt-5 flex gap-2.5" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
+                    <div className="flex w-9 shrink-0 items-end"><NodeCompanion node={node} size={36} thinking={!row.waiting} compact /></div>
+                    <div className="min-w-0 max-w-[86%] flex-1 md:max-w-[78%]">
+                      <div className="mb-1 flex items-baseline gap-1.5 px-1 text-[12.5px] leading-4">
+                        <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} /></span> : null}
                       </div>
                       {/* Its call waits for the owner's answer on a card: it goes on by itself once answered. */}
                       {row.waiting ? (
-                        <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-warn" role="status">
-                          <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
+                        <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-warn" role="status">
+                          <span className="size-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
                           Waiting for your answer, then it goes on.
                           {row.waiting.cardId ? (
-                            <button type="button" onClick={() => void jumpTo(row.waiting!.cardId!)} className="font-medium text-accent hover:underline">
-                              Go to the card
+                            <button type="button" onClick={() => void jumpTo(row.waiting!.cardId!)} className="font-medium text-ink underline-offset-2 hover:underline">
+                              Go to the question
                             </button>
                           ) : null}
                         </p>
                       ) : null}
                       {row.tools.length ? (
-                        <div className="mb-2 flex flex-wrap gap-1.5">
+                        <div className="mb-1.5 flex flex-wrap gap-1 px-1">
                           {row.tools.slice(-2).map((tool, at) => (
-                            <span key={at} className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs text-muted">
+                            <span key={at} className="inline-flex h-6 items-center gap-1.5 rounded-md bg-raised/70 px-2 text-xs text-muted">
                               <ToolIcon name={tool.name} />
-                              {TOOL_LABEL(tool.name)}
-                              {tool.state === "awaiting_approval" ? " · needs you" : ""}
+                              <span className="live-shine">{TOOL_LABEL(tool.name)}</span>
+                              {tool.state === "awaiting_approval" ? <span className="text-warn">· needs you</span> : null}
                             </span>
                           ))}
                         </div>
                       ) : null}
                       {row.text ? (
-                        <div>
+                        <div data-message-surface className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
                           <RichText text={row.text} handles={ctx.handles} refs={row.refs ?? []} showIds={row.showIds === true} streaming kindLinks />
                         </div>
+                      ) : !row.waiting ? (
+                        <div className="chat-bubble flex h-9 w-fit items-center gap-1 rounded-[18px] bg-bubble px-3.5" aria-hidden><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></div>
                       ) : null}
                     </div>
                   </div>
@@ -890,7 +899,7 @@ export function RoomView({ roomId }: { roomId: string }) {
             setAtBottom(true);
             scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: motion ? "smooth" : "auto" });
           }}
-          className="absolute -top-12 right-5 z-20 inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-panel px-3 text-sm shadow-xl hover:bg-raised md:right-8"
+          className="absolute -top-12 left-1/2 z-20 inline-flex h-9 min-w-9 -translate-x-1/2 items-center justify-center gap-1.5 rounded-full bg-panel px-2.5 text-sm shadow-pop transition-colors duration-100 hover:bg-raised"
           aria-label={newBelow ? `Jump to the latest: ${newBelow} new` : "Jump to the latest"}
         >
           <ArrowDown size={16} />
@@ -972,6 +981,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         {traceId ? <TraceView turnId={traceId} /> : null}
       </Drawer>
     </div>
+    </MentionLooks>
   );
 }
 

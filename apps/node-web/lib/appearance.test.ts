@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { ACCENTS, APPEARANCE_SCRIPT, DEFAULT_APPEARANCE, PALETTES, normaliseAppearance } from "./appearance";
+import { ACCENTS, APPEARANCE_SCRIPT, DEFAULT_APPEARANCE, PALETTES, SURFACES, TEXTS, normaliseAppearance } from "./appearance";
 import { SIDEBAR_DEFAULT, sidebarWidth } from "./sidebar";
 
 test("saved appearance accepts known choices, not arbitrary CSS, missing or obsolete values", () => {
@@ -9,6 +9,8 @@ test("saved appearance accepts known choices, not arbitrary CSS, missing or obso
   assert.deepEqual(normaliseAppearance(saved), saved);
   assert.deepEqual(normaliseAppearance({ ...saved, mode: "auto", doodle: 'url("https://example.com")' }), { ...saved, mode: "system", doodle: "none" });
   for (const value of [null, [], "light", false]) assert.deepEqual(normaliseAppearance(value), DEFAULT_APPEARANCE);
+  // Deep Petrol's old id, saved while it was the default, falls back to today's default.
+  assert.equal(normaliseAppearance({ ...saved, palette: "ensemble" }).palette, "neutral");
 });
 
 test("pre-hydration appearance agrees with restored choices and follows the system only in system mode", () => {
@@ -36,9 +38,11 @@ const contrast = (a: string, b: string) => {
 
 test("every theme keeps body, secondary and accent text and filled controls readable in either mode", () => {
   for (const palette of PALETTES) for (const mode of ["light", "dark"] as const) {
-    for (const surface of palette[mode].slice(0, 3)) {
-      for (const ink of palette[mode].slice(4)) assert.ok(contrast(surface, ink) >= 4.5, `${palette.id} ${mode}: text contrast`);
-      for (const accent of ACCENTS) assert.ok(contrast(surface, accent[mode]) >= 4.5, `${palette.id} ${mode} ${accent.id}: accent contrast`);
+    for (const surface of SURFACES) {
+      for (const ink of TEXTS) assert.ok(contrast(palette[mode][surface], palette[mode][ink]) >= 4.5, `${palette.id} ${mode}: ${ink} on ${surface}`);
+    }
+    for (const surface of ["bg", "panel", "raised"] as const) {
+      for (const accent of ACCENTS) assert.ok(contrast(palette[mode][surface], accent[mode]) >= 4.5, `${palette.id} ${mode} ${accent.id}: accent contrast on ${surface}`);
     }
     for (const accent of ACCENTS) assert.ok(contrast(accent[mode], mode === "light" ? "#FFFFFF" : "#14120F") >= 4.5, `${mode} ${accent.id}: button contrast`);
   }

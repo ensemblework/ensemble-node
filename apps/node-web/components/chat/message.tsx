@@ -15,7 +15,7 @@ import { messageTurn } from "@/lib/trace";
 import type { Member, Message, MessageFile, NodePublic, PeerRequest, ReplyTo, RoomKind, ToolChip } from "@/lib/types";
 import { messageTask } from "@/lib/work";
 import { toolChipSummary } from "@/lib/work-log";
-import { PersonAvatar } from "../node-avatar";
+import { nodeTint, PersonAvatar } from "../node-avatar";
 import { NodeCompanion } from "../node-companion";
 import { ToolIcon } from "../tool-icon";
 import { External } from "../ui";
@@ -189,10 +189,10 @@ function ReplyQuote({ reply, onJump, mine }: { reply: ReplyTo; onJump: (id: stri
     <button
       type="button"
       onClick={() => onJump(reply.id)}
-      className={`mb-1 flex max-w-full items-start gap-1.5 rounded-lg border-l-2 border-accent/60 bg-bg/60 px-2 py-1 text-left text-xs text-muted hover:text-ink ${mine ? "ml-auto" : ""}`}
+      className={`mb-1 flex max-w-full items-start gap-1.5 rounded-xl bg-raised/60 px-2.5 py-1.5 text-left text-xs text-muted transition-colors duration-100 hover:bg-raised hover:text-ink ${mine ? "ml-auto" : ""}`}
       title="Go to the message"
     >
-      <CornerUpLeft size={12} className="mt-0.5 shrink-0 text-accent" />
+      <CornerUpLeft size={12} className="mt-0.5 shrink-0 text-faint" />
       <span className="min-w-0">
         <span className="font-medium text-ink">{reply.handle ? `@${reply.handle}` : reply.authorKind === "node" ? "A node" : "Someone"}</span>{" "}
         <span className="line-clamp-2 break-words">{reply.excerpt || "📎 Files"}</span>
@@ -215,7 +215,7 @@ function Reactions({ message, ctx, mine }: { message: Message; ctx: MessageConte
           aria-label={`${row.emoji} ${row.count}: ${row.names}. ${row.mine ? "Take back yours" : "Add yours"}`}
           aria-pressed={row.mine}
           onClick={() => react.mutate({ message, emoji: row.emoji })}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition ${row.mine ? "border-accent/60 bg-accent/15 text-ink" : "border-line bg-panel text-muted hover:border-muted"}`}
+          className={`inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-100 ${row.mine ? "bg-accent/[.16] text-ink shadow-[inset_0_0_0_1px_rgb(var(--accent)/.45)]" : "bg-raised text-muted shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:text-ink"}`}
         >
           <span className="text-sm leading-none">{row.emoji}</span>
           <span className="tabular-nums">{row.count}</span>
@@ -227,14 +227,14 @@ function Reactions({ message, ctx, mine }: { message: Message; ctx: MessageConte
 
 function ActionButton({ label, onClick, children, tone }: { label: string; onClick: () => void; children: ReactNode; tone?: "danger" }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition hover:bg-raised ${tone === "danger" ? "hover:text-danger" : "hover:text-ink"}`}>
+    <button type="button" aria-label={label} title={label} onClick={onClick} className={`inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised ${tone === "danger" ? "hover:text-danger" : "hover:text-ink"}`}>
       {children}
     </button>
   );
 }
 
 /** Reply, react, copy, share to room, pin and delete: on hover or focus on a computer, after a long press on a phone. */
-function MessageActions({ message, ctx, mine, open, setOpen }: { message: Message; ctx: MessageContext; mine: boolean; open: boolean; setOpen: (open: boolean) => void }) {
+function MessageActions({ message, ctx, mine, open, setOpen, place }: { message: Message; ctx: MessageContext; mine: boolean; open: boolean; setOpen: (open: boolean) => void; place: "left" | "right" | "card" }) {
   const react = useReact();
   const pin = usePin(ctx.roomId);
   const remove = useDeleteMessage();
@@ -255,10 +255,13 @@ function MessageActions({ message, ctx, mine, open, setOpen }: { message: Messag
     ctx.onShare?.(message, as);
     close();
   };
-  const textButton = "inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium text-ink transition hover:bg-raised";
+  const textButton = "inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-ink transition-colors duration-100 hover:bg-raised";
   return (
     <div
-      className={`absolute -top-4 z-20 flex items-center gap-0.5 rounded-xl border border-line bg-panel p-0.5 shadow-lg transition ${mine ? "right-1" : "right-1 md:right-4"} ${open || emoji || sharing ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}
+      // Beside the bubble where there is room (GrokBot), on its top corner otherwise (globals.css `.msg-actions`).
+      className={`msg-actions z-20 flex items-center gap-px rounded-lg bg-panel p-0.5 shadow-float transition-opacity duration-150 ${open || emoji || sharing ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}
+      data-place={place}
+      data-wide={emoji || sharing || undefined}
       role="toolbar"
       aria-label="Message actions"
     >
@@ -284,7 +287,7 @@ function MessageActions({ message, ctx, mine, open, setOpen }: { message: Messag
               react.mutate({ message, emoji: value });
               close();
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-base transition hover:scale-110 hover:bg-raised"
+            className="inline-flex size-7 items-center justify-center rounded-md text-base transition-[transform,background-color] duration-150 ease-out hover:scale-110 hover:bg-raised active:scale-[.96]"
           >
             {value}
           </button>
@@ -425,7 +428,7 @@ function SharedTo({ message, ctx }: { message: Message; ctx: MessageContext }) {
   );
 }
 
-export function MessageItem({ message, ctx, grouped, highlighted, fresh }: { message: Message; ctx: MessageContext; grouped: boolean; highlighted?: boolean; fresh?: boolean }) {
+export function MessageItem({ message, ctx, grouped, tail = true, highlighted, fresh }: { message: Message; ctx: MessageContext; grouped: boolean; tail?: boolean; highlighted?: boolean; fresh?: boolean }) {
   const press = useLongPress();
   if (message.kind === "status") {
     const type = message.data?.type;
@@ -470,22 +473,27 @@ export function MessageItem({ message, ctx, grouped, highlighted, fresh }: { mes
   const pinned = ctx.pinned.has(message.id);
   const ring = highlighted ? "ring-2 ring-accent/70 ring-offset-2 ring-offset-bg" : "";
 
+  // GrokBot's bubbles: corners tighten to 6px on the sender's side where a group's bubbles join.
+  const joined = (side: "l" | "r") => `${grouped ? `rounded-t${side}-md` : ""} ${tail ? "" : `rounded-b${side}-md`}`;
+
   if (mine && message.kind === "text") {
     return (
-      <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex justify-end ${grouped ? "mt-1.5" : "mt-6"}`}>
-        <MessageActions message={message} ctx={ctx} mine open={press.open} setOpen={press.setOpen} />
-        <div className="min-w-0 max-w-[88%] md:max-w-[78%]">
+      <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex justify-end ${grouped ? "mt-0.5" : "mt-5"}`}>
+        <div className="flex min-w-0 max-w-[86%] flex-col items-end md:max-w-[72%]">
           {reply ? <ReplyQuote reply={reply} onJump={ctx.onJump} mine /> : null}
           {deleted ? null : <SharedLine message={message} ctx={ctx} mine />}
           {deleted ? null : <SentFileQuotes quotes={message.data.fileQuotes} own />}
           {deleted || message.body ? (
-            <div data-message-surface className={`rounded-2xl rounded-br-md px-4 py-2.5 transition ${ring} ${deleted ? "border border-dashed border-line bg-bg" : message.private ? "chat-bubble-private border border-private/40" : "chat-bubble-own"}`}>
-              {deleted ? <Deleted /> : <RichText text={message.body} handles={ctx.handles} />}
+            <div className="relative max-w-full">
+              <MessageActions message={message} ctx={ctx} mine open={press.open} setOpen={press.setOpen} place="left" />
+              <div data-message-surface className={`chat-bubble rounded-[18px] px-3.5 py-2 ${joined("r")} ${ring} ${deleted ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : message.private ? "chat-bubble-private" : "chat-bubble-own"}`}>
+                {deleted ? <Deleted /> : <RichText text={message.body} handles={ctx.handles} />}
+              </div>
             </div>
-          ) : null}
+          ) : <MessageActions message={message} ctx={ctx} mine open={press.open} setOpen={press.setOpen} place="card" />}
           {deleted ? null : (
-            <div className={`rounded-2xl bg-bg transition ${message.body ? "" : ring}`}>
-              <EvidenceGallery items={media} messageId={message.id} label="Media" className={message.body ? "mt-1.5" : ""} />
+            <div className={`flex max-w-full flex-col items-end rounded-2xl ${message.body ? "" : ring}`}>
+              <EvidenceGallery items={media} messageId={message.id} label="Media" className={message.body ? "mt-1" : ""} />
               <MessageFiles message={message} meId={ctx.meId} align="end" onSave={ctx.onAskSave && !message.sending && !message.failed ? (file) => ctx.onAskSave!(message, file) : undefined} />
             </div>
           )}
@@ -495,7 +503,7 @@ export function MessageItem({ message, ctx, grouped, highlighted, fresh }: { mes
             </div>
           ))}
           <Reactions message={message} ctx={ctx} mine />
-          <div className="mt-1 flex justify-end gap-2 text-[11px] text-muted">
+          {tail || message.failed || message.sending || pinned || privateLabel ? <div className="mt-1 flex flex-wrap justify-end gap-x-2 px-1 text-[11px] text-faint">
             {pinned ? (
               <span className="inline-flex items-center gap-1 text-accent">
                 <Pin size={10} /> pinned
@@ -520,41 +528,57 @@ export function MessageItem({ message, ctx, grouped, highlighted, fresh }: { mes
             ) : message.sending ? (
               "Sending…"
             ) : (
-              clock(message.createdAt)
+              <span className="tabular-nums">{clock(message.createdAt)}</span>
             )}
-          </div>
+          </div> : null}
         </div>
       </div>
     );
   }
 
+  const authorName = node ? node.name : (asker ?? person?.name ?? (message.authorKind === "system" ? "Ensemble" : "Someone"));
+  // Plain words get a bubble; cards (plans, runs, questions, files…) stand on their own.
+  const bubbled = !deleted && message.kind === "text" && !["device_code", "live", "digest", "room_result"].includes(message.data.type);
+  const extras = bubbled ? (
+    <>
+      {message.authorKind === "node" ? <TaskChip message={message} ctx={ctx} /> : null}
+      <EvidenceGallery items={media} messageId={message.id} label="Media" className="mt-1" />
+      <MessageFiles message={message} meId={ctx.meId} sender={person?.name} />
+      <ToolChips tools={Array.isArray(message.data.tools) ? message.data.tools : []} />
+      {(ctx.threadsOf?.(message) ?? []).map((thread) => (
+        <HelperThreadChip key={thread.roomId} thread={thread} />
+      ))}
+      {message.data.type === "room_events" ? <RoomEventsExtras message={message} ctx={ctx} /> : null}
+      <SharedTo message={message} ctx={ctx} />
+    </>
+  ) : null;
+
   return (
-    <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex gap-2.5 md:gap-3 ${grouped ? "mt-1.5" : "mt-7"}`}>
-      <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} />
-      <div className="w-9 shrink-0">
-        {grouped ? null : node ? (
-          <NodeCompanion node={node} size={32} compact />
+    <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex gap-2.5 ${grouped ? "mt-0.5" : "mt-5"}`} style={node ? nodeTint(node.avatar) : undefined}>
+      <div className="flex w-9 shrink-0 items-end">
+        {!tail ? null : node ? (
+          <NodeCompanion node={node} size={36} compact />
         ) : asker ? (
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-accent" title={`${asker}'s request`}>
-            <Handshake size={16} aria-hidden />
+          <span className="flex size-9 items-center justify-center rounded-full bg-raised text-accent" title={`${asker}'s request`}>
+            <Handshake size={17} aria-hidden />
           </span>
         ) : (
-          <PersonAvatar name={person?.name ?? "?"} size={32} />
+          <PersonAvatar name={person?.name ?? "?"} size={36} />
         )}
       </div>
-      <div className="min-w-0 max-w-[92%] flex-1 md:max-w-[80%]">
+      <div className={`relative min-w-0 flex-1 ${bubbled ? "max-w-[86%] md:max-w-[78%]" : "max-w-[94%] md:max-w-[86%]"}`}>
         {grouped ? null : (
-          <div className="mb-0.5 flex flex-wrap items-baseline gap-x-2 text-sm">
-            <span className="font-semibold">{node ? node.name : (asker ?? person?.name ?? (message.authorKind === "system" ? "Ensemble" : "Someone"))}</span>
-            {ownerName ? <span className="text-xs text-muted">{ownerName}&apos;s node</span> : null}
-            <span className="text-[10px] text-muted opacity-70">{clock(message.createdAt)}</span>
+          <div className="mb-1 flex flex-wrap items-baseline gap-x-1.5 px-1 text-[12.5px] leading-4">
+            <span className={`font-medium ${node ? "node-ink" : "text-muted"}`}>{authorName}</span>
+            {ownerName ? <span className="text-faint">· {ownerName}&apos;s node</span> : null}
+            <span className="text-[11px] tabular-nums text-faint">{clock(message.createdAt)}</span>
             {pinned ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-accent">
+              <span className="inline-flex items-center gap-1 self-center text-[11px] text-accent">
                 <Pin size={10} /> pinned
               </span>
             ) : null}
             {privateLabel && message.kind === "text" ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-private">
+              <span className="inline-flex items-center gap-1 self-center text-[11px] text-private">
                 <Lock size={10} /> only you
               </span>
             ) : null}
@@ -562,52 +586,56 @@ export function MessageItem({ message, ctx, grouped, highlighted, fresh }: { mes
         )}
         {reply ? <ReplyQuote reply={reply} onJump={ctx.onJump} mine={false} /> : null}
         {deleted ? null : <SentFileQuotes quotes={message.data.fileQuotes} own={message.authorAccountId === ctx.meId} />}
-        <div data-message-surface className={`rounded-2xl bg-bg transition ${ring}`}>
-          {message.kind === "approval" ? (
-            <ApprovalCard message={message} ctx={ctx} node={node} />
-          ) : message.kind === "run" ? (
-            <RunCard message={message} ctx={ctx} node={node} />
-          ) : message.kind === "files" ? (
-            <OriginalFilesCard message={message} />
-          ) : message.kind === "plan" ? (
-            <PlanCard message={message} ctx={ctx} />
-          ) : message.kind === "request" ? (
-            <RequestCard message={message} ctx={ctx} />
-          ) : message.kind === "error" ? (
-            <div className="flex items-start gap-2 rounded-2xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm">
-              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" />
-              <span>
-                {message.body}
-                <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-private">
-                  <Lock size={10} /> only you
+        {bubbled ? (
+          <>
+            {message.body || message.data?.sharedFrom ? (
+              <div className="relative w-fit max-w-full">
+                <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} place="right" />
+                <div data-message-surface className={`chat-bubble rounded-[18px] px-3.5 py-2 ${joined("l")} ${ring} ${message.private ? "chat-bubble-private" : "bg-bubble"}`}>
+                  <SharedLine message={message} ctx={ctx} mine={false} />
+                  {message.body ? <RichText text={message.body} handles={ctx.handles} {...(message.authorKind === "node" ? { refs: messageRefs(message.data), showIds: message.data.showIds === true, kindLinks: true } : {})} /> : null}
+                </div>
+              </div>
+            ) : <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} place="card" />}
+            <div className={`flex flex-col items-start ${ring && !message.body ? ring : ""}`}>{extras}</div>
+          </>
+        ) : (
+          <>
+          <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} place="card" />
+          <div data-message-surface className={`rounded-2xl ${ring}`}>
+            {message.kind === "approval" ? (
+              <ApprovalCard message={message} ctx={ctx} node={node} />
+            ) : message.kind === "run" ? (
+              <RunCard message={message} ctx={ctx} node={node} />
+            ) : message.kind === "files" ? (
+              <OriginalFilesCard message={message} />
+            ) : message.kind === "plan" ? (
+              <PlanCard message={message} ctx={ctx} />
+            ) : message.kind === "request" ? (
+              <RequestCard message={message} ctx={ctx} />
+            ) : message.kind === "error" ? (
+              <div className="flex w-fit max-w-full items-start gap-2 rounded-[18px] bg-danger/10 px-3.5 py-2 text-[15px] leading-[22px]">
+                <AlertTriangle size={16} className="mt-[3px] shrink-0 text-danger" aria-hidden />
+                <span>
+                  {message.body}
+                  <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-private">
+                    <Lock size={10} /> only you
+                  </span>
                 </span>
-              </span>
-            </div>
-          ) : deleted ? (
-            <Deleted />
-          ) : message.data.type === "device_code" || message.data.type === "live" ? (
-            // Owner-only cards that ask nothing to approve: a device code, a live session.
-            <ApprovalCard message={message} ctx={ctx} node={node} />
-          ) : message.data.type === "digest" ? (
-            <DigestCard message={message} ctx={ctx} />
-          ) : message.data.type === "room_result" ? (
-            <ResultCard message={message} ctx={ctx} />
-          ) : (
-            <div className={message.private ? "rounded-2xl border border-private/30 bg-private/5 px-3 py-2" : ""}>
-              <SharedLine message={message} ctx={ctx} mine={false} />
-              {message.body ? <RichText text={message.body} handles={ctx.handles} {...(message.authorKind === "node" ? { refs: messageRefs(message.data), showIds: message.data.showIds === true, kindLinks: true } : {})} /> : null}
-              {message.authorKind === "node" ? <TaskChip message={message} ctx={ctx} /> : null}
-              <EvidenceGallery items={media} messageId={message.id} label="Media" className={message.body ? "mt-2" : ""} />
-              <MessageFiles message={message} meId={ctx.meId} sender={person?.name} />
-              <ToolChips tools={Array.isArray(message.data.tools) ? message.data.tools : []} />
-              {(ctx.threadsOf?.(message) ?? []).map((thread) => (
-                <HelperThreadChip key={thread.roomId} thread={thread} />
-              ))}
-              {message.data.type === "room_events" ? <RoomEventsExtras message={message} ctx={ctx} /> : null}
-              <SharedTo message={message} ctx={ctx} />
-            </div>
-          )}
-        </div>
+              </div>
+            ) : deleted ? (
+              <div className="w-fit rounded-[18px] px-3.5 py-2 shadow-[inset_0_0_0_1px_rgb(var(--line))]"><Deleted /></div>
+            ) : message.data.type === "device_code" || message.data.type === "live" ? (
+              // Owner-only cards that ask nothing to approve: a device code, a live session.
+              <ApprovalCard message={message} ctx={ctx} node={node} />
+            ) : message.data.type === "digest" ? (
+              <DigestCard message={message} ctx={ctx} />
+            ) : message.data.type === "room_result" ? (
+              <ResultCard message={message} ctx={ctx} />
+            ) : null}
+          </div>
+          </>
+        )}
         {/* A helper's thread whose asking message is not loaded goes under the plan card its step is in. */}
         {message.kind === "plan"
           ? (ctx.threadsOf?.(message) ?? []).map((thread) => (

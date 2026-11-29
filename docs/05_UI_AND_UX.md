@@ -1,6 +1,14 @@
 # 05 · UI and UX
 
-Chat-first teammates with familiar messenger navigation. Ensemble's flavour is Satin Gold on a near-black petrol night, the Woven Chorus mark, Figtree, and Ensemble's own cards (tasks, runs, approvals).
+Chat-first teammates with familiar messenger navigation. Node looks like Ensemble's Agents tab: its neutral greys (after ORCA), Geist for the interface and SF Mono for code, Satin Gold, and the Woven Chorus mark. The chat reads like GrokBot: bubbles, each node's name and mentions in its own colour, and one pill composer.
+
+### The look (redesign, November 2026)
+
+- **Surfaces.** `bg` is the chat, `sidebar` the chat list and side panels, `panel` popovers and cards, `raised` hover and fields, `bubble` a node's message. Lines are hairlines. Elevation is a shadow with its own hairline ring (`shadow-pop`, `shadow-float`), never a border plus a shadow. Tokens are RGB triplets in `app/globals.css` and `lib/appearance.ts`, mapped in `tailwind.config.ts`. `hover:` applies only on devices that can hover (`hoverOnlyWhenSupported`).
+- **Chat list.** 38px faces (40px in the collapsed rail), the name, then the latest line or a shimmering "Working…". Unread shows a gold count. A chat where something waits for you shows a warning dot on its face and "Needs you" in place of the time.
+- **Bubbles** (`components/chat/message.tsx`). Your messages sit on the right, tinted with the chat's colour: the node's own colour in a DM (`--chat-tint`, which also colours the send button), Satin Gold elsewhere. A node's or person's messages sit on the left in grey bubbles. The first bubble of a run carries the sender's name (a node's in its own colour, `.node-ink`) and time; the last carries the sender's face (36px). Corners tighten to 6px where a run's bubbles join. Cards (plans, runs, questions, files) stand on their own without a bubble. A message's actions sit beside its bubble on wide screens and on its top corner otherwise.
+- **Mentions** show the node's tiny face, drawn once and still (`NodeGlyph`), and its name in its colour. People's mentions are neutral.
+- **Composer.** One pill: attach (+), the text, and send. Who reads it (in rooms) and anything blocking a send sit on a line above, inside the pill.
 
 ## Principles
 
@@ -79,7 +87,7 @@ Canonical file identities are scoped to the connected computer, so same-named fi
 
 ## Appearance and motion
 
-Settings → Appearance (`components/appearance-settings.tsx`) offers System / Light / Dark, Deep Petrol / Graphite / Juniper, five suite accents (Satin Gold, Indigo, Tide, Rose, Moss), and Plain / Constellation / Orbits / Botanical / Little things chat backgrounds. The default is System, Deep Petrol, Satin Gold and Plain. Colours use Ensemble's theme and accent families; Indigo is lifted slightly in dark mode to keep text readable on every Node surface. Doodles are sparse static local SVG masks, tinted by the theme, without scripts or network services.
+Settings → Appearance (`components/appearance-settings.tsx`) offers System / Light / Dark, Neutral / Deep Petrol / Graphite / Juniper, five suite accents (Satin Gold, Indigo, Tide, Rose, Moss), and Plain / Constellation / Orbits / Botanical / Little things chat backgrounds. The default is System, Neutral, Satin Gold and Plain. Neutral is Ensemble's Agents tab; Deep Petrol is Ensemble's main palette. Deep Petrol's id was `ensemble` while it was the default, so a saved `ensemble` falls back to Neutral. Colours use Ensemble's theme and accent families; Indigo is lifted slightly in dark mode to keep text readable on every Node surface. Doodles are sparse static local SVG masks, tinted by the theme, without scripts or network services.
 
 `node.appearance.v1` stores validated choices in this browser and synchronises open Node tabs. The document paints them before hydration; System follows device colour changes. Quiet mode disables node expressions, and the device's reduced-motion preference always wins. Preferences do not alter Ensemble's account settings or call its API.
 
@@ -100,7 +108,7 @@ Working motion is different for each signature, with a visible movement followed
 
 Only one visible working portrait moves at a time, chosen locally between the sidebar and chat. When both places have a visible working portrait, the cue alternates between them after a random 4.5–7.5 seconds, choosing a portrait randomly within that place. The top bar stays still while work runs. A lone visible portrait needs no switching timer; hidden, stopped and reduced/quiet portraits leave the rotation. `lib/working-motion.ts` owns this single browser timer, with no database operations.
 
-Working faces keep their eyes upright and blink. The sidebar uses existing live/run state; the open conversation also reads its already-loaded plan/session cards. No cosmetic polling is added. Automatic motion stops when hidden, off screen, paused or reduced; GSAP contexts clean up on unmount.
+Faces draw at the screen's density, up to 2x, so the larger chat faces stay sharp. Working faces keep their eyes upright and blink. The sidebar uses existing live/run state; the open conversation also reads its already-loaded plan/session cards. No cosmetic polling is added. Automatic motion stops when hidden, off screen, paused or reduced; GSAP contexts clean up on unmount.
 
 When the active cue reaches a live chat portrait, it can settle behind its own small laptop and type for about five seconds, then put it away. The vignette shares the existing single-cue rotation, never appears in the header, and is cancelled on stop, hiding or reduced/quiet motion. Its own-colour screen softly brightens; no colour setting changes. General working phrases reveal gently every 5.2 seconds while a real response is pending, with a stable accessible status; writing has its own label. These phrases are cosmetic, not fabricated task progress.
 
@@ -419,6 +427,8 @@ The conversation scrolls independently of its header and composer. On phones the
 `InfoTip` makes longer model/permission explanations available on hover, focus or tap, without permanent paragraphs. Errors, privacy labels and approval controls stay visible.
 
 ## Browser regression
+
+`e2e/gallery.mjs` is a screenshot gallery for design review, not a test: a crew at work (a plan, coding-agent sessions, nodes writing to each other, a question waiting), a DM with a report, files and a question, a room with another person, home, the collapsed list and settings, at 1440 and 390 px in dark and light. `NODE_GALLERY`, `NODE_GALLERY_WIDTHS` and `NODE_GALLERY_THEMES` pick what it shoots; `NODE_CHAT_SHOTS` is where. Every script mocks Node's open-places check (`/api/auth/places`), without which the app stops at "Could not open Ensemble Node".
 
 `e2e/original-files.mjs` covers the workspace at 375 and 1440 px: floating selection quotes (not footer controls), last-editor chat switching, explicit direct-session destinations, Markdown-only preview, account themes restored in a fresh browser, real Word/PowerPoint/PDF/workbook fixtures, a compact PDF reading header using under 10% of the focused height, file-list independence, Crew settings pointer/focus isolation over a live divider, opaque surfaces with active doodles, autosave, offline/conflict drafts and discarding without saving. The API's isolated tests cover the real filesystem, last-editor ownership, protected siblings versus actual protected targets and the direct queued-session boundary.
 

@@ -45,8 +45,8 @@ export function InfoTip({ text, label = "More information" }: { text: ReactNode;
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open]);
   return <span ref={anchor} className="inline-flex shrink-0" onMouseEnter={show} onMouseLeave={leave}>
-    <button type="button" className="inline-flex size-6 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink" aria-label={label} aria-describedby={open ? id : undefined} aria-expanded={open} onClick={show} onFocus={show} onBlur={() => setOpen(false)}><Info size={14} /></button>
-    {open ? createPortal(<div ref={panel} id={id} role="tooltip" onMouseEnter={show} onMouseLeave={leave} className="fixed z-[80] max-h-[60dvh] overflow-y-auto rounded-xl border border-line bg-panel px-3 py-2 text-xs leading-5 text-muted shadow-xl" style={position}>{text}</div>, document.body) : null}
+    <button type="button" className="inline-flex size-6 items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-raised hover:text-ink" aria-label={label} aria-describedby={open ? id : undefined} aria-expanded={open} onClick={show} onFocus={show} onBlur={() => setOpen(false)}><Info size={14} /></button>
+    {open ? createPortal(<div ref={panel} id={id} role="tooltip" onMouseEnter={show} onMouseLeave={leave} className="fixed z-[80] max-h-[60dvh] overflow-y-auto overscroll-contain rounded-lg bg-panel px-3 py-2 text-xs leading-5 text-muted shadow-pop" style={position}>{text}</div>, document.body) : null}
   </span>;
 }
 
@@ -77,7 +77,7 @@ export function MenuItem({ children, onClick, checked, tone }: { children: React
       role={checked === undefined ? "menuitem" : "menuitemradio"}
       aria-checked={checked}
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${tone === "danger" ? "text-danger" : checked ? "text-accent" : ""}`}
+      className={`flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none transition-colors duration-100 hover:bg-raised focus-visible:bg-raised [&>svg]:shrink-0 [&>svg]:text-muted ${tone === "danger" ? "text-danger [&>svg]:!text-danger" : checked ? "text-accent [&>svg]:!text-accent" : ""}`}
     >
       {children}
     </button>
@@ -87,15 +87,15 @@ export function MenuItem({ children, onClick, checked, tone }: { children: React
 export function Button({ tone = "primary", size = "md", className = "", busy, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; size?: "sm" | "md"; busy?: boolean }) {
   const tones: Record<Tone, string> = {
     primary: "bg-accent text-accent-ink hover:brightness-110",
-    ghost: "border border-line bg-panel text-ink hover:bg-raised",
-    danger: "border border-danger/40 text-danger hover:bg-danger/10",
+    ghost: "border border-line bg-raised text-ink hover:bg-line/70",
+    danger: "bg-danger/10 text-danger hover:bg-danger/[.16]",
     quiet: "text-muted hover:bg-raised hover:text-ink",
   };
   return (
     <button
       {...rest}
       disabled={rest.disabled || busy}
-      className={`inline-flex min-w-0 max-w-full items-center justify-center font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${size === "sm" ? "gap-1.5 rounded-lg px-3 py-1.5 text-xs" : "gap-2 rounded-xl px-4 py-2 text-sm"} ${tones[tone]} ${className}`}
+      className={`inline-flex min-w-0 max-w-full select-none items-center justify-center font-medium transition-[transform,background-color,color,filter] duration-150 ease-out enabled:active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-50 ${size === "sm" ? "min-h-7 gap-1.5 rounded-md px-2.5 py-1 text-xs" : "min-h-9 gap-2 rounded-lg px-3.5 py-1.5 text-[13px]"} ${tones[tone]} ${className}`}
     >
       {busy ? <Spinner className={size === "sm" ? "h-3 w-3" : ""} /> : null}
       {children}
@@ -105,7 +105,7 @@ export function Button({ tone = "primary", size = "md", className = "", busy, ch
 
 export function IconButton({ label, className = "", children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
-    <button {...rest} aria-label={label} title={label} className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-raised hover:text-ink disabled:opacity-40 ${className}`}>
+    <button {...rest} aria-label={label} title={label} className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink enabled:active:scale-[.96] disabled:opacity-40 md:size-8 [&>svg]:size-[18px] md:[&>svg]:size-4 ${className}`}>
       {children}
     </button>
   );
@@ -116,11 +116,11 @@ export function Spinner({ className = "" }: { className?: string }) {
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`min-w-0 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none transition placeholder:text-muted focus:border-accent ${props.className ?? ""}`} />;
+  return <input {...props} className={`min-w-0 w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-accent/70 focus:shadow-[0_0_0_3px_rgb(var(--accent)/.12)] ${props.className ?? ""}`} />;
 }
 
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={`w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none transition placeholder:text-muted focus:border-accent ${props.className ?? ""}`} />;
+  return <textarea {...props} className={`w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-accent/70 focus:shadow-[0_0_0_3px_rgb(var(--accent)/.12)] ${props.className ?? ""}`} />;
 }
 
 /** A link that leaves Node (Ensemble, ensemblework.com, vendors): it opens in a new tab. */
@@ -150,9 +150,9 @@ export function Switch({ checked, onChange, label, hint, info, disabled }: { che
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition ${checked ? "border-accent bg-accent" : "border-line bg-raised"}`}
+        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 ${checked ? "bg-accent" : "bg-line"}`}
       >
-        <span className={`inline-block h-4 w-4 rounded-full shadow transition ${checked ? "translate-x-6 bg-accent-ink" : "translate-x-1 bg-muted"}`} />
+        <span className={`inline-block size-4 rounded-full shadow-[0_1px_2px_rgb(0_0_0/.3)] transition-transform duration-150 ease-out ${checked ? "translate-x-[18px] bg-accent-ink" : "translate-x-0.5 bg-ink/80"}`} />
       </button>
     </div>
   );
@@ -177,7 +177,7 @@ export function SettingRow({ title, hint, info, children }: { title: ReactNode; 
 /** A small set of mutually exclusive choices, like a tab strip. */
 export function Segmented<T extends string>({ value, onChange, options, label, size = "md" }: { value: T; onChange: (next: T) => void; options: ReadonlyArray<{ id: T; label: ReactNode; title?: string }>; label: string; size?: "sm" | "md" }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl border border-line bg-panel p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-raised p-0.5">
       {options.map((option) => (
         <button
           key={option.id}
@@ -186,7 +186,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           aria-checked={value === option.id}
           title={option.title}
           onClick={() => onChange(option.id)}
-          className={`inline-flex items-center gap-1.5 rounded-lg ${size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm"} ${value === option.id ? "bg-raised font-medium text-ink" : "text-muted hover:text-ink"}`}
+          className={`inline-flex items-center gap-1.5 rounded-md transition-colors duration-150 ${size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-[13px]"} ${value === option.id ? "bg-panel font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/.25),0_0_0_1px_rgb(var(--line))]" : "text-muted hover:text-ink"}`}
         >
           {option.label}
         </button>
@@ -219,14 +219,14 @@ function ToastItem({ row }: { row: Toast }) {
   const Icon = row.tone === "error" ? AlertCircle : row.tone === "ok" ? CheckCircle2 : Info;
   const tone = row.tone === "error" ? "text-danger" : row.tone === "ok" ? "text-ok" : "text-accent";
   return (
-    <div role={row.tone === "error" ? "alert" : "status"} className="node-toast pointer-events-auto relative flex w-full max-w-[420px] items-center gap-2.5 overflow-hidden rounded-xl border border-line bg-panel px-3 py-2 text-sm text-ink shadow-lg"
+    <div role={row.tone === "error" ? "alert" : "status"} className="node-toast pointer-events-auto relative flex w-full max-w-[420px] items-center gap-2.5 overflow-hidden rounded-xl bg-panel px-3 py-2 text-[13px] text-ink shadow-pop"
       data-paused={paused || undefined}
       onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerLeave={() => setHovered(false)}
       onFocus={event => setFocused(event.target.matches(":focus-visible"))}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
       <Icon size={17} className={`shrink-0 ${tone}`} aria-hidden />
       <span className="min-w-0 flex-1 break-words">{row.text}</span>
-      <button type="button" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink" aria-label="Dismiss notification" onClick={() => dismissToast(row.id)}><X size={15} className="pointer-events-none" aria-hidden /></button>
+      <button type="button" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink" aria-label="Dismiss notification" onClick={() => dismissToast(row.id)}><X size={15} className="pointer-events-none" aria-hidden /></button>
       <span className={`toast-drain absolute inset-x-0 bottom-0 h-0.5 origin-left ${row.tone === "error" ? "bg-danger/60" : "bg-accent/60"}`} style={{ animationDuration: `${TOAST_MS}ms`, animationPlayState: paused ? "paused" : "running" }} aria-hidden />
     </div>
   );
@@ -260,7 +260,7 @@ export function Field({ label, hint, error, group = false, children }: { label: 
   const Tag = group ? "div" : "label";
   return (
     <Tag className="block space-y-1.5" {...(group ? { role: "group", "aria-label": label } : {})}>
-      <span className="block text-sm font-medium">{label}</span>
+      <span className="block text-[13px] font-medium">{label}</span>
       {children}
       {error ? (
         <span className="block text-xs text-danger" role="alert">
@@ -273,8 +273,8 @@ export function Field({ label, hint, error, group = false, children }: { label: 
 }
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "error" | "ok" | "warn"; children: ReactNode }) {
-  const tones = { info: "border-line bg-raised text-ink", error: "border-danger/40 bg-danger/10 text-danger", ok: "border-ok/40 bg-ok/10 text-ok", warn: "border-warn/40 bg-warn/10 text-warn" };
-  return <div className={`rounded-xl border px-3 py-2 text-sm ${tones[tone]}`}>{children}</div>;
+  const tones = { info: "bg-raised text-ink", error: "bg-danger/10 text-danger", ok: "bg-ok/10 text-ok", warn: "bg-warn/10 text-warn" };
+  return <div className={`rounded-lg px-3 py-2 text-[13px] ${tones[tone]}`}>{children}</div>;
 }
 
 const drawerLayers = new Set<HTMLDivElement>();
@@ -375,28 +375,28 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div ref={ref} tabIndex={-1} className="fixed inset-x-0 top-0 z-50 flex h-[var(--node-viewport-height,100dvh)] outline-none" role="dialog" aria-modal aria-label={title}>
-      <button type="button" tabIndex={-1} className="absolute inset-0 bg-black/50 backdrop-blur-sm" aria-label="Dismiss overlay" onClick={onClose} />
+      <button type="button" tabIndex={-1} className="drawer-scrim absolute inset-0 bg-black/45" aria-label="Dismiss overlay" onClick={onClose} />
       <div
         ref={panelRef}
         data-drawer-panel
         style={side === "right" && viewport >= 768 ? { width: shownWidth } : undefined}
         className={
           side === "left"
-            ? "chat-drawer relative flex h-full w-[min(340px,90vw)] min-w-0 flex-col border-r border-line bg-panel shadow-2xl"
+            ? "chat-drawer drawer-left relative flex h-full w-[min(340px,90vw)] min-w-0 flex-col bg-sidebar shadow-pop"
             : side === "center"
-            ? "relative m-auto max-h-[90%] w-[min(560px,94vw)] overflow-y-auto overscroll-y-contain rounded-2xl border border-line bg-panel p-5 shadow-2xl scroll-thin"
+            ? "drawer-center relative m-auto max-h-[90%] w-[min(560px,94vw)] overflow-y-auto overscroll-y-contain rounded-2xl bg-panel p-5 shadow-pop scroll-thin"
             : side === "top"
-              ? "relative mx-auto mt-[8dvh] max-h-[80%] w-[min(680px,94vw)] self-start overflow-y-auto overscroll-y-contain rounded-2xl border border-line bg-panel p-4 shadow-2xl scroll-thin"
-              : "resizable-drawer relative ml-auto flex h-full min-w-0 w-[min(460px,100vw)] flex-col border-l border-line bg-panel shadow-2xl"
+              ? "drawer-top relative mx-auto mt-[8dvh] max-h-[80%] w-[min(680px,94vw)] self-start overflow-y-auto overscroll-y-contain rounded-2xl bg-panel p-4 shadow-pop scroll-thin"
+              : "resizable-drawer drawer-right relative ml-auto flex h-full min-w-0 w-[min(460px,100vw)] flex-col border-l border-line bg-sidebar shadow-pop"
         }
       >
-        <div data-drawer-header className={`z-10 flex shrink-0 items-center justify-between gap-2 bg-panel ${side === "right" ? "border-b border-line px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]" : side === "left" ? "px-4 pt-3" : "sticky top-0 mb-4"}`}>
-          <h2 className="min-w-0 text-lg font-semibold">{title}</h2>
+        <div data-drawer-header className={`z-10 flex shrink-0 items-center justify-between gap-2 ${side === "right" ? "border-b border-line bg-sidebar px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]" : side === "left" ? "bg-sidebar px-3 pt-3" : "sticky top-0 mb-3 bg-panel"}`}>
+          <h2 className="min-w-0 truncate text-[15px] font-semibold">{title}</h2>
           <IconButton label="Close" onClick={onClose}>
             <X size={18} />
           </IconButton>
         </div>
-        {side === "left" ? <div className="min-h-0 flex-1">{children}</div> : side === "right" ? <div data-drawer-body className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-5">{children}</div> : children}
+        {side === "left" ? <div className="min-h-0 flex-1">{children}</div> : side === "right" ? <div data-drawer-body className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4">{children}</div> : children}
         {side === "right" && viewport >= 768 ? <div role="separator" aria-label="Settings panel width" aria-orientation="vertical" aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={shownWidth} tabIndex={0}
           title="Drag or use arrow keys to resize. Double-click to reset."
           className="sidebar-resize absolute -left-1 inset-y-0 z-20 w-2 cursor-col-resize touch-none"
@@ -427,6 +427,6 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
 }
 
 export function Pill({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "accent" | "ok" | "warn" | "danger" | "private" }) {
-  const tones = { muted: "bg-raised text-muted", accent: "bg-accent/15 text-accent", ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn", danger: "bg-danger/15 text-danger", private: "bg-private/15 text-private" };
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>;
+  const tones = { muted: "bg-raised text-muted", accent: "bg-accent/[.14] text-accent", ok: "bg-ok/[.14] text-ok", warn: "bg-warn/[.14] text-warn", danger: "bg-danger/[.14] text-danger", private: "bg-private/[.14] text-private" };
+  return <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-px text-[11px] font-medium leading-4 ${tones[tone]}`}>{children}</span>;
 }

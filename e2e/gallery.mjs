@@ -16,7 +16,7 @@ const WEB = process.env.NODE_WEB ?? "http://localhost:3392";
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(WEB).hostname), "Use an isolated local Node server.");
 const shots = process.env.NODE_CHAT_SHOTS ?? "/tmp/node-gallery";
 mkdirSync(shots, { recursive: true });
-const scenes = (process.env.NODE_GALLERY ?? "crew,panel,dm,room,home,collapsed,settings,pages").split(",");
+const scenes = (process.env.NODE_GALLERY ?? "crew,panel,states,dm,room,home,collapsed,settings,pages").split(",");
 const widths = (process.env.NODE_GALLERY_WIDTHS ?? "1440,390").split(",").map(Number);
 const themes = (process.env.NODE_GALLERY_THEMES ?? "dark,light").split(",");
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
@@ -84,6 +84,7 @@ function fixture() {
       msg("crew", "c4", "swe2", "text", "Thanks @swe-1. Here is the change to the code block, so we don't both edit it:\n\n" + DIFF),
       msg("crew", "c5", "swe2", "text", "Opened the pull request: https://github.com/ensemblework/ensemble/pull/335 and linked it to #322."),
       msg("crew", "q1", "swe2", "approval", "GitHub Copilot wants to run a command", { type: "run_decision", status: "pending", decisionId: "dec1", jobId: "j2", runTitle: "Finish #322: traces for agent runs", event: "permission", title: "Run npm test?", command: "npm test -- --runInBand", cwd: "/work/ensemble", options: [], allowCustom: false, recommended: null, answer: null, decision: null, answeredAt: null, private: true }, { private: true }),
+      msg("crew", "c8", "me", "text", "Keep the tick short, about a second.", { replyTo: { id: "c3", seq: 6, authorKind: "node", handle: "swe-1", excerpt: "@swe-2, the trace drawer needs the job id. I left it on RunCard as data.jobId." } }),
       msg("crew", "c7", "docs", "text", "I let the Design review room know the copy button is on its way.", { tools: [{ id: "t1", name: "node_post", state: "done", summary: "Posted in “Design review”.", href: null }] }),
       msg("crew", "c6", "lead", "text", "Both sessions are running. I'll review as soon as each pull request is green:\n\n- **Copy button**: @swe-1, about 10 minutes\n- **#322 traces**: @swe-2, waiting for you to allow `npm test`"),
     ],
@@ -100,6 +101,8 @@ function fixture() {
       msg("room", "r1", "me", "text", "Ben, can you look at the new chat layout?", {}, {}),
       { ...msg("room", "r2", "me", "text", "Sure — the bubbles read much better. One thing: the plan should not push the conversation away."), authorAccountId: "ben" },
       msg("room", "r3", "lead", "text", "Agreed, @ben. The plan now lives in the chat list under this room, and the chat keeps one line for it."),
+      msg("room", "r4", "me", "text", "@techlead draft a reply to Ben, but don't send it yet.", {}, { private: true }),
+      msg("room", "r5", "lead", "text", "Drafted. It waits for you in My crew.", {}, { private: true }),
     ],
     "dm-docs": [msg("dm-docs", "o1", "docs", "text", "The docs for the copy button are drafted.")],
     "dm-swe1": [msg("dm-swe1", "w1", "swe1", "text", "Ready when you are.")],
@@ -111,16 +114,24 @@ function fixture() {
   }
   const jobs = {
     j1: { id: "j1", taskId: "t1", title: "Build the copy button for code blocks", kind: "code", status: "running", provider: "copilot-cli", model: "gpt-6.1-sol", modelUsed: null, reasoningEffort: "xhigh", progress: "Editing components/chat/code-block.tsx", summary: null, error: null, turns: 1, toolCalls: 6, runId: null, deviceName: "Studio Mac", yours: true, folder: "ensemble", branch: "live-test/copy-button", files: [], createdAt: at(-20), startedAt: at(-19), finishedAt: null },
-    j2: { id: "j2", taskId: "t2", title: "Finish #322: traces for agent runs", kind: "code", status: "waiting_approval", provider: "copilot-cli", model: "gpt-6.1-sol", modelUsed: null, reasoningEffort: "xhigh", progress: "Running the tests", summary: null, error: null, turns: 1, toolCalls: 11, runId: null, deviceName: "Studio Mac", yours: true, folder: "ensemble", branch: "live-test/issue-322-traces", files: [], createdAt: at(-20), startedAt: at(-19), finishedAt: null },
+    j2: { id: "j2", taskId: "t2", title: "Finish #322: traces for agent runs", kind: "code", status: "waiting_approval", provider: "copilot-cli", model: "gpt-6.1-sol", modelUsed: null, reasoningEffort: "xhigh", progress: "Running the tests", summary: null, error: null, turns: 1, toolCalls: 11, runId: "run-j2", deviceName: "Studio Mac", yours: true, folder: "ensemble", branch: "live-test/issue-322-traces", files: [], createdAt: at(-20), startedAt: at(-19), finishedAt: null },
   };
   const runs = [
     { id: "run-1", nodeId: "swe1", roomId: "crew", messageId: "run1", jobId: "j1", taskId: "t1", title: jobs.j1.title, status: "running", progress: jobs.j1.progress, summary: null, computer: "Studio Mac", createdAt: at(-20) },
     { id: "run-2", nodeId: "swe2", roomId: "crew", messageId: "run2", jobId: "j2", taskId: "t2", title: jobs.j2.title, status: "waiting_approval", progress: jobs.j2.progress, summary: null, computer: "Studio Mac", createdAt: at(-20) },
   ];
+  const runStep = (index, title, status, toolCalls, output = null) => ({ index, title, status, output, toolCalls, reasoning: null, model: "gpt-6.1-sol", tokensIn: 1200, tokensOut: 300, startedAt: at(-18 + index), endedAt: status === "running" ? null : at(-17 + index), error: null });
+  const steps = {
+    "run-j2": [
+      runStep(0, "Read the trace drawer", "done", [{ name: "read_file", args: JSON.stringify({ path: "components/chat/trace-view.tsx" }), ok: true, ms: 40 }, { name: "grep", args: JSON.stringify({ pattern: "jobId" }), ok: true, ms: 120, output: "components/chat/run-card.tsx:247" }]),
+      runStep(1, "Add the job id to the drawer", "done", [{ name: "apply_patch", args: JSON.stringify({ path: "components/chat/trace-view.tsx" }), ok: true, ms: 90, output: "+ const jobId = message.data.jobId;" }]),
+      runStep(2, "Run the tests", "needs_approval", [{ name: "bash", args: JSON.stringify({ command: "npm test -- --runInBand" }), ok: undefined }]),
+    ],
+  };
   const decisions = [{ id: "dec1", source: "copilot", event: "permission", toolName: "Bash", title: "Run npm test?", detail: { command: "npm test -- --runInBand", deviceName: "Studio Mac" }, cwd: "/work/ensemble", sessionId: "j2", canAnswer: true, status: "pending", requestedAt: at(-2), expiresAt: at(60) }];
   const approvals = [messages.crew.find((row) => row.id === "q1"), messages["dm-scout"].find((row) => row.id === "a1")];
   const boot = { me: { id: "me", name: "Mira Chen", email: "mira@fieldnote.example", verified: true }, nodes, rooms, computers: [{ id: "dev-1", name: "Studio Mac", online: true }], credits: null, invites: [], templates: { nodes: [], crews: [] }, limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"], declineBlockDays: 30 }, models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
-  return { boot, messages, jobs, runs, decisions, approvals };
+  return { boot, messages, jobs, runs, decisions, approvals, steps };
 }
 
 async function open(width, theme) {
@@ -156,6 +167,8 @@ async function open(width, theme) {
     if (path.endsWith("/memory")) return json({ memories: [] });
     const file = /^\/api\/node\/evidence\/([^/]+)/.exec(path) ?? /\/files\/([^/]+)/.exec(path);
     if (file && FILES[file[1]]) return route.fulfill({ body: FILES[file[1]].body, headers: { ...headers, "content-type": FILES[file[1]].type } });
+    const run = /^\/api\/runs\/([^/]+)$/.exec(path);
+    if (run) return json({ run: { steps: state.steps[run[1]] ?? [] } });
     const job = /^\/api\/agent\/jobs\/([^/]+)(\/events)?$/.exec(path);
     if (job) return json(job[2] ? { events: [] } : { job: state.jobs[job[1]] ?? null, events: [] }, state.jobs[job[1]] ? 200 : 404);
     if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return json({ requests: [] });
@@ -197,6 +210,8 @@ try {
       await shoot("panel-plan");
       if (width >= 1024) {
         await page.locator("[data-work-row]", { hasText: "swe-2" }).first().click();
+        await page.locator("[data-work-panel]").getByRole("button").filter({ hasText: "tool calls" }).first().click().catch(() => {});
+        await page.waitForTimeout(500);
         await shoot("panel-session");
         await page.getByRole("button", { name: "All work here" }).click();
       } else {
@@ -205,6 +220,21 @@ try {
       }
       await shoot("panel-overview");
       if (width < 1024) await page.keyboard.press("Escape");
+    }
+    if (scenes.includes("states")) {
+      // A reply to a node's message, and a message jumped to from search (its surface warms for a moment).
+      await page.goto(`${WEB}/r/crew#m-c3`);
+      await page.locator(".chat-timeline").waitFor();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${shots}/jump-${width}-${theme}.png` });
+      await page.locator("#m-c8").scrollIntoViewIfNeeded();
+      await shoot("reply");
+      // A private message in a room with other people (My crew), and the composer set to "Ask my nodes".
+      await page.goto(`${WEB}/r/room`);
+      await page.locator(".chat-timeline").waitFor();
+      await page.getByRole("tab", { name: /My crew/ }).click();
+      await page.getByRole("radio", { name: "Ask my nodes" }).click().catch(() => {});
+      await shoot("private");
     }
     if (scenes.includes("dm")) {
       await page.goto(`${WEB}/r/dm-scout`);

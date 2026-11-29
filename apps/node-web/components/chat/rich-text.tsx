@@ -8,6 +8,8 @@ import { formatEntityText, type EntityRef } from "@/lib/entity-text";
 import { BULLETS } from "@/lib/chat-format";
 import { blocks, boldParts } from "@/lib/markdown";
 import { linkTarget, pieces } from "@/lib/text";
+import { linkLabel } from "@/lib/link-label";
+import { Globe } from "lucide-react";
 import { CodeBlock } from "./code-block";
 
 /** Who a handle is in the open conversation, so its mentions show its face and colour (GrokBot). */
@@ -41,6 +43,16 @@ function Inline({ text, handles }: { text: string; handles: ReadonlySet<string> 
           }
           if (piece.link) {
             const target = linkTarget(piece.link, ENSEMBLE_APP);
+            // A bare link (its text is the address) reads as a chip: GitHub items as "owner/repo #12".
+            const chip = piece.text === piece.link && !target.here ? linkLabel(piece.link) : null;
+            if (chip) {
+              return (
+                <a key={at} href={target.href} target="_blank" rel="noopener noreferrer" className="link-chip" title={piece.link} data-link-kind={chip.kind}>
+                  {chip.kind === "github" ? <span className="link-chip-mark" style={{ maskImage: "url(/providers/github.svg)", WebkitMaskImage: "url(/providers/github.svg)" }} aria-hidden /> : <Globe size={12} className="shrink-0 opacity-70" aria-hidden />}
+                  <span className="truncate">{chip.label}</span>
+                </a>
+              );
+            }
             return (
               <a key={at} href={target.href} {...(target.here ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="font-medium text-ink underline decoration-ink/30 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink">
                 {piece.text}

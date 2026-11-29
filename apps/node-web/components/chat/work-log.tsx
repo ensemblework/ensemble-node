@@ -11,7 +11,6 @@
 import { memo, useState, type ReactNode } from "react";
 import { Bot, Brain, ChevronRight, Eye, Globe, Hammer, Info, MessageCircle, Plug, Search, SquarePen, SquareTerminal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
 import { formatDuration, groupKind, shortPath, stripAnsi, type WorkEntry, type WorkGroup, type WorkItem, type WorkKind } from "@/lib/work-log";
-import { Spinner } from "../ui";
 import { CopyButton } from "./code-block";
 import { RichText } from "./rich-text";
 
@@ -39,7 +38,7 @@ const rowClass = "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-1
 const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40";
 
 function Trailing({ status, ms }: { status: WorkEntry["status"] | "group"; ms: number | null }) {
-  if (status === "running") return <Spinner className="h-3 w-3 shrink-0 text-accent" />;
+  if (status === "running") return <span className="work-spinner shrink-0" role="img" aria-label="Running" />;
   return ms !== null ? <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">{formatDuration(ms)}</span> : null;
 }
 

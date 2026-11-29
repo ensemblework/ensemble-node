@@ -16,19 +16,19 @@ import { toast, toastError } from "@/lib/toast";
 import type { Avatar, NodeFull } from "@/lib/types";
 import { ModelPicker } from "./model-picker";
 import { HandleInput } from "./handle-input";
-import { AppearancePicker } from "./node-avatar";
+import { AppearancePicker, nodeTint } from "./node-avatar";
 import { NodeCompanion } from "./node-companion";
 import { NodeMemories } from "./node-memory";
 import { EvidenceGallery } from "./chat/evidence";
 import { NodeRoutines } from "./routines";
-import { Button, External, Field, Input, Notice, Segmented, Spinner, Switch, Textarea } from "./ui";
+import { Button, External, Field, Input, Notice, Pill, Segmented, Spinner, Switch, Textarea } from "./ui";
 
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <section className="space-y-3 border-t border-line pt-5 first:border-t-0 first:pt-0">
+    <section className="space-y-3.5">
       <div>
-        <h3 className="font-semibold">{title}</h3>
-        {hint ? <p className="mt-0.5 text-xs text-muted">{hint}</p> : null}
+        <h3 className="text-[14px] font-semibold">{title}</h3>
+        {hint ? <p className="mt-0.5 text-xs leading-5 text-muted">{hint}</p> : null}
       </div>
       {children}
     </section>
@@ -85,6 +85,16 @@ function AgentSessions({ node }: { node: NodeFull }) {
   );
 }
 
+/** The node's settings, one part at a time (the pane stays short enough to read). */
+const TABS = [
+  { id: "profile", label: "Profile" },
+  { id: "model", label: "Model" },
+  { id: "permissions", label: "Permissions" },
+  { id: "routines", label: "Routines" },
+  { id: "captures", label: "Captures" },
+  { id: "memory", label: "Memory" },
+] as const;
+
 /** Helpers a node may have working at once: 4 unless its owner changes it; 0 is no limit. */
 const HELPER_COUNTS = [1, 2, 4, 6, 8, 12, 16];
 
@@ -95,6 +105,7 @@ const HELPER_COUNTS = [1, 2, 4, 6, 8, 12, 16];
  */
 export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: () => void }) {
   const client = useQueryClient();
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("profile");
   const router = useRouter();
   const [name, setName] = useState(node.name);
   const [slug, setSlug] = useState(node.slug);
@@ -161,25 +172,35 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <NodeCompanion node={node} avatar={avatar} size={64} profile />
-        <div className="min-w-0">
-          <div className="truncate text-lg font-semibold">{node.name}</div>
-          <div className="truncate font-mono text-sm text-muted">
-            @{node.slug}
-            {paused ? <span className="ml-2 font-sans text-warn">Paused</span> : null}
-          </div>
+      <div className="flex flex-col items-center gap-3 rounded-[20px] bg-ink/[.035] px-4 pb-4 pt-5 text-center" style={nodeTint(avatar)}>
+        <NodeCompanion node={node} avatar={avatar} size={80} profile />
+        <div className="min-w-0 max-w-full">
+          <div className="node-ink truncate text-lg font-semibold tracking-[-0.01em]">{node.name}</div>
+          <div className="truncate text-[13px] text-faint">@{node.slug}{node.role ? ` · ${node.role}` : ""}</div>
         </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Pill tone={paused ? "warn" : "ok"}>{paused ? "Paused" : "Active"}</Pill>
+          <Button size="sm" tone={paused ? "primary" : "ghost"} busy={busy === "pause"} onClick={() => void togglePause()}>
+            {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? `Resume ${node.name}` : "Pause"}
+          </Button>
+          {onExport ? <Button size="sm" tone="ghost" onClick={onExport}><Download size={13} /> Export chat</Button> : null}
+        </div>
+        <p className="max-w-sm text-xs leading-5 text-faint">{paused ? "Paused: it is not doing anything. A message from you, here or anywhere you mention it, wakes it again." : "Pause stops everything it is doing, including its work on your computer, and it tells you what it stopped."}</p>
       </div>
       {error ? <Notice tone="error">{error}</Notice> : null}
 
-      <Section title="Availability" hint={paused ? "Paused: it is not doing anything. A message from you, here or anywhere you mention it, wakes it again." : "Pause stops everything it is doing, including its work on your computer, and it tells you what it stopped."}>
-        <Button tone={paused ? "primary" : "ghost"} busy={busy === "pause"} onClick={() => void togglePause()}>
-          {paused ? <Play size={15} /> : <Pause size={15} />} {paused ? `Resume ${node.name}` : `Pause ${node.name}`}
-        </Button>
-      </Section>
+      <div className="scroll-thin sticky -top-4 z-10 -mx-4 overflow-x-auto bg-sidebar/95 px-4 py-2 backdrop-blur-sm" role="tablist" aria-label={`${node.name}'s settings`}>
+        <div className="flex w-max gap-1">
+          {TABS.map((row) => (
+            <button key={row.id} type="button" role="tab" aria-selected={tab === row.id} onClick={() => setTab(row.id)}
+              className={`h-8 rounded-full px-2.5 text-[12.5px] transition-colors duration-100 ${tab === row.id ? "bg-ink text-bg font-medium" : "text-muted hover:bg-raised hover:text-ink"}`}>
+              {row.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <Section title="Name and look">
+      {tab === "profile" ? <Section title="Name and look">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name" error={fieldError.name}>
             <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />
@@ -202,7 +223,9 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
         </Button>
       </Section>
 
-      <Section title="Model" hint="The model this node thinks and talks with. The coding agents it runs on your computer use their own models, from your run profile unless you name one.">
+      : null}
+
+      {tab === "model" ? <Section title="Model" hint="The model this node thinks and talks with. The coding agents it runs on your computer use their own models, from your run profile unless you name one.">
         <ModelPicker value={{ provider: node.provider, model: node.model }} onChange={(next) => void change({ provider: next.provider, model: next.model }, "Model saved.")} />
         <Field label="Thinking" group hint="Low answers fastest and is enough for most of what a node does: the hard work runs in your coding agents. Models without a thinking setting ignore it.">
           <Segmented
@@ -215,7 +238,9 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
         <AgentSessions node={node} />
       </Section>
 
-      <Section title="Permissions" hint="These save as soon as you change them.">
+      : null}
+
+      {tab === "permissions" ? <Section title="Permissions" hint="These save as soon as you change them.">
         <Field label="Work on your computer" group>
           <div className="flex flex-col gap-2">
             <Choice name={`work-${node.id}`} checked={computerWork === "auto"} onChange={() => void change({ autonomy: { computerWork: "auto" } }, "Saved: it starts work when you ask.")} title="When I ask" hint="it runs your coding agents (Claude Code, Codex, Copilot…) on your computer right away, and you can stop it any time." />
@@ -264,7 +289,7 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
               const next = Number(event.target.value);
               void change({ autonomy: { helpers: next } }, next ? `Saved: up to ${next} helper${next === 1 ? "" : "s"} at once.` : "Saved: no limit on helpers.");
             }}
-            className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent sm:w-48"
+            className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30 sm:w-48"
           >
             {helperCounts.map((count) => (
               <option key={count} value={count}>
@@ -276,24 +301,25 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
         </Field>
       </Section>
 
-      <Section title="Routines" hint={`Work ${node.name} does on its own: on a schedule, when something changes in Ensemble, or when a webhook calls.`}>
+      : null}
+
+      {tab === "routines" ? <Section title="Routines" hint={`Work ${node.name} does on its own: on a schedule, when something changes in Ensemble, or when a webhook calls.`}>
         <NodeRoutines node={node} />
       </Section>
 
-      <Section title="Captures" hint={`Screenshots and videos ${node.name} took on your computers. One that may show something private waits on a card in its chat until you check it.`}>
+      : null}
+
+      {tab === "captures" ? <Section title="Captures" hint={`Screenshots and videos ${node.name} took on your computers. One that may show something private waits on a card in its chat until you check it.`}>
         <NodeCaptures node={node} />
       </Section>
 
-      <Section title="Memory" hint={`What ${node.name} remembers between chats.`}>
-        <NodeMemories nodeId={node.id} />
-      </Section>
+      : null}
 
-      <section className="flex flex-wrap gap-2 border-t border-line pt-5">
-        {onExport ? (
-          <Button tone="ghost" onClick={onExport}>
-            <Download size={15} /> Export chat
-          </Button>
-        ) : null}
+      {tab === "memory" ? <Section title="Memory" hint={`What ${node.name} remembers between chats.`}>
+        <NodeMemories nodeId={node.id} />
+      </Section> : null}
+
+      {tab === "profile" ? <section className="flex flex-wrap gap-2 border-t border-line pt-5">
         <Button
           tone="danger"
           onClick={() => {
@@ -308,7 +334,7 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
         >
           <Trash2 size={15} /> Delete {node.name}
         </Button>
-      </section>
+      </section> : null}
     </div>
   );
 }

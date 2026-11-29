@@ -432,7 +432,7 @@ export function TakeoverView({
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             {!terminal && page?.popup ? (
-              <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-1.5 py-px text-[10px] font-medium text-accent" data-remote-popup title="A window the page opened">
+              <span className="shrink-0 rounded-full border border-transparent bg-accent/10 px-1.5 py-px text-[10px] font-medium text-accent" data-remote-popup title="A window the page opened">
                 Popup
               </span>
             ) : null}
@@ -472,7 +472,7 @@ export function TakeoverView({
           ref={canvas}
           tabIndex={0}
           aria-label={`The page on ${computer}. Click, type and scroll here.`}
-          className={`block touch-none select-none bg-panel outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${shown && !terminal ? "" : "hidden"} ${phase.kind === "reconnecting" ? "opacity-60" : ""} ${watching ? "cursor-default" : ""}`}
+          className={`block touch-none select-none bg-panel outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40 ${shown && !terminal ? "" : "hidden"} ${phase.kind === "reconnecting" ? "opacity-60" : ""} ${watching ? "cursor-default" : ""}`}
           style={{ width: fitted ? `${fitted.width}px` : "100%", height: fitted ? `${fitted.height}px` : "auto", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
           onContextMenu={(event) => event.preventDefault()}
           onPointerDown={(event) => {
@@ -565,10 +565,10 @@ export function TakeoverView({
           }}
         />
         {holding ? (
-          <span data-remote-holding className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-accent/20 motion-safe:animate-pulse" style={{ left: holding.x, top: holding.y }} aria-hidden />
+          <span data-remote-holding className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-transparent bg-accent/20 motion-safe:animate-pulse" style={{ left: holding.x, top: holding.y }} aria-hidden />
         ) : null}
         {phase.kind === "reconnecting" ? (
-          <p className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-warn/50 bg-panel px-3 py-1.5 text-xs text-warn shadow-lg" role="status">
+          <p className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-transparent bg-panel px-3 py-1.5 text-xs text-warn shadow-lg" role="status">
             <WifiOff size={13} aria-hidden /> {phase.offline ? "You're offline: it reconnects when you're back" : "Connection lost: reconnecting…"}
           </p>
         ) : null}
@@ -644,7 +644,7 @@ export function TakeoverView({
               aria-label="Type into the page"
               placeholder="Type here: it goes into the page"
               disabled={!typing}
-              className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-base outline-none focus:border-accent sm:text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-base outline-none focus:border-ink/30 sm:text-sm"
             />
             <Button size="sm" tone="ghost" aria-label={hidden ? "Show what you type" : "Hide what you type"} title={hidden ? "Show what you type" : "Hide what you type (for passwords)"} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
               {hidden ? <EyeOff size={14} /> : <Eye size={14} />}

@@ -245,7 +245,7 @@ export function useFileDrop(onFiles: (files: File[]) => void, enabled: boolean) 
 /** The drop target's label, over the composer while files are held above it. */
 export function DropHint() {
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-accent bg-panel/90 text-sm font-medium text-accent" aria-hidden>
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-ink/25 bg-panel/90 text-sm font-medium text-accent" aria-hidden>
       <Upload size={16} className="mr-2" /> Drop to attach
     </div>
   );
@@ -400,7 +400,7 @@ function FilesPicker({ open, onClose, attachments }: { open: boolean; onClose: (
                         {kindLabel(file.kind)} · {sizeLabel(file.byteSize)} · {fileDate(file.createdAt)}
                       </span>
                     </span>
-                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-accent bg-accent text-accent-ink" : "border-line"}`} aria-hidden>
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-transparent bg-accent text-accent-ink" : "border-line"}`} aria-hidden>
                       {on ? <Check size={12} /> : null}
                     </span>
                   </button>
@@ -430,7 +430,7 @@ function ShelfChip({ row, onRemove, onRetry }: { row: Attachment; onRemove: () =
   const uploading = row.status === "uploading";
   const failed = row.status === "failed";
   return (
-    <li className={`relative flex w-56 max-w-full items-center gap-2.5 overflow-hidden rounded-xl border bg-bg/70 p-1.5 pr-1 ${failed ? "border-danger/40" : "border-line"}`}>
+    <li className={`relative flex w-56 max-w-full items-center gap-2.5 overflow-hidden rounded-xl border bg-bg/70 p-1.5 pr-1 ${failed ? "border-transparent" : "border-line"}`}>
       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-raised text-muted">
         {row.preview ? <img src={row.preview} alt="" className="h-full w-full object-cover" /> : <FileKindIcon kind={row.kind} size={18} />}
         {uploading ? (

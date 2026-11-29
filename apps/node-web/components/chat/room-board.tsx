@@ -112,7 +112,7 @@ function TaskRow({ task, room, meId, requestOf, onJump, spaceId }: Omit<Props, "
   const card = mine && task.peerRequestId ? requestOf(task.peerRequestId)?.ownerCardId : null;
   const plan = task.plan ? missionView(task.plan.status) : null;
   return (
-    <li className={`rounded-xl border px-3 py-2.5 ${proposed ? "border-dashed border-warn/50 bg-warn/5" : "border-line bg-panel"}`} data-task={task.id}>
+    <li className={`rounded-xl border px-3 py-2.5 ${proposed ? "border-dashed border-transparent bg-warn/10" : "border-line bg-panel"}`} data-task={task.id}>
       <div className="flex items-start gap-2">
         <CheckSquare size={15} className={`mt-0.5 shrink-0 ${task.status === "done" ? "text-ok" : proposed ? "text-warn" : "text-muted"}`} aria-hidden />
         <div className="min-w-0 flex-1">
@@ -243,7 +243,7 @@ function PageRow({ page, roomId, spaceId, editor }: { page: RoomPage; roomId: st
           aria-label={page.watching ? `Stop watching ${page.title}` : `Watch ${page.title}`}
           title={page.watching ? "Stop watching: its edits stop reaching you" : "Watch: its edits reach you through your lead"}
           onClick={() => actions.watch.mutate({ pageId: page.pageId, watching: !page.watching }, { onError: toastError })}
-          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-50 ${page.watching ? "border-accent/50 text-accent" : "border-line text-muted hover:text-ink"}`}
+          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-50 ${page.watching ? "border-transparent text-accent" : "border-line text-muted hover:text-ink"}`}
         >
           {page.watching ? <Bell size={13} aria-hidden /> : <BellOff size={13} aria-hidden />}
           <span className="hidden sm:inline">{page.watching ? "Watching" : "Watch"}</span>

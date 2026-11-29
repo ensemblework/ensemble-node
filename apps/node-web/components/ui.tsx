@@ -116,11 +116,11 @@ export function Spinner({ className = "" }: { className?: string }) {
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`min-w-0 w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-accent/70 focus:shadow-[0_0_0_3px_rgb(var(--accent)/.12)] ${props.className ?? ""}`} />;
+  return <input {...props} className={`min-w-0 w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-ink/30 focus:shadow-[0_0_0_3px_rgb(var(--ink)/.06)] ${props.className ?? ""}`} />;
 }
 
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={`w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-accent/70 focus:shadow-[0_0_0_3px_rgb(var(--accent)/.12)] ${props.className ?? ""}`} />;
+  return <textarea {...props} className={`w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-ink/30 focus:shadow-[0_0_0_3px_rgb(var(--ink)/.06)] ${props.className ?? ""}`} />;
 }
 
 /** A link that leaves Node (Ensemble, ensemblework.com, vendors): it opens in a new tab. */

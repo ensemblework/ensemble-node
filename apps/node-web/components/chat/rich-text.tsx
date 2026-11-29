@@ -100,10 +100,10 @@ export function RichText({
         }
         if (block.kind === "heading") return <p key={index} className="font-semibold">{<Inline text={block.text} handles={handles} />}</p>;
         if (block.kind === "code") return <CodeBlock key={index} code={block.text} lang={block.lang} />;
-        if (block.kind === "quote") return <blockquote key={index} className="border-l-2 border-line pl-3 text-muted"><Inline text={block.text} handles={handles} /></blockquote>;
+        if (block.kind === "quote") return <blockquote key={index} className="rounded-lg bg-ink/[.04] px-3 py-1.5 text-muted"><Inline text={block.text} handles={handles} /></blockquote>;
         if (block.kind === "table") {
           return (
-            <div key={index} className="scroll-thin max-w-full overflow-x-auto rounded-lg shadow-[inset_0_0_0_1px_rgb(var(--line))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" role="region" aria-label="Table" tabIndex={0}>
+            <div key={index} className="scroll-thin max-w-full overflow-x-auto rounded-lg shadow-[inset_0_0_0_1px_rgb(var(--line))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink/50" role="region" aria-label="Table" tabIndex={0}>
               <table className="w-full min-w-max border-collapse text-left text-sm">
                 <thead>
                   <tr>

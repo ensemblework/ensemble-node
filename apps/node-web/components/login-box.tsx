@@ -200,7 +200,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
         ) : null}
         {needsCode ? (
           <form
-            className="space-y-2 rounded-xl border border-warn/40 bg-bg/70 p-3"
+            className="space-y-2 rounded-xl border border-transparent bg-bg/70 p-3"
             autoComplete="off"
             data-login-code
             onSubmit={(event) => {
@@ -223,7 +223,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
               aria-label={`Code for ${site}`}
               placeholder="Code"
               disabled={working}
-              className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base tracking-widest outline-none placeholder:font-sans placeholder:tracking-normal focus:border-accent sm:text-sm"
+              className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base tracking-widest outline-none placeholder:font-sans placeholder:tracking-normal focus:border-ink/30 sm:text-sm"
             />
             {route}
             <div className="flex flex-wrap gap-2">
@@ -321,7 +321,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                   aria-label={`User name or email for ${data.origin ?? site}`}
                   placeholder="User name or email"
                   disabled={working}
-                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none focus:border-accent sm:text-sm"
+                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none focus:border-ink/30 sm:text-sm"
                 />
                 <input
                   type="password"
@@ -332,7 +332,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                   aria-label={`Password for ${data.origin ?? site}`}
                   placeholder="Password"
                   disabled={working}
-                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base outline-none placeholder:font-sans focus:border-accent sm:text-sm"
+                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base outline-none placeholder:font-sans focus:border-ink/30 sm:text-sm"
                 />
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" className="accent-[rgb(var(--accent))]" checked={save} onChange={(event) => setSave(event.target.checked)} disabled={working} /> Save on {computer} for next time

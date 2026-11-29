@@ -27,7 +27,7 @@ import { RichText } from "./rich-text";
 import { ModeChoice } from "./room-work";
 
 function Quote({ children }: { children: ReactNode }) {
-  return <div className="whitespace-pre-wrap break-words rounded-lg border-l-2 border-line bg-bg/70 px-2.5 py-1.5 text-sm">{children}</div>;
+  return <div className="whitespace-pre-wrap break-words rounded-lg bg-ink/[.04] px-3 py-2 text-sm">{children}</div>;
 }
 
 function Candidate({ candidate }: { candidate: RequestCandidate | null | undefined }) {
@@ -54,7 +54,7 @@ function Refs({ refs }: { refs: RequestRef[] | null | undefined }) {
       {refs.map((ref, at) => (
         <li key={`${ref.kind}-${ref.id ?? at}`} className="max-w-full">
           {ref.url ? (
-            <External href={ref.url} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:border-accent">
+            <External href={ref.url} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:bg-ink/[.04]">
               <span className="truncate">{ref.title}</span> <ExternalLink size={10} className="shrink-0 text-muted" aria-hidden />
             </External>
           ) : (
@@ -89,7 +89,7 @@ function BoardTaskLine({ taskId, spaceId, label, mode }: { taskId: string; space
   const runs = modeWords(mode);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-      <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-ink hover:border-accent">
+      <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-ink hover:bg-ink/[.04]">
         <CheckSquare size={12} className="text-muted" aria-hidden /> {label}
         <ExternalLink size={10} className="text-muted" aria-hidden />
       </External>
@@ -133,7 +133,7 @@ export function RequestCard({ message, ctx }: { message: Message; ctx: MessageCo
       <Refs refs={data.refs} />
       {data.taskId ? <BoardTaskLine taskId={data.taskId} spaceId={ctx.spaceId} label={data.kind === "work" ? (data.status === "open" || data.status === "awaiting_owner" ? "Proposed task on the board" : "Its task on the board") : "The task it is about"} mode={data.mode} /> : null}
       {note ? (
-        <div className="rounded-lg border border-private/30 bg-private/5 px-2.5 py-1.5 text-sm" data-decline-note>
+        <div className="rounded-lg border border-transparent bg-private/10 px-2.5 py-1.5 text-sm" data-decline-note>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
             <Lock size={10} className="text-private" aria-hidden /> {role === "from" ? `${data.to?.name ?? "Their"}'s note, for you alone:` : `Your note, for ${data.from?.name ?? "them"} alone:`}
           </span>{" "}
@@ -240,7 +240,7 @@ export function RequestOwnerCard({ message, ctx, node }: { message: Message; ctx
             <p className="text-xs text-muted">Only {lead} reads these; the room keeps what {asker} asked.</p>
           </div>
         ) : data.brief ? (
-          <div className="rounded-lg border border-private/30 bg-private/5 px-2.5 py-1.5 text-sm">
+          <div className="rounded-lg border border-transparent bg-private/10 px-2.5 py-1.5 text-sm">
             <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
               <Lock size={10} className="text-private" aria-hidden /> Your words for {lead}:
             </span>

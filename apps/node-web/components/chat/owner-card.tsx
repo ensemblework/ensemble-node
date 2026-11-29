@@ -27,7 +27,7 @@ export function OwnerCard({ title, state, children }: { title: ReactNode; state:
   return (
     <div
       data-owner-card={waiting ? "waiting" : settled ? "settled" : "open"}
-      className={tray ? "owner-card" : `owner-card mt-1 rounded-[18px] p-3.5 ${waiting ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--warn)/.45),0_8px_24px_-16px_rgb(0_0_0/.5)]" : settled ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}
+      className={tray ? "owner-card" : `owner-card mt-1 rounded-[18px] p-3.5 ${waiting ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line)),0_8px_24px_-16px_rgb(0_0_0/.5)]" : settled ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}
     >
       <div className="mb-2.5 flex items-start gap-2.5">
         <span className={`mt-px flex size-7 shrink-0 items-center justify-center rounded-full ${waiting ? "bg-warn/[.14] text-warn" : "bg-ink/[.06] text-muted"}`} aria-hidden><ShieldQuestion size={15} /></span>
@@ -66,7 +66,7 @@ export function CheckpointChip({ point, expanded, onToggle, controls, privateMar
   const style = "inline-flex min-h-8 max-w-full items-center gap-2 rounded-full bg-ink/[.05] py-1 pl-1.5 pr-3 text-[13px] leading-snug text-ink/85";
   if (!onToggle) return <span className={style} data-checkpoint-chip>{content}</span>;
   return (
-    <button type="button" data-checkpoint-chip aria-expanded={expanded} aria-controls={controls} onClick={onToggle} className={`${style} transition-colors duration-100 hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60`}>
+    <button type="button" data-checkpoint-chip aria-expanded={expanded} aria-controls={controls} onClick={onToggle} className={`${style} transition-colors duration-100 hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40`}>
       {content}
     </button>
   );

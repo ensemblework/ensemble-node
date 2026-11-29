@@ -116,7 +116,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
           aria-expanded={open}
           aria-label={`${label}: ${name}`}
           onClick={() => setOpen(!open)}
-          className="flex w-full items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-left text-sm outline-none transition hover:border-muted focus:border-accent disabled:opacity-50"
+          className="flex w-full items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-left text-sm outline-none transition hover:border-muted focus:border-ink/30 disabled:opacity-50"
         >
           <ModelLogo model={actualModel} provider={value.provider} size={20} decorative />
           <span className="min-w-0 flex-1">

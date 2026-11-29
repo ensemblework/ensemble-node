@@ -100,7 +100,7 @@ export function SecretBox({ message, nodeName }: { message: Message; nodeName: s
           aria-label={`Where ${name} may be sent`}
           placeholder="https://api.example.com"
           disabled={saving || busyElsewhere || blocked}
-          className="mt-1 w-full rounded-lg border border-line bg-bg px-2 py-1.5 font-mono text-xs text-ink outline-none focus:border-accent"
+          className="mt-1 w-full rounded-lg border border-line bg-bg px-2 py-1.5 font-mono text-xs text-ink outline-none focus:border-ink/30"
         />
       </label>
       <p className="flex gap-1.5 text-xs text-muted" data-secret-route={target.data?.route.mode ?? "loading"}>

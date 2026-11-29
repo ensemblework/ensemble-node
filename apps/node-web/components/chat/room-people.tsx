@@ -45,7 +45,7 @@ function TrustFields({ value, onChange, idPrefix }: { value: TrustSettings; onCh
               {ACCEPT_KINDS.map((kind) => {
                 const on = value.acceptKinds.includes(kind.id);
                 return (
-                  <label key={kind.id} htmlFor={`${idPrefix}-${kind.id}`} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-accent/60 bg-accent/5" : "border-line"}`}>
+                  <label key={kind.id} htmlFor={`${idPrefix}-${kind.id}`} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-transparent bg-accent/10" : "border-line"}`}>
                     <input
                       id={`${idPrefix}-${kind.id}`}
                       type="checkbox"
@@ -322,7 +322,7 @@ export function MyStatus({ roomId, meId, open }: { roomId: string; meId: string;
       {status.isLoading ? (
         <Spinner />
       ) : away ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn/30 bg-warn/5 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-transparent bg-warn/10 px-3 py-2 text-sm">
           <Moon size={15} className="shrink-0 text-warn" aria-hidden />
           <span className="min-w-0 flex-1">{away}</span>
           <Button size="sm" tone="ghost" busy={setAway.isPending} onClick={() => setAway.mutate({ away: false }, { onSuccess: () => toast("Welcome back.", "ok"), onError: toastError })}>
@@ -332,7 +332,7 @@ export function MyStatus({ roomId, meId, open }: { roomId: string; meId: string;
       ) : editing ? (
         <div className="space-y-2.5 rounded-xl bg-ink/[.035] p-3">
           <Field label="How long">
-            <select aria-label="How long" value={until} onChange={(event) => setUntil(event.target.value as AwayFor)} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent">
+            <select aria-label="How long" value={until} onChange={(event) => setUntil(event.target.value as AwayFor)} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30">
               {choices.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.label}
@@ -408,7 +408,7 @@ export function RequestForm({ room, meId, open, onClose, onMade }: { room: Room;
         >
           <p className="text-sm text-muted">Their lead answers for them, within the rules they set. A request for a review or work waits for their yes; nothing runs before it.</p>
           <Field label="To" error={tried ? problems.to : null}>
-            <select aria-label="To" value={draft.to} onChange={(event) => set({ to: event.target.value })} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent">
+            <select aria-label="To" value={draft.to} onChange={(event) => set({ to: event.target.value })} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30">
               <option value="">Pick a person</option>
               {others.map((row) => (
                 <option key={row.accountId} value={row.accountId}>

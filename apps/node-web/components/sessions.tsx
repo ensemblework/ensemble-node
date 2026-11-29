@@ -58,7 +58,7 @@ function SessionRow({ row }: { row: SessionSummary }) {
       {files.length ? <div className="mt-4">
         <ul aria-label={`Files from ${row.title}`} className="grid gap-2 sm:grid-cols-2">
           {shown.map(file => <li key={originalKey(file)} className="min-w-0">
-            <button type="button" disabled={file.deleted} onClick={() => workspace.open(file)} aria-label={`Open ${file.source.path}`} title={file.deleted ? `${file.source.path} · deleted on computer` : file.source.path} className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line px-3 py-2 text-left transition-colors hover:border-accent/50 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" disabled={file.deleted} onClick={() => workspace.open(file)} aria-label={`Open ${file.source.path}`} title={file.deleted ? `${file.source.path} · deleted on computer` : file.source.path} className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line px-3 py-2 text-left transition-colors hover:bg-ink/[.04] hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
               <FileCode2 size={17} className="shrink-0 text-accent" aria-hidden />
               <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{fileName(file.source.path)}</span><span className="block truncate text-[11px] text-muted">{file.deleted ? "Deleted on computer" : file.source.path}</span></span>
               <ArrowUpRight size={13} className="shrink-0 text-muted group-hover:text-accent" aria-hidden />
@@ -97,7 +97,7 @@ export function SessionsView() {
   const expanded = expandedQuery === q;
   return <div className="scroll-thin h-full overflow-y-auto">
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-8 md:py-12">
-      <header><p className="mb-2 text-xs text-muted">Your workspace</p><h1 className="text-2xl font-semibold tracking-tight">Sessions</h1><p className="mt-2 text-sm text-muted">A place for every piece of work.</p></header>
+      <header><h1 className="text-2xl font-semibold tracking-tight">Sessions</h1><p className="mt-2 text-sm text-muted">A place for every piece of work.</p></header>
       <label className="search-field flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-muted">
         <Search size={16} className="shrink-0" aria-hidden />
         <input name="session-search" autoComplete="off" spellCheck={false} aria-label="Search sessions" placeholder="Find a session, node, crew or file…" value={typed} onChange={event => setTyped(event.target.value)} className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted sm:text-sm" />

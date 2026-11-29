@@ -147,7 +147,7 @@ function NeedsYou({ decisions, approvals, jobId, runId }: { decisions: AgentDeci
   const approval = decision ? undefined : approvals[0];
   const label = decision ? (decision.event === "question" ? "Question" : decision.detail?.command ? "Command approval" : "Permission") : "Approval";
   return (
-    <section className="mt-3 rounded-xl bg-warn/[.06] p-3 shadow-[inset_0_0_0_1px_rgb(var(--warn)/.4)]" role="group" aria-label={`Waiting for you: ${label}`}>
+    <section className="mt-3 rounded-xl bg-warn/[.08] p-3" role="group" aria-label={`Waiting for you: ${label}`}>
       <div className="flex items-center gap-2 text-[11px]">
         <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
         <span className="font-medium text-warn">Waiting for you · {label}</span>
@@ -414,7 +414,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-controls={`work-${message.id}`}
-            className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+            className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40"
           >
             <ChevronRight size={13} className={`shrink-0 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
             <Hammer size={14} className="shrink-0" aria-hidden />

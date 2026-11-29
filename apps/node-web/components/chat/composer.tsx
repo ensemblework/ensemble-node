@@ -191,7 +191,7 @@ export function Composer({
         </ul>
       ) : null}
       {disabled && disabledReason ? <div className="mb-2 text-center text-[13px] text-muted">{disabledReason}</div> : null}
-      <div {...drop.bind} className={`chat-composer relative rounded-[24px] bg-panel p-1.5 ${privateNow ? "shadow-[inset_0_0_0_1px_rgb(var(--private)/.55)]" : "shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}>
+      <div {...drop.bind} className={`chat-composer relative rounded-[24px] bg-panel p-1.5 ${privateNow ? "bg-private/[.08] shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}>
         {drop.over ? <DropHint /> : null}
         {reply ? (
           <div className="mb-1 flex items-start gap-2 rounded-[18px] bg-raised/70 px-3 py-2 text-[13px]">

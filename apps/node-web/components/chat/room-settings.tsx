@@ -428,7 +428,7 @@ export function RoomSettings({
                   const target = row.to.accountId === me && row.status === "awaiting_owner" && row.ownerCardId ? row.ownerCardId : row.cardId;
                   return (
                     <li key={row.id}>
-                      <button type="button" disabled={!target} onClick={() => target && onJump?.(target)} className="flex w-full items-start gap-2 rounded-xl border border-line bg-bg px-2.5 py-2 text-left text-sm hover:border-accent disabled:hover:border-line">
+                      <button type="button" disabled={!target} onClick={() => target && onJump?.(target)} className="flex w-full items-start gap-2 rounded-xl border border-line bg-bg px-2.5 py-2 text-left text-sm hover:bg-ink/[.04] disabled:hover:border-line">
                         <Handshake size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">

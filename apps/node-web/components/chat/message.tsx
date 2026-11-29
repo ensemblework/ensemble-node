@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, ExternalLink, Handshake, Lock, MessageSquareShare, Pin, PinOff, Reply, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
+import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, ExternalLink, Handshake, Lock, MessageSquareShare, Pin, PinOff, Reply, Send, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canDelete, canPin, canReact, isDeleted, messagePreview, reactionRows, reactionsOf } from "@/lib/chat";
 import { ENSEMBLE_APP, ENSEMBLE_LINKS } from "@/lib/config";
@@ -26,6 +26,7 @@ import { HelperThreadChip } from "./helper-thread";
 import { RichText } from "./rich-text";
 import { RunCard } from "./run-card";
 import { PlanCard } from "./plan-card";
+import { WorkReceipt } from "./receipt";
 import { RequestCard, StatusCardsMessage } from "./room-cards";
 import { DecisionLine, DeclinedLine, DigestCard, PageRoleLine, ResultCard, RoomEventsExtras, SpaceOfferCard } from "./room-work";
 import { OriginalFilesCard, SentFileQuotes } from "../files/cards";
@@ -76,6 +77,15 @@ export type MessageContext = {
   onAskSave?: (message: Message, file: MessageFile) => void;
   /** Opens the trace of the turn that posted a message of one of my own nodes (lib/trace.ts). */
   onTrace?: (turnId: string) => void;
+  /**
+   * Opens a plan or a run in the work panel. With it, plans and runs leave one line in the chat (a
+   * receipt, components/chat/receipt.tsx); without it (the panel itself, a detached card) they show in full.
+   */
+  onOpenWork?: (messageId: string | null) => void;
+  /** The card open in the work panel: its receipt is highlighted. */
+  workOpen?: string | null;
+  /** Whether a plan or run waits on one of my answers. */
+  askingOf?: (message: Message) => boolean;
 };
 
 const appLink = (href: string | null | undefined) => (href ? (href.startsWith("http") ? href : `${ENSEMBLE_APP}${href}`) : null);
@@ -94,9 +104,9 @@ function ToolRow({ tool }: { tool: ToolChip }) {
       {link ? <ExternalLink size={11} className="shrink-0 text-muted" aria-hidden /> : null}
     </>
   );
-  const style = `inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-1 text-xs ${failed ? "border-danger/30 bg-danger/5" : "border-line bg-bg"}`;
+  const style = `inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md px-2 py-0.5 text-xs transition-colors duration-100 ${failed ? "bg-danger/10" : "bg-ink/[.05]"}`;
   return link ? (
-    <External href={link} className={`${style} hover:border-accent`} title={summary ?? undefined}>
+    <External href={link} className={`${style} hover:bg-ink/10`} title={summary ?? undefined}>
       {content}
     </External>
   ) : (
@@ -113,7 +123,7 @@ function TaskChip({ message, ctx }: { message: Message; ctx: MessageContext }) {
   return (
     <External
       href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(task.id)}`, ctx.spaceId)}
-      className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-bg px-2 py-1 text-xs transition hover:border-accent"
+      className="mt-1.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md bg-ink/[.05] px-2 py-1 text-xs transition-colors duration-100 hover:bg-ink/10"
       title="Open the task in Ensemble"
       data-task-chip
     >
@@ -127,33 +137,51 @@ function TaskChip({ message, ctx }: { message: Message; ctx: MessageContext }) {
 }
 
 /** What a reply used in Ensemble: one line ("Used 4 tools") that opens into the list, so ordinary chats stay clean. */
-function ToolChips({ tools }: { tools: ToolChip[] }) {
+/** Tools a node uses to write to another room or another node: they read as a quiet line (GrokBot's "Messaged"). */
+const MESSAGING = new Set(["node_post", "node_delegate"]);
+
+/** "Posted in “Design review”.": one quiet line under the bubble, its room's mentions and links working. */
+function MessagedLine({ tool, handles }: { tool: ToolChip; handles: ReadonlySet<string> }) {
+  const summary = tool.summary ? formatEntityText(tool.summary, tool.refs, { plain: true }) : TOOL_LABEL(tool.name);
+  const link = appLink(tool.href);
+  const body = <><Send size={12} className="shrink-0" aria-hidden /><span className="min-w-0 [&_p]:inline [&>div]:inline"><RichText text={summary} handles={handles} small /></span></>;
+  const style = `mt-1.5 inline-flex max-w-full items-center gap-1.5 px-1 text-xs [&_*]:!text-[12px] [&_*]:!leading-4 ${tool.state === "failed" ? "text-danger" : "text-faint"}`;
+  return link ? <External href={link} className={`${style} hover:text-ink`}>{body}</External> : <span className={style} data-messaged>{body}</span>;
+}
+
+function ToolChips({ tools: every, handles }: { tools: ToolChip[]; handles: ReadonlySet<string> }) {
   const [open, setOpen] = useState(false);
-  if (!tools?.length) return null;
+  if (!every?.length) return null;
+  const messaged = every.filter((tool) => MESSAGING.has(tool.name));
+  const tools = every.filter((tool) => !MESSAGING.has(tool.name));
+  const lines = messaged.map((tool) => <MessagedLine key={tool.id} tool={tool} handles={handles} />);
+  if (!tools.length) return <div className="flex flex-col items-start">{lines}</div>;
   if (tools.length === 1) {
     return (
-      <div className="mt-2 flex">
+      <div className="mt-1.5 flex flex-col items-start gap-0.5">
+        {lines}
         <ToolRow tool={tools[0]!} />
       </div>
     );
   }
   const summary = toolChipSummary(tools);
   return (
-    <div className="mt-2">
+    <div className="mt-1.5 flex flex-col items-start">
+      {lines}
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-bg px-2 py-1 text-xs text-muted transition hover:border-muted hover:text-ink"
+        className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md px-1 text-xs text-faint transition-colors duration-100 hover:text-ink"
       >
-        <Wrench size={12} className="shrink-0 text-accent" aria-hidden />
-        <span className="shrink-0 font-medium text-ink">{summary.label}</span>
+        <Wrench size={12} className="shrink-0" aria-hidden />
+        <span className="shrink-0 font-medium text-muted">{summary.label}</span>
         {summary.names ? <span className="min-w-0 truncate">· {summary.names}</span> : null}
         {summary.failed ? <span className="shrink-0 text-danger">· {summary.failed} failed</span> : null}
-        <ChevronDown size={12} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronDown size={12} className={`shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {open ? (
-        <ul className="mt-1.5 flex flex-col items-start gap-1" aria-label="Tools used">
+        <ul className="mt-1 flex flex-col items-start gap-1" aria-label="Tools used">
           {tools.map((tool) => (
             <li key={tool.id} className="flex max-w-full">
               <ToolRow tool={tool} />
@@ -544,7 +572,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
       {message.authorKind === "node" ? <TaskChip message={message} ctx={ctx} /> : null}
       <EvidenceGallery items={media} messageId={message.id} label="Media" className="mt-1" />
       <MessageFiles message={message} meId={ctx.meId} sender={person?.name} />
-      <ToolChips tools={Array.isArray(message.data.tools) ? message.data.tools : []} />
+      <ToolChips tools={Array.isArray(message.data.tools) ? message.data.tools : []} handles={ctx.handles} />
       {(ctx.threadsOf?.(message) ?? []).map((thread) => (
         <HelperThreadChip key={thread.roomId} thread={thread} />
       ))}
@@ -605,6 +633,15 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
           <div data-message-surface className={`rounded-2xl ${ring}`}>
             {message.kind === "approval" ? (
               <ApprovalCard message={message} ctx={ctx} node={node} />
+            ) : (message.kind === "run" || message.kind === "plan") && ctx.onOpenWork ? (
+              <div className="flex flex-col items-start gap-1">
+                {message.kind === "plan" && message.body && message.body !== "Plan" && message.body !== "Work" ? (
+                  <div className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
+                    <RichText text={message.body} handles={ctx.handles} refs={messageRefs(message.data)} kindLinks />
+                  </div>
+                ) : null}
+                <WorkReceipt message={message} selected={ctx.workOpen === message.id} asking={ctx.askingOf?.(message) ?? false} onOpen={() => ctx.onOpenWork?.(message.id)} />
+              </div>
             ) : message.kind === "run" ? (
               <RunCard message={message} ctx={ctx} node={node} />
             ) : message.kind === "files" ? (

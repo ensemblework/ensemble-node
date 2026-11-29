@@ -9,6 +9,7 @@ Chat-first teammates with familiar messenger navigation. Node looks like Ensembl
 - **Bubbles** (`components/chat/message.tsx`). Your messages sit on the right, tinted with the chat's colour: the node's own colour in a DM (`--chat-tint`, which also colours the send button), Satin Gold elsewhere. A node's or person's messages sit on the left in grey bubbles. The first bubble of a run carries the sender's name (a node's in its own colour, `.node-ink`) and time; the last carries the sender's face (36px). Corners tighten to 6px where a run's bubbles join. Cards (plans, runs, questions, files) stand on their own without a bubble. A message's actions sit beside its bubble on wide screens and on its top corner otherwise.
 - **Mentions** show the node's tiny face, drawn once and still (`NodeGlyph`), and its name in its colour. People's mentions are neutral.
 - **Composer.** One pill: attach (+), the text, and send. Who reads it (in rooms) and anything blocking a send sit on a line above, inside the pill.
+- **Work** (plans, agent sessions, helpers) is nested under the open chat in the chat list and opens in a panel on the right; the chat keeps one line for each ([Working on](#working-on)). Tools a reply used fold into one quiet "Used 3 tools" line.
 
 ## Principles
 
@@ -316,7 +317,11 @@ A helper's room (`kind: "task"`) is not in the conversation list (`lib/threads.t
 
 ### Working on
 
-Under a conversation's header, a one-line strip lists what is working there, from what is already loaded: your live plans and pieces of work ("2 of 6 done", the work's progress), routines' runs that report here, your agent sessions with a live run, one per session ("Running · 2 queued"), and helpers that are working. A chip opens its card in the timeline; a routine's run, whose card is not in the timeline, opens its card in a side panel. Quiet helpers whose message is not on screen follow under Helpers. The strip scrolls sideways on a phone and is gone when nothing runs.
+A conversation's work lives beside the chat, not in it (the ORCA / Ensemble Agents layout). `lib/work-tree.ts` builds it from the messages already loaded: questions waiting for you, your plans with their steps (each step's node, its coding agent's mark, what it is doing and its state), your agent sessions outside a plan (one row per session, with what is queued), and helpers that are working or whose message is not on screen. An ended plan stays in view only while nothing else is going on. Each row's state reads at a glance: a spinner (working), an amber dot (needs you), a tick, a cross or a quiet circle.
+
+- **In the chat list** the open chat's work is nested under its row on a thin tree rail (`components/work/work-tree.tsx`). A plan's steps fold under its chevron.
+- **In the chat** a plan or a session leaves one line (`components/chat/receipt.tsx`): what it is, how far it got and its state. A plan's own words stay above it as a bubble. Messages a node sent to another room (`node_post`, `node_delegate`) read as a quiet "Posted in …" line under its bubble.
+- **The work panel** (`components/work/work-panel.tsx`) opens a receipt or a row in full: the plan card with its steps and requirements, a session's run card, or a question. With nothing selected it shows the whole tree; the header's work button opens it, with an amber dot when something waits for you. From 1024 px it sits beside the chat, resizable (360–760 px, `node.work-panel-width`); below that it is a sheet. The open item is highlighted in the list and in the chat at once (`components/work/work-store.ts`, browser memory only). A routine's run, whose card is not in the timeline, opens there too.
 
 ### Stopping work
 

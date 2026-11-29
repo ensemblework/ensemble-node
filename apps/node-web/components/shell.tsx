@@ -38,7 +38,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
   const life = useNodeVisits();
   const thinking = room.members.some(member => member.kind === "node" && busy.has(member.node.id));
   const preview = room.last ? `${room.last.failed ? "Not sent · " : room.last.sending ? "Sending · " : ""}${messagePreview(room.last)}` : "Start a conversation";
-  const size = compact ? 46 : 44;
+  const size = compact ? 50 : 48;
   let icon: ReactNode;
   let title = room.title;
   if (room.kind === "dm") {
@@ -54,7 +54,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
   const ring = active ? "ring-raised" : "ring-sidebar";
   return (
     <Link href={`/r/${room.id}`} onClick={onNavigate} title={needs ? `${title} · ${needs}` : title} aria-label={`${room.title}${room.unread ? `, ${room.unread} unread` : ""}${waiting ? ", needs you" : ""}`} aria-current={active ? "page" : undefined}
-      data-conversation={room.id} data-needs-you={waiting || undefined} className={`node-link chat-room-row relative flex items-center rounded-lg ${compact ? "mx-auto size-[58px] justify-center" : "gap-3 px-2 py-1.5"} ${active ? "bg-raised" : "hover:bg-raised/55"}`}>
+      data-conversation={room.id} data-needs-you={waiting || undefined} className={`node-link chat-room-row relative flex items-center rounded-lg ${compact ? "mx-auto size-[62px] justify-center" : "gap-3 px-2 py-1.5"} ${active ? "bg-raised" : "hover:bg-raised/55"}`}>
       <span className="relative flex shrink-0">
         {icon}
         {waiting ? <span className={`absolute -bottom-px -right-px size-[11px] rounded-full bg-warn ring-[2.5px] ${ring}`} aria-hidden /> : null}

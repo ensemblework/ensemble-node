@@ -43,7 +43,7 @@ export function SidebarFrame({ collapsed, width, onWidth, children }: { collapse
     if (!cancel) onWidth(next);
   };
   return (
-    <aside ref={ref} className="chat-sidebar relative hidden shrink-0 border-r border-line bg-sidebar md:block" style={{ width: collapsed ? 76 : shownWidth, minWidth: collapsed ? 76 : SIDEBAR_MIN, maxWidth: collapsed ? 76 : maxWidth }} data-sidebar-collapsed={collapsed} aria-label="Chat sidebar">
+    <aside ref={ref} className="chat-sidebar relative hidden shrink-0 border-r border-line bg-sidebar md:block" style={{ width: collapsed ? 80 : shownWidth, minWidth: collapsed ? 80 : SIDEBAR_MIN, maxWidth: collapsed ? 80 : maxWidth }} data-sidebar-collapsed={collapsed} aria-label="Chat sidebar">
       {children}
       {!collapsed ? <div role="separator" aria-label="Conversation sidebar width" aria-orientation="vertical" aria-valuemin={SIDEBAR_MIN} aria-valuemax={maxWidth} aria-valuenow={shownWidth} tabIndex={0}
         title="Drag or use arrow keys to resize. Double-click to reset."

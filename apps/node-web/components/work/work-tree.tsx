@@ -57,7 +57,7 @@ export function WorkTree({ published, boot, selected, variant, onPicked }: { pub
   if (!work.plans.length && !work.sessions.length && !work.asks.length && !helperRows.length) return null;
   const list = variant === "list";
   return (
-    <div role="group" aria-label="Work in this conversation" className={list ? "work-tree relative ml-[30px] mt-0.5 space-y-px border-l border-line pb-1 pl-1.5" : "space-y-px"}>
+    <div role="group" aria-label="Work in this conversation" className={list ? "work-tree relative ml-[32px] mt-0.5 space-y-px border-l border-line pb-1 pl-1.5" : "space-y-px"}>
       {work.asks.length ? (
         <Row selected={false} tone="warn" onClick={pick(() => actions.ask(work.asks[0]!))} title="Answer what waits for you">
           <span className="needs-you-dot ml-1 mr-0.5" aria-hidden />

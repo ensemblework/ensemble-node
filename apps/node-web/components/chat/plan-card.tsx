@@ -126,11 +126,11 @@ function NoteLine({ plan }: { plan: PlanData }) {
   if (!note) return null;
   const when = note.at ? ago(note.at) : "";
   return (
-    <p className="flex min-w-0 items-baseline gap-1.5 text-[13px] text-muted" aria-live="polite">
-      <span className="min-w-0 break-words">{note.text}</span>
+    <p className="break-words text-[13px] text-muted" aria-live="polite">
+      {note.text}
       {when ? (
-        <time dateTime={note.at} title={clock(note.at)} className="shrink-0 text-[11px] opacity-80">
-          · {when === "now" ? "just now" : `${when} ago`}
+        <time dateTime={note.at} title={clock(note.at)} className="whitespace-nowrap text-[11px] opacity-80">
+          {" "}· {when === "now" ? "just now" : `${when} ago`}
         </time>
       ) : null}
     </p>

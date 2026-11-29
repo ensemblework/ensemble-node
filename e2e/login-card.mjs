@@ -105,6 +105,8 @@ try {
       const method = request.method();
       const json = (data, status = 200) => route.fulfill({ status, json: data, headers: cors });
       if (method === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, PATCH, DELETE", "access-control-allow-headers": "content-type, accept" } });
+      // Node's open-places check (components/active-place-gate.tsx): this browser may open the app.
+      if (path === "/api/auth/places" || path === "/api/auth/places/continue") return route.fulfill({ json: { allowed: true, places: [] }, headers: { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true" } });
       if (path === "/api/auth/me") return state.signedIn ? json({ user: state.boot.me }) : json({ error: "Not signed in." }, 401);
       if (path === "/api/auth/status") return json({ providers: [], signup: "open", emailSignupAvailable: true, turnstileSiteKey: null });
       if (path === "/api/auth/login" && method === "POST") {

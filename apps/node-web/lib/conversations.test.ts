@@ -41,6 +41,17 @@ test("new messages update the preview and unread once; reactions and earlier edi
 test("a plan step's card shows inside its plan card: no preview and no unread", () => {
   const initial = room("a", "crew", "2026-10-25");
   assert.equal(roomWithMessage(initial, { ...message("run", 11), kind: "run", planId: "plan-1" }, "me"), initial);
+  assert.equal(roomWithMessage(initial, { ...message("Allow npm test?", 11), kind: "approval", planId: "plan-1" }, "me"), initial, "a step's question is in the plan card too");
+  const loose = roomWithMessage(initial, { ...message("Allow npm test?", 11), kind: "approval", planId: null }, "me");
+  assert.equal(loose.unread, 1, "a question outside a plan (or from an older Ensemble) still counts");
+});
+
+test("a status line moves the preview but is not unread", () => {
+  const initial = room("a", "crew", "2026-10-25");
+  const next = roomWithMessage(initial, { ...message("Stopped 1 plan.", 11), kind: "status", authorKind: "system", authorNodeId: null }, "me");
+  assert.equal(next.last?.body, "Stopped 1 plan.");
+  assert.equal(next.lastSeq, 11);
+  assert.equal(next.unread, 0);
 });
 
 test("sending moves a chat immediately; confirmation replaces its pending preview without unread or duplicate ordering", () => {

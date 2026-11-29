@@ -37,7 +37,8 @@ ensemble-node/
 │   │   │                        card (session.tsx: settings, queue, controls), a worker's report (report.tsx),
 │   │   │                        evidence and files gallery: pictures and the lightbox, videos and sound in a player,
 │   │   │                        compact file cards and separate downloads (evidence.tsx), every owner card's
-│   │   │                        frame and its checkpoint (owner-card.tsx), a question from the computer
+│   │   │                        frame and its checkpoint (owner-card.tsx), every owner card by its type, shown
+│   │   │                        in the chat or inside its plan's card (approval-card.tsx), a question from the computer
 │   │   │                        (computer-card.tsx), a run's question or permission (run-decision-card.tsx), a
 │   │   │                        command to run as administrator (sudo-card.tsx), captures held for the owner to check
 │   │   │                        (held-captures.tsx), a run's live view (live-view.tsx), plan card (plan-card.tsx), helper

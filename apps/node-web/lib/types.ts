@@ -169,7 +169,11 @@ export type PlanData = {
   steps: PlanStep[];
   /** A routine's run: its card is listed with the routine, not in the chat (its message's `planId` is the routine's id). */
   routine?: PlanRoutine | null;
+  /** The lead's latest one-line note on the card, and when it was written: what it said while the plan changed. Older servers send none. */
+  note?: PlanNote | null;
 };
+
+export type PlanNote = { text: string; at: string };
 
 /** Agent settings of a run, as asked (`requested`), as sent to the engine (`resolved`) and as the engine said (`observed`). */
 export type RunSettingValues = { agent?: string; model?: string; effort?: string; context?: string; fast?: boolean | string };

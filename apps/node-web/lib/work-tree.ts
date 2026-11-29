@@ -50,6 +50,11 @@ export const EMPTY_WORK: RoomWork = { plans: [], sessions: [], asks: [] };
 const line = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 const sentence = (text: string | null | undefined) => line(text).split(/(?<=[.!?])\s/)[0] ?? "";
 const LIVE_RUN: ReadonlySet<string> = new Set(["running", "claimed", "waiting_approval", "stopping"]);
+/** Owner cards that show something rather than ask: they stay cards in the chat, never in the question tray. */
+export const SHOWN: ReadonlySet<string> = new Set(["live", "device_code"]);
+
+/** Whether a card waits in the question tray above the composer (an open question, not a live view). */
+export const isAsk = (message: Pick<Message, "kind" | "data">): boolean => message.kind === "approval" && cardOpen(message.data) && !SHOWN.has(String(message.data?.type));
 
 /** A run card's state: live, waiting on me, or how it ended. */
 export function runState(status: string | null | undefined, asking = false): WorkState {
@@ -80,7 +85,8 @@ export function stepState(step: PlanStep, steps: readonly PlanStep[], asking: bo
  * Live plans show; an ended one shows only while nothing else is going on, so its result stays in view.
  */
 export function roomWork(messages: readonly Message[], meId: string, ownerOf: (nodeId: string | null) => string | null | undefined): RoomWork {
-  const asks = messages.filter((row) => row.kind === "approval" && cardOpen(row.data)).sort((a, b) => a.seq - b.seq);
+  // A live session or a device code is shown, not asked: it stays a card in the chat.
+  const asks = messages.filter((row) => row.kind === "approval" && cardOpen(row.data) && !SHOWN.has(String(row.data?.type))).sort((a, b) => a.seq - b.seq);
   const askingJobs = new Set(asks.map((row) => (typeof row.data?.jobId === "string" ? row.data.jobId : null)).filter(Boolean));
   const askingSteps = new Set(asks.map((row) => (typeof row.data?.plan?.step === "string" && typeof row.data?.plan?.id === "string" ? `${row.data.plan.id}:${row.data.plan.step}` : null)).filter(Boolean));
   const runsByStep = new Map<string, Message>();

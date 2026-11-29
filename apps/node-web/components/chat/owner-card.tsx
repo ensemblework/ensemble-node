@@ -5,7 +5,7 @@
  * is open and stands out ("Waiting for you"); once answered it folds into a checkpoint chip in the chat,
  * one line saying what was decided, which opens back into the card, read only (lib/checkpoints.ts).
  */
-import { AlertTriangle, Check, ChevronDown, Clock3, Lock, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Clock3, Lock, ShieldQuestion, X } from "lucide-react";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { cardCheckpoint, cardOpen, withLocalAnswer, type Checkpoint } from "@/lib/checkpoints";
 import { useLocalAnswer } from "@/lib/hooks";
@@ -15,36 +15,35 @@ import { Pill } from "../ui";
 
 /** Set around a settled card opened from its checkpoint: it shows as a record, not as a question. */
 const Settled = createContext(false);
+/** Set around a card shown in the question tray above the composer: the tray is its frame. */
+export const InTray = createContext(false);
 
 /** The frame of a card only its owner sees: what it asks, that it is theirs alone, and where it stands. */
 export function OwnerCard({ title, state, children }: { title: ReactNode; state: Badge; children: ReactNode }) {
   const settled = useContext(Settled);
+  const tray = useContext(InTray);
   // An open card in the warning tone waits for its owner; one being carried out has its own tone.
   const waiting = !settled && state.tone === "warn";
   return (
     <div
       data-owner-card={waiting ? "waiting" : settled ? "settled" : "open"}
-      className={`mt-1 rounded-2xl border p-3 ${waiting ? "border-warn/60 bg-warn/[0.07] shadow-[inset_3px_0_0_rgb(var(--warn))]" : settled ? "border-line bg-panel/60" : "border-warn/40 bg-warn/5"}`}
+      className={tray ? "owner-card" : `owner-card mt-1 rounded-[18px] p-3.5 ${waiting ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--warn)/.45),0_8px_24px_-16px_rgb(0_0_0/.5)]" : settled ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-sm font-medium">{title}</span>
-        <span className="flex items-center gap-2">
-          <Pill tone="private">
-            <Lock size={10} aria-hidden /> only you
-          </Pill>
-          <Pill tone={state.tone}>
-            {waiting ? <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden /> : null}
-            {state.label}
-          </Pill>
+      <div className="mb-2.5 flex items-start gap-2.5">
+        <span className={`mt-px flex size-7 shrink-0 items-center justify-center rounded-full ${waiting ? "bg-warn/[.14] text-warn" : "bg-ink/[.06] text-muted"}`} aria-hidden><ShieldQuestion size={15} /></span>
+        <span className="min-w-0 flex-1 break-words pt-[3px] text-[13.5px] font-medium leading-5">{title}</span>
+        <span className="flex shrink-0 items-center gap-1.5 pt-0.5">
+          <span className="inline-flex items-center gap-1 text-[11px] text-private" title="Only you see this card"><Lock size={10} aria-hidden /><span className="hidden sm:inline">Only you</span><span className="sr-only sm:hidden">Only you</span></span>
+          {waiting && tray ? null : <Pill tone={state.tone}>{state.label}</Pill>}
         </span>
       </div>
-      {children}
+      <div className="owner-card-body pl-0 sm:pl-[38px]">{children}</div>
     </div>
   );
 }
 
 const ICONS = { check: Check, x: X, alert: AlertTriangle, clock: Clock3 } as const;
-const TONES: Record<Checkpoint["tone"], string> = { ok: "bg-ok/15 text-ok", muted: "bg-raised text-muted", danger: "bg-danger/15 text-danger", warn: "bg-warn/15 text-warn" };
+const TONES: Record<Checkpoint["tone"], string> = { ok: "bg-ok/[.16] text-ok", muted: "bg-ink/[.08] text-muted", danger: "bg-danger/[.16] text-danger", warn: "bg-warn/[.16] text-warn" };
 
 /** One checkpoint: a small round icon and one line; a button that opens what it stands for when there is more. */
 export function CheckpointChip({ point, expanded, onToggle, controls, privateMark = false }: { point: Checkpoint; expanded?: boolean; onToggle?: () => void; controls?: string; privateMark?: boolean }) {
@@ -64,10 +63,10 @@ export function CheckpointChip({ point, expanded, onToggle, controls, privateMar
       {onToggle ? <ChevronDown size={13} className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} aria-hidden /> : null}
     </>
   );
-  const style = "inline-flex min-h-8 max-w-full items-center gap-2 rounded-[14px] border border-line bg-panel/80 py-1 pl-1.5 pr-2.5 text-[13px] leading-snug text-ink/90";
+  const style = "inline-flex min-h-8 max-w-full items-center gap-2 rounded-full bg-ink/[.05] py-1 pl-1.5 pr-3 text-[13px] leading-snug text-ink/85";
   if (!onToggle) return <span className={style} data-checkpoint-chip>{content}</span>;
   return (
-    <button type="button" data-checkpoint-chip aria-expanded={expanded} aria-controls={controls} onClick={onToggle} className={`${style} transition hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60`}>
+    <button type="button" data-checkpoint-chip aria-expanded={expanded} aria-controls={controls} onClick={onToggle} className={`${style} transition-colors duration-100 hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60`}>
       {content}
     </button>
   );

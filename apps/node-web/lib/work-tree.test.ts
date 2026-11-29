@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { roomWork, runState, workCounts } from "./work-tree";
+import { isAsk, roomWork, runState, workCounts } from "./work-tree";
 import type { Message } from "./types";
 
 let seq = 0;
@@ -48,6 +48,15 @@ test("other people's plans and answered questions are not mine to follow", () =>
   const theirs = message("plan", { type: "plan", status: "running", leadHandle: "x", steps: [step("s1", "x")] }, { authorAccountId: "ben" });
   const answered = message("approval", { type: "computer", status: "allowed" });
   assert.deepEqual(roomWork([theirs, answered], "me", owner), { plans: [], sessions: [], asks: [] });
+});
+
+test("a live view or a device code is shown in the chat, not asked in the tray", () => {
+  const live = message("approval", { type: "live", status: "pending", state: "running" });
+  const code = message("approval", { type: "device_code", status: "pending" });
+  const question = message("approval", { type: "computer", status: "pending" });
+  assert.deepEqual(roomWork([live, code, question], "me", owner).asks, [question.id]);
+  assert.equal(isAsk(question), true);
+  assert.equal(isAsk(live), false);
 });
 
 test("run states read at a glance", () => {

@@ -619,7 +619,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       <header className="chat-header flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-bg px-2 md:gap-2 md:px-4">
         <IconButton label="Open conversations" className="chat-open-conversations relative md:hidden" onClick={() => window.dispatchEvent(new Event("node:open-chats"))}><ArrowLeft /></IconButton>
         {dmNode ? (
-          <NodeCompanion key={dmNode.id} node={dmNode} size={36} thinking={workingNodes.has(dmNode.id)} workingMotion={false} lastActivity={room.lastMessageAt} visit onActivate={() => setPanel("settings")} />
+          <NodeCompanion key={dmNode.id} node={dmNode} size={40} thinking={workingNodes.has(dmNode.id)} workingMotion={false} lastActivity={room.lastMessageAt} visit onActivate={() => setPanel("settings")} />
         ) : (
           <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors duration-100 hover:bg-raised" aria-label={`${room.title} settings`} onClick={() => setPanel("settings")}><RoomAvatar room={room} size={38} busy={workingNodes} rotate /></button>
         )}
@@ -722,7 +722,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         </div>
       </header>
       {isPeople ? (
-        <div role="tablist" aria-label="Room, My crew or Board" className="flex h-10 shrink-0 items-end gap-0.5 border-b border-line bg-bg px-2 md:px-4">
+        <div role="tablist" aria-label="Room, My crew or Board" className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg px-2 md:px-4">
           {TABS.map((row) => {
             const selected = row.id === "board" ? boardOpen : !boardOpen && tab === row.id;
             const count = row.id === "board" || selected ? 0 : tabCounts[row.id];
@@ -736,7 +736,7 @@ export function RoomView({ roomId }: { roomId: string }) {
                 aria-controls={row.id === "board" ? "room-board" : "room-timeline"}
                 title={row.title}
                 onClick={() => (row.id === "board" ? openBoard() : showTab(row.id))}
-                className={`relative inline-flex h-10 items-center gap-1.5 px-2.5 text-[13px] transition-colors duration-100 ${selected ? "font-medium text-ink" : "text-muted hover:text-ink"}`}
+                className={`relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors duration-100 ${selected ? row.id === "crew" ? "bg-private/[.16] font-medium text-ink" : "bg-raised font-medium text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"}`}
               >
                 {row.id === "room" ? <Users size={14} aria-hidden /> : row.id === "crew" ? <Lock size={14} className={selected ? "text-private" : ""} aria-hidden /> : <KanbanSquare size={14} aria-hidden />}
                 {row.label}
@@ -745,7 +745,6 @@ export function RoomView({ roomId }: { roomId: string }) {
                     {count}
                   </span>
                 ) : null}
-                {selected ? <span className={`absolute inset-x-2.5 -bottom-px h-0.5 rounded-full ${row.id === "crew" ? "bg-private" : "bg-ink"}`} aria-hidden /> : null}
               </button>
             );
           })}
@@ -886,7 +885,7 @@ export function RoomView({ roomId }: { roomId: string }) {
                 const node = ctx.nodes.get(row.nodeId);
                 return (
                   <div key={row.nodeId} className="mt-5 flex gap-2.5" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
-                    <div className="flex w-9 shrink-0 items-end"><NodeCompanion node={node} size={36} thinking={!row.waiting} compact /></div>
+                    <div className="flex w-[42px] shrink-0 items-end"><NodeCompanion node={node} size={42} thinking={!row.waiting} compact /></div>
                     <div className="min-w-0 max-w-[86%] flex-1 md:max-w-[78%]">
                       <div className="mb-1 flex items-baseline gap-1.5 px-1 text-[12.5px] leading-4">
                         <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} /></span> : null}

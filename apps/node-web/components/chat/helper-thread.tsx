@@ -128,7 +128,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
         )}
         {live.length ? (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted" aria-live="polite">
-            <Spinner className="h-3 w-3" /> {live.map((row) => author(row.nodeId)?.name ?? "A node").join(", ")} {live.some((row) => row.text) ? "writing…" : "thinking…"}
+            <span className="work-spinner" aria-hidden /> {live.map((row) => author(row.nodeId)?.name ?? "A node").join(", ")} {live.some((row) => row.text) ? "writing…" : "thinking…"}
           </p>
         ) : null}
       </div>

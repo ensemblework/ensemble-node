@@ -189,11 +189,11 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
       </div>
       {error ? <Notice tone="error">{error}</Notice> : null}
 
-      <div className="scroll-thin sticky -top-4 z-10 -mx-4 overflow-x-auto bg-sidebar/95 px-4 py-2 backdrop-blur-sm" role="tablist" aria-label={`${node.name}'s settings`}>
+      <div className="scroll-thin sticky -top-4 z-10 -mx-4 overflow-x-auto bg-sidebar px-4 py-2 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]" role="tablist" aria-label={`${node.name}'s settings`}>
         <div className="flex w-max gap-1">
           {TABS.map((row) => (
             <button key={row.id} type="button" role="tab" aria-selected={tab === row.id} onClick={() => setTab(row.id)}
-              className={`h-8 rounded-full px-2.5 text-[12.5px] transition-colors duration-100 ${tab === row.id ? "bg-ink text-bg font-medium" : "text-muted hover:bg-raised hover:text-ink"}`}>
+              className={`h-8 rounded-full px-2.5 text-[12.5px] transition-colors duration-100 ${tab === row.id ? "bg-raised font-medium text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"}`}>
               {row.label}
             </button>
           ))}

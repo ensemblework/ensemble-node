@@ -189,12 +189,18 @@ export function messagePreview(message: Pick<Message, "authorKind" | "body" | "d
   const text = plainPreview(readableBody(message));
   if (text) return text;
   const files = messageFiles(message);
-  if (files.length) return files.length === 1 ? `📎 ${files[0]!.name}` : `📎 ${files.length} files`;
+  if (files.length) return files.length === 1 ? files[0]!.name : `${files.length} files`;
   if (Array.isArray(message.data?.sources) && message.data.sources.length) return `${message.data.sources.length} files changed`;
   if (message.data?.fileQuotes?.length) return `Quoted lines from ${message.data.fileQuotes[0]!.source.path}`;
   const media = message.authorKind === "node" ? mediaItems(message.data?.media) : [];
-  if (media.length === 1) return `📎 ${media[0]!.name}`;
-  return media.length ? `📎 ${evidenceCount(media)}` : "";
+  if (media.length === 1) return media[0]!.name;
+  return media.length ? (evidenceCount(media) ?? "") : "";
+}
+
+/** Whether a message's preview names its files or media rather than its words: the list shows a paperclip beside it. */
+export function previewIsFiles(message: Pick<Message, "authorKind" | "body" | "data">): boolean {
+  if (isDeleted(message) || plainPreview(readableBody(message))) return false;
+  return messageFiles(message).length > 0 || (message.authorKind === "node" && mediaItems(message.data?.media).length > 0);
 }
 
 /** What I send to a room. `files` are already in my Files; only their ids go to the server. */

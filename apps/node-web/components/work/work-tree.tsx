@@ -57,7 +57,7 @@ export function WorkTree({ published, boot, selected, variant, onPicked }: { pub
   if (!work.plans.length && !work.sessions.length && !work.asks.length && !helperRows.length) return null;
   const list = variant === "list";
   return (
-    <div role="group" aria-label="Work in this conversation" className={list ? "work-tree relative ml-[26px] mt-0.5 space-y-px border-l border-line pb-1 pl-1.5" : "space-y-px"}>
+    <div role="group" aria-label="Work in this conversation" className={list ? "work-tree relative ml-[32px] mt-0.5 space-y-px border-l border-line pb-1 pl-1.5" : "space-y-px"}>
       {work.asks.length ? (
         <Row selected={false} tone="warn" onClick={pick(() => actions.ask(work.asks[0]!))} title="Answer what waits for you">
           <span className="needs-you-dot ml-1 mr-0.5" aria-hidden />
@@ -82,7 +82,7 @@ export function WorkTree({ published, boot, selected, variant, onPicked }: { pub
               const who = node(step.nodeId);
               return (
                 <Row key={step.id} depth={1} selected={selected === (step.runMessageId ?? `${plan.messageId}#${step.id}`)} onClick={pick(() => actions.open(step.runMessageId ?? plan.messageId))} title={`@${step.handle}: ${step.title} · ${step.label}`}>
-                  {who ? <NodeGlyph avatar={who.avatar} size={14} /> : null}
+                  {who ? <NodeGlyph avatar={who.avatar} size={16} /> : null}
                   <span className="node-ink shrink-0 font-medium" style={who ? ({ "--node": who.avatar.color } as CSSProperties) : undefined}>{who?.name ?? `@${step.handle}`}</span>
                   <AgentMark agent={step.agent} size={11} />
                   <span className="min-w-0 flex-1 truncate">{step.state === "working" && step.label !== "Working" ? step.label : step.title}</span>
@@ -97,16 +97,16 @@ export function WorkTree({ published, boot, selected, variant, onPicked }: { pub
         const who = node(session.nodeId);
         return (
           <Row key={session.id} selected={selected === session.messageId} onClick={pick(() => actions.open(session.messageId))} title={`${engineName(session.agent) ?? "Agent"} session: ${session.title} · ${session.label}`}>
-            <span className="ml-0.5 flex shrink-0 items-center">{session.agent ? <AgentMark agent={session.agent} /> : who ? <NodeGlyph avatar={who.avatar} size={14} /> : null}</span>
+            <span className="ml-0.5 flex shrink-0 items-center">{session.agent ? <AgentMark agent={session.agent} /> : who ? <NodeGlyph avatar={who.avatar} size={16} /> : null}</span>
             <span className="min-w-0 flex-1 truncate"><span className="font-medium text-ink/90">{session.title}</span>{session.queued ? <span className="text-faint"> · {session.queued} queued</span> : null}</span>
-            {who && session.agent ? <NodeGlyph avatar={who.avatar} size={14} /> : null}
+            {who && session.agent ? <NodeGlyph avatar={who.avatar} size={16} /> : null}
             <WorkStateIcon state={session.state} label={session.label} />
           </Row>
         );
       })}
       {helperRows.map((row) => (
         <Row key={row.thread.roomId} selected={false} onClick={pick(() => actions.helper(row.thread))} title={`${row.thread.title}${row.thread.originPrivate ? " · only you" : ""}`}>
-          {row.thread.helper ? <span className="ml-0.5 flex"><NodeGlyph avatar={row.thread.helper.avatar} size={14} /></span> : null}
+          {row.thread.helper ? <span className="ml-0.5 flex"><NodeGlyph avatar={row.thread.helper.avatar} size={16} /></span> : null}
           <span className="min-w-0 flex-1 truncate"><span className="font-medium text-ink/90">@{row.thread.helper?.slug ?? "helper"}</span><span className="text-faint"> · helper{row.working ? "" : ` · ${row.thread.count} ${row.thread.count === 1 ? "message" : "messages"}`}</span></span>
           {row.thread.originPrivate ? <Lock size={11} className="shrink-0 text-private" aria-label="Only you" role="img" /> : null}
           <WorkStateIcon state={row.working ? "working" : "waiting"} label={row.working ? "Working" : "Quiet"} />

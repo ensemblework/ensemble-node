@@ -80,6 +80,10 @@ button:not(:disabled), summary { cursor: pointer; }
 .mention { display: inline-flex; align-items: baseline; gap: .2em; border-radius: .35em; padding: 0 .25em; font-weight: 500; background: color-mix(in srgb, var(--node, rgb(var(--accent))) 14%, transparent); }
 .mention > canvas { align-self: center; }
 .mention-person { color: rgb(var(--ink)); background: rgb(var(--ink) / .08); }
+/* A bare link in a message (components/chat/rich-text.tsx): a chip with its site's mark and a short name. */
+.link-chip { display: inline-flex; max-width: 100%; align-items: center; gap: .35em; vertical-align: -0.15em; border-radius: 7px; padding: .05em .45em; background: rgb(var(--ink) / .07); color: rgb(var(--ink)); font-weight: 500; font-size: .93em; text-decoration: none; transition: background-color 120ms ease; }
+.link-chip:hover { background: rgb(var(--ink) / .12); }
+.link-chip-mark { display: inline-block; width: 1em; height: 1em; flex-shrink: 0; background: currentColor; mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; mask-position: center; -webkit-mask-position: center; }
 /* A message's actions: on the bubble's top corner, or beside it where the chat is wide enough (GrokBot). */
 .msg-actions { position: absolute; top: -15px; }
 .msg-actions[data-place="right"] { left: 4px; }

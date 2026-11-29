@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Ellipsis, Inbox, Lock, Menu, Palette, PanelLeftClose, PanelLeftOpen, Plug, Plus, Repeat, Search, Settings, SquareTerminal } from "lucide-react";
+import { Ellipsis, Inbox, Lock, Menu, Palette, PanelLeftClose, PanelLeftOpen, Paperclip, Plug, Plus, Repeat, Search, Settings, SquareTerminal } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { requestJump } from "@/lib/jump";
 import { loginPath, rememberNext } from "@/lib/next-path";
 import { useBusyNodes } from "@/lib/live";
 import { keys, useActivity, useBootstrap, useMe, useNodeEvents } from "@/lib/hooks";
-import { messagePreview } from "@/lib/chat";
+import { messagePreview, previewIsFiles } from "@/lib/chat";
 import { recentConversations, roomKindName, waitingRooms, type ConversationFilter } from "@/lib/conversations";
 import { toastError } from "@/lib/toast";
 import { ago } from "@/lib/text";
@@ -38,7 +38,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
   const life = useNodeVisits();
   const thinking = room.members.some(member => member.kind === "node" && busy.has(member.node.id));
   const preview = room.last ? `${room.last.failed ? "Not sent · " : room.last.sending ? "Sending · " : ""}${messagePreview(room.last)}` : "Start a conversation";
-  const size = compact ? 40 : 38;
+  const size = compact ? 50 : 48;
   let icon: ReactNode;
   let title = room.title;
   if (room.kind === "dm") {
@@ -54,7 +54,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
   const ring = active ? "ring-raised" : "ring-sidebar";
   return (
     <Link href={`/r/${room.id}`} onClick={onNavigate} title={needs ? `${title} · ${needs}` : title} aria-label={`${room.title}${room.unread ? `, ${room.unread} unread` : ""}${waiting ? ", needs you" : ""}`} aria-current={active ? "page" : undefined}
-      data-conversation={room.id} data-needs-you={waiting || undefined} className={`node-link chat-room-row relative flex items-center rounded-lg ${compact ? "mx-auto size-[52px] justify-center" : "gap-2.5 px-2 py-[7px]"} ${active ? "bg-raised" : "hover:bg-raised/55"}`}>
+      data-conversation={room.id} data-needs-you={waiting || undefined} className={`node-link chat-room-row relative flex items-center rounded-lg ${compact ? "mx-auto size-[62px] justify-center" : "gap-3 px-2 py-1.5"} ${active ? "bg-raised" : "hover:bg-raised/55"}`}>
       <span className="relative flex shrink-0">
         {icon}
         {waiting ? <span className={`absolute -bottom-px -right-px size-[11px] rounded-full bg-warn ring-[2.5px] ${ring}`} aria-hidden /> : null}
@@ -69,6 +69,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
           <span className={`flex min-w-0 items-center gap-1 truncate text-[12.5px] leading-[18px] ${room.last?.failed ? "text-danger" : room.unread ? "text-ink/75" : "text-muted"}`}>
             {thinking ? <span className="live-shine truncate">Working…</span> : <>
               {room.last?.private ? <Lock size={10} className="shrink-0" aria-hidden /> : null}
+              {room.last && previewIsFiles(room.last) ? <Paperclip size={11} className="shrink-0" aria-hidden /> : null}
               <span className="truncate">{preview}</span>
             </>}
           </span>

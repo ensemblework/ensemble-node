@@ -27,7 +27,7 @@ export function WorkReceipt({ message, selected, onOpen, asking = false }: { mes
     const mission = missionView(plan?.status);
     const work = isWorkCard(plan);
     progress = Array.isArray(plan?.steps) ? planProgress(plan) : null;
-    icon = work ? <Sparkles size={15} className="text-muted" aria-hidden /> : <ListChecks size={15} className="text-muted" aria-hidden />;
+    icon = work ? <Sparkles size={14} className="text-muted" aria-hidden /> : <ListChecks size={14} className="text-muted" aria-hidden />;
     kind = work ? "Work" : "Plan";
     title = line(plan?.goal) || (work ? line(plan?.steps?.[0]?.brief) : "") || `Plan by @${plan?.leadHandle ?? "lead"}`;
     state = asking ? "needs-you" as const : mission.live ? "working" as const : mission.tone === "ok" ? "done" as const : mission.status === "stopped" ? "stopped" as const : "failed" as const;
@@ -35,7 +35,7 @@ export function WorkReceipt({ message, selected, onOpen, asking = false }: { mes
   } else {
     const agent = cardRunSettings(message.data).engine;
     const status = typeof message.data?.status === "string" ? message.data.status : "queued";
-    icon = agent ? <AgentMark agent={agent} size={16} /> : <ListChecks size={15} className="text-muted" aria-hidden />;
+    icon = agent ? <AgentMark agent={agent} size={14} /> : <ListChecks size={14} className="text-muted" aria-hidden />;
     kind = `${engineName(agent) ?? "Agent"} session`;
     title = line(message.body) || "Agent run";
     state = runState(status, asking);
@@ -43,23 +43,13 @@ export function WorkReceipt({ message, selected, onOpen, asking = false }: { mes
   }
   return (
     <button type="button" onClick={onOpen} aria-current={selected ? "true" : undefined} aria-label={`Open the ${kind.toLowerCase()}: ${title}. ${label}${progress && progress.total > 1 ? `, ${progress.done} of ${progress.total} done` : ""}`}
-      data-work-receipt={message.id}
-      className={`work-receipt group/receipt flex min-h-12 w-full max-w-[560px] items-center gap-3 rounded-[16px] px-3.5 py-2 text-left transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[.99] ${selected ? "bg-raised shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-bubble/70 shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:bg-bubble"}`}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-ink/[.06]">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[11.5px] leading-4 text-faint">{kind}{progress && progress.total > 1 ? ` · ${progress.done} of ${progress.total} done` : ""}</span>
-        <span className="block truncate text-[13.5px] font-medium leading-5 text-ink">{title}</span>
-      </span>
-      {progress && progress.total > 1 ? (
-        <span className="hidden h-1 w-14 shrink-0 overflow-hidden rounded-full bg-ink/10 sm:block" aria-hidden>
-          <span className="block h-full rounded-full bg-ok" style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
-        </span>
-      ) : null}
-      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
-        <WorkStateIcon state={state} label={label} />
-        <span className={`hidden sm:inline ${state === "needs-you" ? "text-warn" : ""}`}>{label}</span>
-      </span>
-      <ChevronRight size={15} className="shrink-0 text-faint transition-transform duration-150 group-hover/receipt:translate-x-0.5" aria-hidden />
+      data-work-receipt={message.id} title={`${kind}: ${title}`}
+      className={`work-receipt group/receipt inline-flex min-h-9 w-fit max-w-full items-center gap-2 rounded-full py-1.5 pl-3 pr-2.5 text-left text-[13px] transition-[background-color,transform] duration-150 ease-out active:scale-[.98] ${selected ? "bg-ink/[.16] text-ink" : "bg-ink/[.06] text-ink/90 hover:bg-ink/[.1]"}`}>
+      <span className="flex shrink-0 items-center" aria-hidden>{icon}</span>
+      <span className="min-w-0 truncate font-medium">{title}</span>
+      {progress && progress.total > 1 ? <span className="shrink-0 text-xs tabular-nums text-faint">{progress.done}/{progress.total}</span> : null}
+      <WorkStateIcon state={state} label={label} />
+      <ChevronRight size={14} className="-ml-0.5 shrink-0 text-faint transition-transform duration-150 group-hover/receipt:translate-x-0.5" aria-hidden />
     </button>
   );
 }

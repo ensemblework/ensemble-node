@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, File as FileIcon, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Paperclip, Presentation, RotateCw, Search, Upload, X } from "lucide-react";
+import { Check, File as FileIcon, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Paperclip, Plus, Presentation, RotateCw, Search, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isCancelled, uploadFile } from "@/lib/api";
@@ -298,9 +298,9 @@ export function AttachButton({ attachments, hint, disabled }: { attachments: Att
         aria-expanded={menu}
         disabled={disabled || full}
         onClick={() => setMenu(!menu)}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${menu ? "bg-raised text-ink" : "text-muted"}`}
+        className={`inline-flex size-9 items-center justify-center rounded-full transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink enabled:active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-40 ${menu ? "bg-raised text-ink" : "text-muted"}`}
       >
-        <Paperclip size={16} />
+        <Plus size={20} strokeWidth={1.75} />
       </button>
       {menu ? (
         <div
@@ -313,7 +313,7 @@ export function AttachButton({ attachments, hint, disabled }: { attachments: Att
             const at = items.indexOf(document.activeElement as HTMLElement);
             items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
           }}
-          className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-2xl border border-line bg-panel p-1.5 shadow-2xl"
+          className="popover-in absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl bg-panel p-1 shadow-pop"
         >
           <MenuItem
             onClick={() => {

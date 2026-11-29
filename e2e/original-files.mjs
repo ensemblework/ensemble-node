@@ -74,6 +74,8 @@ try {
       const request = route.request(), url = new URL(request.url()), path = url.pathname;
       const json = (data, status = 200) => route.fulfill({ json: data, status, headers: cors });
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type, accept" } });
+      // Node's open-places check (components/active-place-gate.tsx): this browser may open the app.
+      if (path === "/api/auth/places" || path === "/api/auth/places/continue") return route.fulfill({ json: { allowed: true, places: [] }, headers: { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true" } });
       if (path === "/api/auth/me") return json({ user: state.boot.me });
       if (path === "/api/node/bootstrap") return json(state.boot);
       if (path === "/api/node/activity") return json({ approvals: [], runs: [], turns: [], computers: [], credits: null });

@@ -25,9 +25,9 @@ export function AppearanceSettings() {
         <h3 className="mb-2 text-sm font-medium">Colour theme</h3>
         <div role="group" aria-label="Colour theme" className="grid grid-cols-3 gap-2">
           {PALETTES.map(palette => <button type="button" key={palette.id} {...choice("palette", palette.id)} className="appearance-choice min-w-0 overflow-hidden rounded-xl border border-line text-left">
-            <span className="flex h-14 items-end gap-1 p-2" style={{ background: `rgb(${palette.dark[0]})` }} aria-hidden>
-              <span className="h-full w-4 rounded" style={{ background: `rgb(${palette.dark[2]})` }} />
-              <span className="mb-1 h-3 w-12 rounded" style={{ background: `rgb(${palette.dark[5]} / .4)` }} />
+            <span className="flex h-14 items-end gap-1 p-2" style={{ background: `rgb(${palette.dark.bg})` }} aria-hidden>
+              <span className="h-full w-4 rounded" style={{ background: `rgb(${palette.dark.sidebar})`, boxShadow: `1px 0 0 rgb(${palette.dark.line})` }} />
+              <span className="mb-1 h-3 w-12 rounded-full" style={{ background: `rgb(${palette.dark.bubble})` }} />
             </span>
             <span className="flex min-h-11 items-center justify-between gap-1 px-2 text-xs sm:text-sm">{palette.name}{appearance.palette === palette.id ? <Check size={13} className="shrink-0" aria-hidden /> : null}</span>
           </button>)}

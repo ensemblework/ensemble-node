@@ -2,7 +2,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { Avatar } from "@/lib/types";
 import { FACE_COLORS, FACE_SHAPES, faceFromStatus, normalizeFace, paintNode, type FaceLook } from "@/lib/node-face";
 import type { WorkingZone } from "@/lib/working-motion";
@@ -99,7 +99,8 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
       if (!alive) return;
       const ctx = el.getContext("2d");
       if (!ctx) return;
-      const dpr = size >= 72 ? Math.min(1.5, window.devicePixelRatio || 1) : 1;
+      // Faces render at the screen's density (up to 2x), so the larger chat faces stay sharp.
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const px = Math.max(1, Math.round(size * dpr));
       if (el.width !== px || el.height !== px) { el.width = px; el.height = px; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -142,6 +143,30 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
     </span>
   );
 }
+
+/**
+ * A node's face drawn once, still: for small marks (a mention, a work row) where a live face per
+ * mark would be too many animations. Same drawing as `NodeAvatar` at rest.
+ */
+export function NodeGlyph({ avatar, size = 16, className = "" }: { avatar?: Avatar | null; size?: number; className?: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const look = normalizeFace(avatar ?? DEFAULT_LOOK);
+  useEffect(() => {
+    const el = canvas.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.max(1, Math.round(size * dpr));
+    el.width = px;
+    el.height = px;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintNode(ctx, size, size, { shape: look.shape, color: look.color, eyes: look.eyes, state: "idle", time: 0.8, phase: phaseOf(look), reduced: true, intensity: 0.15, press: "c2", pressStart: -10, pressUntil: -10, lookX: 0, lookY: 0 });
+  }, [size, look.shape, look.color, look.eyes]);
+  return <canvas ref={canvas} width={size} height={size} aria-hidden data-node-glyph className={`inline-block shrink-0 ${className}`} style={{ width: size, height: size }} />;
+}
+
+/** A node's colour as a CSS variable, for its name, mentions and rings (`.node-ink`, `.node-ring`). */
+export const nodeTint = (avatar?: Avatar | null) => ({ "--node": normalizeFace(avatar ?? DEFAULT_LOOK).color }) as CSSProperties;
 
 export const AVATAR_SHAPES = [...FACE_SHAPES] as Array<Exclude<Avatar["shape"], "puff" | "capsule">>;
 export const AVATAR_COLORS = [...FACE_COLORS];
@@ -240,7 +265,7 @@ export function PersonAvatar({ name, size = 32 }: { name: string; size?: number 
     .map((part) => part[0]!.toUpperCase())
     .join("");
   return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-raised font-semibold text-muted ring-1 ring-line" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden>
+    <span className="inline-flex shrink-0 select-none items-center justify-center rounded-full bg-raised font-medium text-muted shadow-[inset_0_0_0_1px_rgb(var(--line))]" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden>
       {initials || "?"}
     </span>
   );

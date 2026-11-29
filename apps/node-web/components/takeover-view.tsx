@@ -428,11 +428,11 @@ export function TakeoverView({
       data-takeover-mode={controls ? "control" : "watch"}
     >
       <header className="flex items-center gap-2 border-b border-line px-3 py-2">
-        {terminal ? <SquareTerminal size={16} className="shrink-0 text-accent" aria-hidden /> : <MonitorSmartphone size={16} className="shrink-0 text-accent" aria-hidden />}
+        {terminal ? <SquareTerminal size={16} className="shrink-0 text-muted" aria-hidden /> : <MonitorSmartphone size={16} className="shrink-0 text-muted" aria-hidden />}
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             {!terminal && page?.popup ? (
-              <span className="shrink-0 rounded-full border border-transparent bg-accent/10 px-1.5 py-px text-[10px] font-medium text-accent" data-remote-popup title="A window the page opened">
+              <span className="shrink-0 rounded-full border border-transparent bg-accent/10 px-1.5 py-px text-[10px] font-medium text-muted" data-remote-popup title="A window the page opened">
                 Popup
               </span>
             ) : null}

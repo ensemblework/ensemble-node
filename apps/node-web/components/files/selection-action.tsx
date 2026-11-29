@@ -52,7 +52,7 @@ export function SelectionAction({ view, quote, onQuote }: { view: EditorView | n
     <button type="button" aria-label="Quote selection" title={large ? "Select at most 12,000 characters" : "Ask the last editor about these lines (Alt+Enter)"} disabled={busy || large}
       onPointerDown={event => event.preventDefault()}
       onClick={() => { setBusy(true); void onQuote(quote).catch(toastError).finally(() => setBusy(false)); }}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-accent hover:bg-raised disabled:opacity-50">
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50">
       {busy ? <Spinner className="!size-3" /> : <Quote size={15} aria-hidden />}Ask about selection
     </button>
   </div>, document.body);

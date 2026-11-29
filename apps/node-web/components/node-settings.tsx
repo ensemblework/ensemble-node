@@ -74,7 +74,7 @@ function AgentSessions({ node }: { node: NodeFull }) {
   const profile = runProfileFor(settings.data, node.runProfileId);
   return (
     <p className="flex items-start gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-xs text-muted" data-run-profile={profile.id}>
-      <SquareTerminal size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+      <SquareTerminal size={14} className="mt-0.5 shrink-0 text-muted" aria-hidden />
       <span className="min-w-0">
         Agent sessions use: <span className="font-medium text-ink">{profile.name}</span> ({runProfileLine(profile)}), unless your message names another agent or model.{" "}
         <External href={ENSEMBLE_LINKS.runProfiles} icon className="whitespace-nowrap link-quiet">
@@ -261,7 +261,7 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
         />
         {computerFiles ? (
           <p className="flex items-start gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-xs text-muted">
-            <FolderOpen size={14} className="mt-0.5 shrink-0 text-accent" />
+            <FolderOpen size={14} className="mt-0.5 shrink-0 text-muted" />
             <span>
               {folders.length ? `Shared now: ${folders.join(", ")}.` : devices.isLoading ? "Looking for your computers…" : "No paired computer shares a folder yet."}{" "}
               <Link href="/settings#computers" className="link-quiet">

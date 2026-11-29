@@ -138,10 +138,10 @@ const FAMILY_ICON: Record<FileFamily, typeof FileText> = {
   other: FileIcon,
 };
 const FAMILY_TINT: Partial<Record<FileFamily, string>> = {
-  code: "text-accent",
-  markup: "text-accent",
-  data: "text-accent",
-  markdown: "text-accent",
+  code: "text-muted",
+  markup: "text-muted",
+  data: "text-muted",
+  markdown: "text-muted",
   pdf: "text-danger",
   archive: "text-warn",
   spreadsheet: "text-ok",

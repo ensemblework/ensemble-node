@@ -125,7 +125,7 @@ function ChangedFiles({ files, jobId, deviceId }: { files: Array<{ path: string;
         {shown.map((file) => (
           <li key={file.path}>
             <button type="button" onClick={() => workspace.open({ source: { kind: "job", id: jobId, path: file.path }, deviceId })} className="group flex min-h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left text-xs hover:bg-raised" title={`Open original: ${file.path}`}>
-              <FileCode2 size={14} className="shrink-0 text-accent/80" /><span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{shortPath(file.path, 60)}</span>
+              <FileCode2 size={14} className="shrink-0 text-faint" /><span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{shortPath(file.path, 60)}</span>
               <DiffStat added={file.added || 0} removed={file.removed || 0} /><ArrowUpRight size={12} className="shrink-0 text-muted" />
             </button>
           </li>

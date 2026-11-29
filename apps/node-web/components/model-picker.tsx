@@ -93,7 +93,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
         role="option"
         aria-selected={selected}
         onClick={() => void choose({ provider: option.provider, model: option.model })}
-        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${selected ? "text-accent" : ""}`}
+        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${selected ? "text-ink" : ""}`}
       >
         <ModelLogo model={option.model} provider={option.provider} size={20} decorative />
         <span className="min-w-0 flex-1">
@@ -162,7 +162,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
               role="option"
               aria-selected={!value.model}
               onClick={() => void choose({ provider: null, model: null })}
-              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${!value.model ? "text-accent" : ""}`}
+              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${!value.model ? "text-ink" : ""}`}
             >
               <ModelLogo model={preset?.model ?? fallback} provider={preset?.provider} size={20} decorative />
               <span className="min-w-0 flex-1">

@@ -59,16 +59,16 @@ function SessionRow({ row }: { row: SessionSummary }) {
         <ul aria-label={`Files from ${row.title}`} className="grid gap-2 sm:grid-cols-2">
           {shown.map(file => <li key={originalKey(file)} className="min-w-0">
             <button type="button" disabled={file.deleted} onClick={() => workspace.open(file)} aria-label={`Open ${file.source.path}`} title={file.deleted ? `${file.source.path} · deleted on computer` : file.source.path} className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line px-3 py-2 text-left transition-colors hover:bg-ink/[.04] hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
-              <FileCode2 size={17} className="shrink-0 text-accent" aria-hidden />
+              <FileCode2 size={17} className="shrink-0 text-muted" aria-hidden />
               <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{fileName(file.source.path)}</span><span className="block truncate text-[11px] text-muted">{file.deleted ? "Deleted on computer" : file.source.path}</span></span>
-              <ArrowUpRight size={13} className="shrink-0 text-muted group-hover:text-accent" aria-hidden />
+              <ArrowUpRight size={13} className="shrink-0 text-muted group-hover:text-ink" aria-hidden />
             </button>
           </li>)}
         </ul>
         {files.length > 2 ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className="mt-1 min-h-9 rounded-lg px-1 text-xs text-muted hover:text-ink">{expanded ? "Show fewer files" : `Show ${files.length - 2} more ${files.length === 3 ? "file" : "files"}`}</button> : null}
       </div> : null}
       <div className="mt-3 flex items-center justify-between gap-3 text-xs">
-        <span className={`inline-flex items-center gap-1.5 ${badge.tone === "warn" ? "text-warn" : badge.tone === "accent" ? "text-accent" : "text-muted"}`}><span aria-hidden className="size-1.5 rounded-full bg-current" />{badge.label}</span>
+        <span className={`inline-flex items-center gap-1.5 ${badge.tone === "warn" ? "text-warn" : badge.tone === "accent" ? "text-muted" : "text-muted"}`}><span aria-hidden className="size-1.5 rounded-full bg-current" />{badge.label}</span>
         {card ? <Link href={card.href} onClick={() => requestJump(card.roomId, card.messageId)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1 text-muted hover:text-ink">Open in conversation <ArrowUpRight size={13} aria-hidden /></Link> : null}
       </div>
     </article>

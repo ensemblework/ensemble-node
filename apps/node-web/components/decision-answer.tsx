@@ -81,7 +81,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
       <div className="space-y-2">
         <ul className="flex flex-wrap gap-1.5">
           {(decision.detail?.options ?? []).map((option) => (
-            <li key={option} className={`rounded-lg border px-2 py-1 ${text} ${option === decision.detail?.recommended ? "border-transparent text-accent" : "border-line"}`}>
+            <li key={option} className={`rounded-lg border px-2 py-1 ${text} ${option === decision.detail?.recommended ? "border-transparent text-muted" : "border-line"}`}>
               {option}
               {option === decision.detail?.recommended ? " · suggested" : ""}
             </li>
@@ -137,7 +137,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
                     {String.fromCharCode(65 + index)}
                   </span>
                   <span className="min-w-0 flex-1 break-words">{option}</span>
-                  {option === view.recommended ? <span className="col-start-2 justify-self-start rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-accent">Recommended</span> : null}
+                  {option === view.recommended ? <span className="col-start-2 justify-self-start rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-muted">Recommended</span> : null}
                   {busy === `option:${option}` ? <span className="col-start-2 h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : null}
                 </button>
               </li>

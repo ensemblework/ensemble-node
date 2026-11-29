@@ -220,7 +220,7 @@ export function SpaceOfferCard({ message, ctx }: { message: Message; ctx: Messag
     <div className="mt-1 card-frame p-3" role="group" aria-label="The room's space">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium">
-          <Folder size={15} className="shrink-0 text-accent" aria-hidden /> Join “{data.spaceName ?? "the room's space"}”?
+          <Folder size={15} className="shrink-0 text-muted" aria-hidden /> Join “{data.spaceName ?? "the room's space"}”?
         </span>
         <span className="flex items-center gap-1.5">
           <Pill tone="private">only you</Pill>
@@ -342,7 +342,7 @@ export function ResultCard({ message, ctx }: { message: Message; ctx: MessageCon
   return (
     <div className="card-frame p-3" role="group" aria-label="Result">
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-        <BookCheck size={14} className="text-accent" aria-hidden />
+        <BookCheck size={14} className="text-muted" aria-hidden />
         <span className="font-medium text-ink/80">Result</span>
         <Pill tone={state.tone}>{state.label}</Pill>
         {request ? <span>for {request.from.accountId === ctx.meId ? "your" : `${request.from.name}'s`} request</span> : null}

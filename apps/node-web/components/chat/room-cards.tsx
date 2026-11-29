@@ -120,7 +120,7 @@ export function RequestCard({ message, ctx }: { message: Message; ctx: MessageCo
   return (
     <div className="space-y-2 card-frame px-3 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <Handshake size={14} className="text-accent" aria-hidden />
+        <Handshake size={14} className="text-muted" aria-hidden />
         <span className="font-medium">{requestKind(data.kind)}</span>
         <Pill tone={state.tone}>{state.label}</Pill>
         <span className="min-w-0">
@@ -342,7 +342,7 @@ export function RequestDraftCard({ message, ctx, node }: { message: Message; ctx
     <OwnerCard title={words.title} state={DRAFT_STATE[data.status] ?? { label: data.status, tone: "muted" }}>
       <div className="space-y-2">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          <Handshake size={13} className="text-accent" aria-hidden />
+          <Handshake size={13} className="text-muted" aria-hidden />
           <span className="font-medium">{requestKind(data.request?.kind ?? "request")}</span>
           <span>
             for {to?.name ?? "someone"}

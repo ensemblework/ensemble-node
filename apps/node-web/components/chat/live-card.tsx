@@ -45,7 +45,7 @@ export function LiveCard({ message, handle }: { message: Message; handle: string
     <OwnerCard title={liveTitle(data)} state={liveBadge(data)}>
       <div className="space-y-2.5" data-live-card={open ? "open" : "ended"} data-live-kind={kind}>
         <p className="flex items-start gap-2 text-sm">
-          <Icon size={15} className={`mt-0.5 shrink-0 ${open ? "text-accent" : "text-muted"}`} aria-hidden />
+          <Icon size={15} className={`mt-0.5 shrink-0 ${open ? "text-muted" : "text-muted"}`} aria-hidden />
           <span className={open ? "" : "text-muted"}>{liveLine(data, handle)}</span>
         </p>
         <p className="text-xs text-muted">

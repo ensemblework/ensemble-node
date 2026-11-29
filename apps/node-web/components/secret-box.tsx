@@ -78,7 +78,7 @@ export function SecretBox({ message, nodeName }: { message: Message; nodeName: s
       }}
     >
       <label className="compound-field flex items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2">
-        <KeyRound size={15} className="shrink-0 text-accent" />
+        <KeyRound size={15} className="shrink-0 text-muted" />
         <input
           type="password"
           value={value}

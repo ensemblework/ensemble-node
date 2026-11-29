@@ -101,7 +101,7 @@ export function ComputerCard({ message, ctx, node }: { message: Message; ctx: Me
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           {data.label && where ? (
             <span className="inline-flex min-w-0 items-center gap-1">
-              <where.icon size={13} className="shrink-0 text-accent" aria-hidden />
+              <where.icon size={13} className="shrink-0 text-muted" aria-hidden />
               <span className="sr-only">{where.name}:</span>
               <span className="break-all">{data.label}</span>
             </span>

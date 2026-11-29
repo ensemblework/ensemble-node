@@ -187,7 +187,7 @@ function TraceBody({ view }: { view: TurnTraceView }) {
                             </span>
                           ) : null}
                           {call.offloaded ? (
-                            <span className={`${TAG} border-transparent text-accent`} title="Kept whole: the model saw its start and end, and could read the rest">
+                            <span className={`${TAG} border-transparent text-muted`} title="Kept whole: the model saw its start and end, and could read the rest">
                               kept
                             </span>
                           ) : null}

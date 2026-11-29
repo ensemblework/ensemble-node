@@ -119,14 +119,14 @@ export default function Home() {
           {chosen && !text && !files.length ? <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2" aria-label="Conversation starters">{["Plan my day", "Explore an idea", "Build something"].map((label, index) => <button key={label} type="button" disabled={!me.verified} onClick={() => { setText(["Help me plan my day.", "I'd like to explore an idea: ", "I'd like to build "][index]!); composer.current?.focus(); }} className="min-h-9 rounded-full border border-line px-3.5 text-xs text-muted transition-colors hover:bg-ink/[.04] hover:bg-panel hover:text-ink disabled:opacity-50">{label}</button>)}</div> : null}
           {!me.verified ? (
             <p className="text-sm text-muted">
-              Verify your email to talk to nodes. <Link href="/welcome" className="text-accent">Verify now</Link>
+              Verify your email to talk to nodes. <Link href="/welcome" className="link-quiet">Verify now</Link>
             </p>
           ) : null}
         </div>
 
         {boot.data.invites?.length ? (
           <Link href="/requests" className="mx-auto flex max-w-2xl items-center gap-3 rounded-2xl border border-transparent bg-accent/10 px-4 py-3 text-sm hover:bg-ink/[.04]">
-            <Inbox className="text-accent" size={18} />
+            <Inbox className="text-muted" size={18} />
             {boot.data.invites.length === 1
               ? `${boot.data.invites[0]!.from.name} asked you to join “${boot.data.invites[0]!.room.title}”`
               : `${boot.data.invites.length} requests to join a room`}

@@ -3,20 +3,23 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, Lock, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
 import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, planHolders, mentionsMe, messagePreview, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
-import { useLiveRoom } from "@/lib/live";
+import { useBusyNodes, useLiveRoom } from "@/lib/live";
+import { roomWork, workCounts } from "@/lib/work-tree";
+import { cardRunSettings, engineName } from "@/lib/work-log";
+import { isWorkCard } from "@/lib/plan";
 import { isPeopleRoom, liveTabOf, sharedCopy, tabMarker, tabOf, tabUnreadOf, type RoomTab } from "@/lib/rooms";
 import { newestSessionCards } from "@/lib/session";
 import { TOOL_LABEL } from "@/lib/text";
 import { helperThread, helperThreads, looseThreads, placeThreads, threadLabel, type HelperThread } from "@/lib/threads";
 import { toast, toastError } from "@/lib/toast";
-import type { Bootstrap, Member, Message, MessageFile, NodeFull, Room } from "@/lib/types";
+import type { Bootstrap, Member, Message, MessageFile, NodeFull, NodePublic, PlanData, Room } from "@/lib/types";
 import { workBoard, workingNodeIds } from "@/lib/work";
 import { NodeCompanion } from "../node-companion";
 import { avatarTones, nodeTint } from "../node-avatar";
@@ -36,7 +39,11 @@ import { RequestForm, TrustSheet } from "./room-people";
 import { RoomSettings } from "./room-settings";
 import { SearchPanel } from "./search";
 import { TraceView } from "./trace-view";
-import { WorkStrip } from "./work-strip";
+import { ApprovalCard } from "./approval-card";
+import { RunCard } from "./run-card";
+import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../work/work-store";
+import { WorkPanel } from "../work/work-panel";
+import { AgentMark, WorkTree } from "../work/work-tree";
 import { useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
 
@@ -433,6 +440,22 @@ export function RoomView({ roomId }: { roomId: string }) {
     }
   }, [author, client, loadingOlder, roomId]);
 
+  // The conversation's work as a tree: the chat list nests it under this chat, the work panel opens it.
+  const work = useMemo(() => roomWork(whole, meId, (id) => (id ? (nodes.get(id)?.ownerId ?? null) : null)), [whole, meId, nodes]);
+  const busyNodes = useBusyNodes();
+  const workHelpers = useMemo(() => helperRows.map((row) => ({ ...row, working: Boolean(row.thread.helper && busyNodes.has(row.thread.helper.id)) })), [helperRows, busyNodes]);
+  const focus = useWorkFocus(roomId);
+  const openWork = useCallback((messageId: string | null) => focusWork({ roomId, messageId }), [roomId]);
+  const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: (messageId: string) => void jumpTo(messageId), helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, jumpTo]);
+  useEffect(() => publishWork(published, roomId), [published, roomId]);
+  useEffect(() => () => { publishWork(null, roomId); focusWork(null); }, [roomId]);
+  const asking = useMemo(() => {
+    const ids = new Set<string>();
+    for (const plan of work.plans) if (plan.state === "needs-you") ids.add(plan.messageId);
+    for (const session of work.sessions) if (session.state === "needs-you") ids.add(session.messageId);
+    return ids;
+  }, [work]);
+
   const ctx: MessageContext | null = useMemo(() => {
     if (!boot.data || !room) return null;
     const people = new Map(room.members.flatMap((row) => (row.kind === "person" ? [[row.accountId, row] as const] : [])));
@@ -457,6 +480,9 @@ export function RoomView({ roomId }: { roomId: string }) {
         if (target) setReply(target);
       },
       inPlan,
+      onOpenWork: openWork,
+      workOpen: focus?.messageId ?? null,
+      askingOf: (message: Message) => asking.has(message.id),
       ...(room.kind === "dm" || room.kind === "crew"
         ? {
             onAskSave: (message: Message, file: MessageFile) => {
@@ -495,7 +521,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks]);
+  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking]);
 
   if (!boot.data || !ctx || !room) {
     return (
@@ -571,6 +597,7 @@ export function RoomView({ roomId }: { roomId: string }) {
     }
   };
 
+  const focused = focus?.messageId ? (whole.find((row) => row.id === focus.messageId) ?? null) : null;
   const mentionLooks = new Map(room.members.map((row) => [row.handle.toLowerCase(), row.kind === "node" ? { avatar: row.node.avatar } : { person: true }] as const));
 
   const exportRoom = () => {
@@ -580,7 +607,8 @@ export function RoomView({ roomId }: { roomId: string }) {
 
   return (
     <MentionLooks value={mentionLooks}>
-    <div className="chat-conversation chat-wallpaper relative isolate flex h-full flex-col" style={dmNode ? ({ "--chat-tint": dmNode.avatar.color, "--chat-tint-ink": avatarTones(dmNode.avatar.color).eyes } as React.CSSProperties) : undefined}>
+    <div className="flex h-full min-w-0" style={dmNode ? ({ "--chat-tint": dmNode.avatar.color, "--chat-tint-ink": avatarTones(dmNode.avatar.color).eyes } as React.CSSProperties) : undefined}>
+    <div className="chat-conversation chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col">
       <header className="chat-header flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-bg px-2 md:gap-2 md:px-4">
         <IconButton label="Open conversations" className="chat-open-conversations relative md:hidden" onClick={() => window.dispatchEvent(new Event("node:open-chats"))}><ArrowLeft /></IconButton>
         {dmNode ? (
@@ -623,6 +651,12 @@ export function RoomView({ roomId }: { roomId: string }) {
             {stopping ? <Spinner className="h-3.5 w-3.5" /> : <CircleStop size={16} aria-hidden />}
             <span className="hidden sm:inline">Stop</span>
           </button>
+        ) : null}
+        {work.plans.length || work.sessions.length || work.asks.length || workHelpers.some((row) => row.working || row.messageId === null) ? (
+          <IconButton label={focus ? "Close the work panel" : `Work here${workCounts(work).asks ? `, ${workCounts(work).asks} waiting for you` : ""}`} aria-pressed={Boolean(focus)} onClick={() => (focus ? focusWork(null) : openWork(null))} className={`relative ${focus ? "bg-raised text-ink" : ""}`}>
+            <ListChecks />
+            {workCounts(work).asks ? <span className="absolute right-1 top-1 size-2 rounded-full bg-warn ring-2 ring-bg" aria-hidden /> : workCounts(work).live ? <span className="absolute right-1 top-1 size-2 rounded-full bg-accent ring-2 ring-bg" aria-hidden /> : null}
+          </IconButton>
         ) : null}
         <IconButton label="Search this conversation" onClick={() => setSearching(!searching)} className={searching ? "bg-raised text-ink" : ""}>
           <Search />
@@ -714,7 +748,6 @@ export function RoomView({ roomId }: { roomId: string }) {
         </div>
       ) : null}
       <PinnedBar room={room} ctx={ctx} onAll={() => setPanel("pins")} />
-      <WorkStrip items={board} helpers={helperRows} onJump={(messageId) => void jumpTo(messageId)} onCard={setCardId} onHelper={setHelper} />
       {filter !== "all" ? (
         <div className="flex items-center justify-center gap-2 border-b border-line bg-accent/5 px-3 py-1.5 text-xs">
           <filterInfo.icon size={13} className="text-accent" /> Showing {filterInfo.label.toLowerCase()}
@@ -951,6 +984,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       )}
       </div>
       )}
+      </div>
       <RoomSettings
         key={room.id + room.title}
         room={room}
@@ -980,6 +1014,28 @@ export function RoomView({ roomId }: { roomId: string }) {
       <Drawer open={Boolean(traceId)} onClose={() => setTraceId(null)} title="Trace">
         {traceId ? <TraceView turnId={traceId} /> : null}
       </Drawer>
+      <WorkPanel
+        open={Boolean(focus)}
+        title={focused ? workTitle(focused) : "Work here"}
+        subtitle={focused ? workSubtitle(focused, nodes) : `${room.title}${work.asks.length ? ` · ${work.asks.length} waiting for you` : ""}`}
+        icon={focused ? workIcon(focused) : <ListChecks size={16} className="text-muted" aria-hidden />}
+        onClose={() => focusWork(null)}
+        onBack={focus?.messageId ? () => openWork(null) : undefined}
+        actions={focused && timeline.some((row) => row.id === focused.id) ? <IconButton label="Show it in the chat" onClick={() => void jumpTo(focused.id)}><MessageSquareText /></IconButton> : null}
+      >
+        {focused ? (
+          <div className="work-panel-card">
+            {focused.kind === "plan" ? <PlanCard message={focused} ctx={{ ...ctx, onOpenWork: undefined }} /> : focused.kind === "run" ? <RunCard message={focused} ctx={ctx} node={focused.authorNodeId ? nodes.get(focused.authorNodeId) : undefined} /> : focused.kind === "approval" ? <ApprovalCard message={focused} ctx={ctx} node={focused.authorNodeId ? nodes.get(focused.authorNodeId) : undefined} /> : <MessageItem message={focused} ctx={ctx} grouped={false} />}
+          </div>
+        ) : focus?.messageId ? (
+          <DetachedCard planId={focus.messageId} ctx={ctx} />
+        ) : (
+          <>
+            <WorkTree published={published} boot={boot.data} selected={null} variant="panel" />
+            {!work.plans.length && !work.sessions.length && !work.asks.length ? <p className="px-2 py-10 text-center text-[13px] text-faint">Nothing is going on here right now.</p> : null}
+          </>
+        )}
+      </WorkPanel>
     </div>
     </MentionLooks>
   );
@@ -1056,4 +1112,27 @@ function DayPill({ label, scroller }: { label: string; scroller: React.RefObject
       </div>
     </>
   );
+}
+
+/** What the work panel's header says about the card it shows. */
+function workTitle(message: Message): string {
+  if (message.kind === "plan") {
+    const plan = message.data as PlanData;
+    return (plan?.goal ?? "").trim() || (isWorkCard(plan) ? "Work" : `Plan by @${plan?.leadHandle ?? "lead"}`);
+  }
+  if (message.kind === "run") return message.body.trim() || "Agent run";
+  return message.data?.title ?? (message.body.split("\n")[0] || "Question");
+}
+
+function workSubtitle(message: Message, nodes: Map<string, NodePublic>): string {
+  const who = message.authorNodeId ? nodes.get(message.authorNodeId)?.name : null;
+  if (message.kind === "plan") return `${isWorkCard(message.data as PlanData) ? "Work" : "Plan"}${who ? ` · ${who}` : ""}`;
+  if (message.kind === "run") return [engineName(cardRunSettings(message.data).engine) ?? "Agent", "session", who ? `· ${who}` : null].filter(Boolean).join(" ");
+  return who ? `For you · from ${who}` : "For you";
+}
+
+function workIcon(message: Message) {
+  if (message.kind === "run") return <AgentMark agent={cardRunSettings(message.data).engine} size={16} />;
+  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? <Sparkles size={16} className="text-muted" aria-hidden /> : <ListChecks size={16} className="text-muted" aria-hidden />;
+  return null;
 }

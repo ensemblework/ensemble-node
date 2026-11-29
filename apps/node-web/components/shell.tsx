@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Ellipsis, Inbox, Lock, Menu, Palette, PanelLeftClose, PanelLeftOpen, Plug, Plus, Repeat, Search, Settings, SquareTerminal } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
@@ -25,6 +25,8 @@ import { SidebarFrame, useSidebarWidth } from "./sidebar-frame";
 import { Drawer, IconButton, Spinner, Toaster, useDismiss } from "./ui";
 import { FileWorkspaceProvider, FileWorkspaceSurface } from "./files/workspace";
 import { usePlaceAccess } from "./active-place-gate";
+import { usePublishedWork, useWorkFocus } from "./work/work-store";
+import { WorkTree } from "./work/work-tree";
 
 export function dmRoomOf(boot: Bootstrap | undefined, nodeId: string): Room | undefined {
   return boot?.rooms.find((room) => room.kind === "dm" && room.members.some((member) => member.kind === "node" && member.node.id === nodeId));
@@ -128,6 +130,10 @@ function Sidebar({ boot, onNavigate, onSearch, waiting, compact = false, onColla
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ConversationFilter>("all");
   const rooms = recentConversations(boot.rooms, compact ? "all" : filter, compact ? "" : query);
+  // The open chat's plans, sessions and questions, nested under it (ORCA's sidebar).
+  const activeId = pathname.startsWith("/r/") ? (pathname.split("/")[2] ?? null) : null;
+  const published = usePublishedWork(activeId);
+  const focus = useWorkFocus(activeId);
   const addNode = <Link href="/new" onClick={onNavigate} title="Add a node or crew" aria-label="Add a node or crew" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink active:scale-[.96] md:size-8"><Plus size={17} aria-hidden /></Link>;
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -143,7 +149,10 @@ function Sidebar({ boot, onNavigate, onSearch, waiting, compact = false, onColla
         <div className="flex gap-0.5" role="group" aria-label="Conversation filters">{([["all", "All"], ["unread", "Unread"], ["groups", "Groups"]] as const).map(([id, title]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors duration-100 ${filter === id ? "bg-raised text-ink" : "text-faint hover:bg-raised/60 hover:text-ink"}`}>{title}</button>)}</div>
       </div> : null}
       <nav className={`scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 ${compact ? "space-y-1 px-2" : "space-y-px px-1.5"}`} aria-label="Conversations">
-        {rooms.map(room => <RoomRow key={room.id} room={room} boot={boot} busy={working} compact={compact} waiting={waiting.get(room.id)?.count ?? 0} active={pathname === `/r/${room.id}`} onNavigate={onNavigate} />)}
+        {rooms.map(room => <Fragment key={room.id}>
+          <RoomRow room={room} boot={boot} busy={working} compact={compact} waiting={waiting.get(room.id)?.count ?? 0} active={pathname === `/r/${room.id}`} onNavigate={onNavigate} />
+          {!compact && published && room.id === activeId ? <WorkTree published={published} boot={boot} selected={focus?.messageId ?? null} variant="list" onPicked={onNavigate} /> : null}
+        </Fragment>)}
         {!rooms.length && !compact ? <p className="px-3 py-8 text-center text-xs text-faint">{query ? "No matching chats." : filter === "unread" ? "All caught up." : filter === "groups" ? "No groups yet." : "Your conversations will appear here."}</p> : null}
       </nav>
 

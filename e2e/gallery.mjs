@@ -16,7 +16,7 @@ const WEB = process.env.NODE_WEB ?? "http://localhost:3392";
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(WEB).hostname), "Use an isolated local Node server.");
 const shots = process.env.NODE_CHAT_SHOTS ?? "/tmp/node-gallery";
 mkdirSync(shots, { recursive: true });
-const scenes = (process.env.NODE_GALLERY ?? "crew,dm,room,home,collapsed,settings").split(",");
+const scenes = (process.env.NODE_GALLERY ?? "crew,panel,dm,room,home,collapsed,settings").split(",");
 const widths = (process.env.NODE_GALLERY_WIDTHS ?? "1440,390").split(",").map(Number);
 const themes = (process.env.NODE_GALLERY_THEMES ?? "dark,light").split(",");
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
@@ -84,6 +84,7 @@ function fixture() {
       msg("crew", "c4", "swe2", "text", "Thanks @swe-1. Here is the change to the code block, so we don't both edit it:\n\n" + DIFF),
       msg("crew", "c5", "swe2", "text", "Opened the pull request: https://github.com/ensemblework/ensemble/pull/335 and linked it to #322."),
       msg("crew", "q1", "swe2", "approval", "GitHub Copilot wants to run a command", { type: "run_decision", status: "pending", decisionId: "dec1", jobId: "j2", runTitle: "Finish #322: traces for agent runs", event: "permission", title: "Run npm test?", command: "npm test -- --runInBand", cwd: "/work/ensemble", options: [], allowCustom: false, recommended: null, answer: null, decision: null, answeredAt: null, private: true }, { private: true }),
+      msg("crew", "c7", "docs", "text", "I let the Design review room know the copy button is on its way.", { tools: [{ id: "t1", name: "node_post", state: "done", summary: "Posted in “Design review”.", href: null }] }),
       msg("crew", "c6", "lead", "text", "Both sessions are running. I'll review as soon as each pull request is green:\n\n- **Copy button**: @swe-1, about 10 minutes\n- **#322 traces**: @swe-2, waiting for you to allow `npm test`"),
     ],
     "dm-scout": [
@@ -186,6 +187,22 @@ try {
         await page.locator(".chat-timeline").evaluate((el) => { el.scrollTop = 0; });
         await shoot("crew-top");
       }
+    }
+    if (scenes.includes("panel")) {
+      await page.goto(`${WEB}/r/crew`);
+      await page.locator(".chat-timeline").waitFor();
+      await page.locator("[data-work-receipt]").first().click();
+      await shoot("panel-plan");
+      if (width >= 1024) {
+        await page.locator("[data-work-row]", { hasText: "swe-2" }).first().click();
+        await shoot("panel-session");
+        await page.getByRole("button", { name: "All work here" }).click();
+      } else {
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: /^Work here/ }).click();
+      }
+      await shoot("panel-overview");
+      if (width < 1024) await page.keyboard.press("Escape");
     }
     if (scenes.includes("dm")) {
       await page.goto(`${WEB}/r/dm-scout`);

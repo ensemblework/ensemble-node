@@ -191,7 +191,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
           <Countdown left={left} what={check ? "to do the check" : "to sign in"} />
         </div>
         {command ? (
-          <p className="flex items-start gap-1.5 rounded-lg bg-bg/70 px-2.5 py-2 text-xs text-muted">
+          <p className="flex items-start gap-1.5 rounded-lg bg-ink/[.05] px-2.5 py-2 text-xs text-muted">
             <SquareTerminal size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden />
             <span>
               <code className="font-mono text-ink">{command}</code> opened {loginProvider(data.origin)}&apos;s sign-in page in the sign-in browser on {computer}. Sign in there{data.takeover ? ", here or on your phone" : ""}: the command gets the result on {computer} and carries on.
@@ -245,7 +245,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                 {phone ? null : (
                   <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
                     <Smartphone size={13} className="shrink-0" aria-hidden /> Works on your phone too ·
-                    <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline" aria-expanded={qr} onClick={() => setQr(!qr)}>
+                    <button type="button" className="inline-flex items-center gap-1 link-quiet" aria-expanded={qr} onClick={() => setQr(!qr)}>
                       <QrIcon size={12} aria-hidden /> Open on your phone
                     </button>
                   </span>
@@ -263,7 +263,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                   <p className="break-all font-mono text-[11px] text-muted">{link}</p>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                    className="inline-flex items-center gap-1 text-xs link-quiet"
                     onClick={() => void navigator.clipboard?.writeText(link).then(() => toast("Link copied.", "ok"), () => toast("This browser would not copy it.", "error"))}
                   >
                     <Copy size={12} aria-hidden /> Copy link

@@ -118,7 +118,7 @@ export function DeviceList({ devices }: { devices: Device[] }) {
 /** Pairing happens in Ensemble: one sentence and the links, in a new tab. */
 export function PairComputer({ paired = false }: { paired?: boolean }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-panel p-4">
+    <div className="space-y-3 card-frame p-4">
       <div className="flex items-start gap-3">
         <Monitor size={20} className="mt-0.5 shrink-0 text-accent" />
         <p className="text-sm text-muted">

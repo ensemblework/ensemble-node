@@ -76,7 +76,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
         </span>
         {kept ? (
           chat ? (
-            <Link href={`/r/${chat.id}`} className="text-accent hover:underline">
+            <Link href={`/r/${chat.id}`} className="link-quiet">
               Open its chat
             </Link>
           ) : null
@@ -137,7 +137,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
           <Lock size={11} aria-hidden /> Read only.
           {thread.originPrivate ? <span className="text-private">Asked for privately: only you see it.</span> : null}
         </span>
-        <Link href={`/r/${thread.roomId}`} className="text-accent hover:underline">
+        <Link href={`/r/${thread.roomId}`} className="link-quiet">
           Open the helper&apos;s room
         </Link>
       </div>

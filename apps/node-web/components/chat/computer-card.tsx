@@ -94,7 +94,7 @@ export function ComputerCard({ message, ctx, node }: { message: Message; ctx: Me
     <OwnerCard title={message.body?.trim() || words.title} state={STATE[status] ?? { label: status, tone: "muted" }}>
       <div className="space-y-2.5">
         {data.call ? (
-          <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-bg/80 px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="What it tried">
+          <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-ink/[.05] px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="What it tried">
             {data.call}
           </pre>
         ) : null}
@@ -114,7 +114,7 @@ export function ComputerCard({ message, ctx, node }: { message: Message; ctx: Me
             </span>
           ) : null}
           {data.plan?.id ? (
-            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="text-accent hover:underline">
+            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="link-quiet">
               For a step of the plan
             </button>
           ) : null}

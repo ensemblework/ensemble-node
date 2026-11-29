@@ -29,18 +29,18 @@ export function LiveView({ jobId, enabled, onTakeOver }: { jobId: string; enable
   const title = frame.title || address;
   if (!frame.image) {
     return (
-      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-bg/60 px-2.5 py-1.5 text-xs text-muted" role="status" data-live="paused">
+      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-ink/[.035] px-2.5 py-1.5 text-xs text-muted" role="status" data-live="paused">
         <PauseCircle size={14} className="shrink-0" aria-hidden />
         <span className="shrink-0 font-medium text-ink/80">{livePausedWords(frame.paused)}</span>
         {title ? <span className="min-w-[7rem] flex-1 truncate">· {title}</span> : <span className="flex-1" />}
         {frame.paused === "sensitive" ? (
           signIn ? (
-            <Link href={`/r/${signIn.roomId}#m-${signIn.id}`} onClick={() => requestJump(signIn.roomId, signIn.id)} className="shrink-0 font-medium text-accent hover:underline">
+            <Link href={`/r/${signIn.roomId}#m-${signIn.id}`} onClick={() => requestJump(signIn.roomId, signIn.id)} className="shrink-0 font-medium link-quiet">
               Go to its sign-in card
             </Link>
           ) : null
         ) : onTakeOver ? (
-          <button type="button" onClick={() => onTakeOver(frame)} title={TAKE_OVER_HINT} className="inline-flex shrink-0 items-center gap-1 font-medium text-accent hover:underline">
+          <button type="button" onClick={() => onTakeOver(frame)} title={TAKE_OVER_HINT} className="inline-flex shrink-0 items-center gap-1 font-medium link-quiet">
             <MonitorSmartphone size={12} aria-hidden /> Take over
           </button>
         ) : null}
@@ -48,7 +48,7 @@ export function LiveView({ jobId, enabled, onTakeOver }: { jobId: string; enable
     );
   }
   return (
-    <section aria-label="Live view" data-live="picture" className={`mt-2 rounded-xl border border-line bg-bg/60 p-1.5 ${large ? "space-y-1.5" : "flex items-center gap-2.5"}`}>
+    <section aria-label="Live view" data-live="picture" className={`mt-2 rounded-xl bg-ink/[.035] p-1.5 ${large ? "space-y-1.5" : "flex items-center gap-2.5"}`}>
       <button
         type="button"
         onClick={() => setLarge(!large)}
@@ -58,7 +58,7 @@ export function LiveView({ jobId, enabled, onTakeOver }: { jobId: string; enable
         className={`relative block shrink-0 overflow-hidden rounded-lg border border-line bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${large ? "w-full max-w-2xl" : "w-28 sm:w-36"}`}
       >
         <img src={frame.image} alt={title ? `Live view of ${title}` : "Live view of the agent's browser tab"} className="h-full w-full object-cover object-top" />
-        <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded bg-black/65 px-1 py-px text-[10px] font-semibold uppercase tracking-wide text-white">
+        <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded bg-black/65 px-1 py-px text-[10px] font-medium text-white">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" aria-hidden />
           Live
         </span>

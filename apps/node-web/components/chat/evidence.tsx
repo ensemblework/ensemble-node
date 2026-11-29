@@ -181,7 +181,7 @@ function Caption({ item, requirement }: { item: EvidenceItem; requirement: Requi
       {item.caption ? <span className="line-clamp-2 block break-words">{item.caption}</span> : null}
       {requirement ? (
         requirement.href ? (
-          <a href={requirement.href} className="line-clamp-1 block text-accent hover:underline">
+          <a href={requirement.href} className="line-clamp-1 block link-quiet">
             For: {requirement.text}
           </a>
         ) : (

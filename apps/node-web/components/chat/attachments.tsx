@@ -413,7 +413,7 @@ function FilesPicker({ open, onClose, attachments }: { open: boolean; onClose: (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
           <span>
             {attachments.items.length} of {MAX_ATTACHMENTS} attached ·{" "}
-            <External href={ENSEMBLE_LINKS.files} icon className="text-accent hover:underline">
+            <External href={ENSEMBLE_LINKS.files} icon className="link-quiet">
               Open Files in Ensemble
             </External>
           </span>

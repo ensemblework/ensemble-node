@@ -13,7 +13,7 @@ import { clearJump, useJump } from "@/lib/jump";
 import { useBusyNodes, useLiveRoom } from "@/lib/live";
 import { roomWork, workCounts } from "@/lib/work-tree";
 import { cardRunSettings, engineName } from "@/lib/work-log";
-import { isWorkCard } from "@/lib/plan";
+import { isWorkCard, missionView } from "@/lib/plan";
 import { isPeopleRoom, liveTabOf, sharedCopy, tabMarker, tabOf, tabUnreadOf, type RoomTab } from "@/lib/rooms";
 import { newestSessionCards } from "@/lib/session";
 import { TOOL_LABEL } from "@/lib/text";
@@ -665,11 +665,11 @@ export function RoomView({ roomId }: { roomId: string }) {
             {workCounts(work).asks ? <span className="absolute right-1 top-1 size-2 rounded-full bg-warn ring-2 ring-bg" aria-hidden /> : workCounts(work).live ? <span className="absolute right-1 top-1 size-2 rounded-full bg-accent ring-2 ring-bg" aria-hidden /> : null}
           </IconButton>
         ) : null}
-        <IconButton label="Search this conversation" onClick={() => setSearching(!searching)} className={searching ? "bg-raised text-ink" : ""}>
+        <IconButton label="Search this conversation" onClick={() => setSearching(!searching)} className={`max-sm:!hidden ${searching ? "bg-raised text-ink" : ""}`}>
           <Search />
         </IconButton>
         {(workspace.active || workspace.shared) && workspace.mode === "chat" ? <IconButton label="Open editor" onClick={workspace.restore}><Columns2 /></IconButton> : null}
-        <IconButton label={workspace.filesOpen ? "Hide changed files" : "Show changed files"} aria-pressed={workspace.filesOpen} onClick={workspace.toggleFiles} className={workspace.filesOpen ? "bg-raised text-ink" : ""}><Files /></IconButton>
+        <IconButton label={workspace.filesOpen ? "Hide changed files" : "Show changed files"} aria-pressed={workspace.filesOpen} onClick={workspace.toggleFiles} className={`max-sm:!hidden ${workspace.filesOpen ? "bg-raised text-ink" : ""}`}><Files /></IconButton>
         <div ref={menuBox} className="relative">
           <IconButton label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className={`relative ${menu ? "bg-raised text-ink" : ""}`}>
             <Ellipsis />
@@ -677,6 +677,16 @@ export function RoomView({ roomId }: { roomId: string }) {
           </IconButton>
           {menu ? (
             <div role="menu" className="popover-in absolute right-0 z-40 mt-1.5 w-60 rounded-xl bg-panel p-1 shadow-pop">
+              {/* On a phone the header keeps only what matters most; search and files live here. */}
+              <div className="sm:hidden">
+                <MenuItem onClick={() => (setSearching(true), setMenu(false))}>
+                  <Search size={14} /> Search this conversation
+                </MenuItem>
+                <MenuItem onClick={() => (workspace.toggleFiles(), setMenu(false))}>
+                  <Files size={14} /> {workspace.filesOpen ? "Hide changed files" : "Changed files"}
+                </MenuItem>
+                <div className="mx-1 my-1 border-t border-line" />
+              </div>
               <div className="px-2 pb-1 pt-1.5 text-[11px] text-faint">Show</div>
               {FILTERS.map((row) => (
                 <MenuItem key={row.id} checked={filter === row.id} onClick={() => (setFilter(row.id), setMenu(false))}>
@@ -1124,17 +1134,14 @@ function DayPill({ label, scroller }: { label: string; scroller: React.RefObject
 
 /** What the work panel's header says about the card it shows. */
 function workTitle(message: Message): string {
-  if (message.kind === "plan") {
-    const plan = message.data as PlanData;
-    return (plan?.goal ?? "").trim() || (isWorkCard(plan) ? "Work" : `Plan by @${plan?.leadHandle ?? "lead"}`);
-  }
+  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? "Work" : "Plan";
   if (message.kind === "run") return message.body.trim() || "Agent run";
   return message.data?.title ?? (message.body.split("\n")[0] || "Question");
 }
 
 function workSubtitle(message: Message, nodes: Map<string, NodePublic>): string {
   const who = message.authorNodeId ? nodes.get(message.authorNodeId)?.name : null;
-  if (message.kind === "plan") return `${isWorkCard(message.data as PlanData) ? "Work" : "Plan"}${who ? ` · ${who}` : ""}`;
+  if (message.kind === "plan") return [who ? `By ${who}` : null, missionView((message.data as PlanData)?.status).label].filter(Boolean).join(" · ");
   if (message.kind === "run") return [engineName(cardRunSettings(message.data).engine) ?? "Agent", "session", who ? `· ${who}` : null].filter(Boolean).join(" ");
   return who ? `For you · from ${who}` : "For you";
 }

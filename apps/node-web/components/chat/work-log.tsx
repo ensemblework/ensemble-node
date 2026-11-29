@@ -46,7 +46,7 @@ function Trailing({ status, ms }: { status: WorkEntry["status"] | "group"; ms: n
 function Block({ label, children, copy }: { label: string; children: ReactNode; copy?: string }) {
   return (
     <div className="min-w-0">
-      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+      <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-muted">
         {label}
         {copy ? <CopyButton text={copy} label={`Copy the ${label.toLowerCase()}`} className="h-6 w-6" /> : null}
       </div>

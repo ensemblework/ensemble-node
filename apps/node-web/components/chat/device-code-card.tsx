@@ -58,7 +58,7 @@ export function DeviceCodeCard({ message }: { message: Message }) {
             <ol className="list-decimal space-y-1 pl-5 text-sm">
               <li>
                 {link ? (
-                  <a href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                  <a href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium link-quiet">
                     Open {link.label} <ExternalLink size={12} aria-hidden />
                   </a>
                 ) : (

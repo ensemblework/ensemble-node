@@ -59,7 +59,7 @@ function NodeCaptures({ node }: { node: NodeFull }) {
     <div className="space-y-2">
       <EvidenceGallery items={shown} label={`${node.name}'s captures`} />
       {items.length > shown.length ? (
-        <button type="button" onClick={() => setAll(true)} className="text-xs text-accent hover:underline">
+        <button type="button" onClick={() => setAll(true)} className="text-xs link-quiet">
           Show all {items.length}
         </button>
       ) : null}
@@ -77,7 +77,7 @@ function AgentSessions({ node }: { node: NodeFull }) {
       <SquareTerminal size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
       <span className="min-w-0">
         Agent sessions use: <span className="font-medium text-ink">{profile.name}</span> ({runProfileLine(profile)}), unless your message names another agent or model.{" "}
-        <External href={ENSEMBLE_LINKS.runProfiles} icon className="whitespace-nowrap text-accent hover:underline">
+        <External href={ENSEMBLE_LINKS.runProfiles} icon className="whitespace-nowrap link-quiet">
           Run profiles
         </External>
       </span>
@@ -239,7 +239,7 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
             <FolderOpen size={14} className="mt-0.5 shrink-0 text-accent" />
             <span>
               {folders.length ? `Shared now: ${folders.join(", ")}.` : devices.isLoading ? "Looking for your computers…" : "No paired computer shares a folder yet."}{" "}
-              <Link href="/settings#computers" className="text-accent hover:underline">
+              <Link href="/settings#computers" className="link-quiet">
                 Computers
               </Link>
             </span>

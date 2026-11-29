@@ -179,7 +179,7 @@ function RunRow({ run, onOpen }: { run: RoutineRun; onOpen: () => void }) {
 function RoutineRuns({ id, routine, onOpen }: { id: string; routine: Routine; onOpen: (run: RoutineRun) => void }) {
   const runs = useRoutineRuns(routine.id, true);
   return (
-    <div id={id} className="mt-2 rounded-xl border border-line bg-bg/60">
+    <div id={id} className="mt-2 rounded-xl bg-ink/[.035]">
       {runs.isLoading ? (
         <div className="flex justify-center py-3 text-muted">
           <Spinner className="h-4 w-4" />
@@ -273,7 +273,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
           </p>
           {routine.trigger === "webhook" ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-              <code className="min-w-0 max-w-full truncate rounded-md bg-bg px-1.5 py-1 font-mono text-[11px] text-muted" title={hookUrl(routine)}>
+              <code className="min-w-0 max-w-full truncate rounded-md bg-ink/[.05] px-1.5 py-1 font-mono text-[11px] text-muted" title={hookUrl(routine)}>
                 {hookUrl(routine)}
               </code>
               <CopyText text={hookUrl(routine)} label="Copy the address" />
@@ -373,7 +373,7 @@ function RunCardView({ boot, routine, run }: { boot: Bootstrap; routine: Routine
         <PlanCard message={message} ctx={ctx} detached />
       ) : null}
       {room ? (
-        <Link href={`/r/${room.id}`} className="inline-block text-sm text-accent hover:underline">
+        <Link href={`/r/${room.id}`} className="inline-block text-sm link-quiet">
           Open {where ?? room.title}
         </Link>
       ) : null}
@@ -501,7 +501,7 @@ function ScheduleFields({ formId, draft, set, problems }: { formId: string; draf
   const words = scheduleText(schedule, draft.timezone);
   const note = scheduleNote(schedule);
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg/60 p-3">
+    <div className="space-y-3 rounded-xl bg-ink/[.035] p-3">
       <div className="flex flex-wrap items-center gap-2">
         <select
           id={`${formId}-schedule`}
@@ -569,7 +569,7 @@ function EventFields({ formId, draft, set, problems }: { formId: string; draft: 
   const change = (patch: Partial<RoutineDraft["event"]>) => set({ event: { ...event, ...patch } });
   const actions = EVENT_ACTIONS[event.on];
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg/60 p-3">
+    <div className="space-y-3 rounded-xl bg-ink/[.035] p-3">
       <Segmented
         label="What changes"
         size="sm"
@@ -780,7 +780,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
         ) : draft.trigger === "event" ? (
           <EventFields formId={formId} draft={draft} set={set} problems={problems} />
         ) : (
-          <div className="space-y-2 rounded-xl border border-line bg-bg/60 p-3 text-sm text-muted">
+          <div className="space-y-2 rounded-xl bg-ink/[.035] p-3 text-sm text-muted">
             {routine?.trigger === "webhook" ? (
               <>
                 <CopyRow label="Address" value={hookUrl(routine)} />
@@ -911,7 +911,7 @@ export function RoutinesView() {
               </Button>
             ) : (
               <p className="mt-4 text-sm">
-                <Link href="/new" className="text-accent hover:underline">
+                <Link href="/new" className="link-quiet">
                   Make a node first
                 </Link>
               </p>
@@ -957,7 +957,7 @@ export function NodeRoutines({ node }: { node: NodeFull }) {
         <p className="text-sm text-muted">None yet.</p>
       )}
       {adding ? (
-        <div className="rounded-xl border border-line bg-bg/60 p-3">
+        <div className="rounded-xl bg-ink/[.035] p-3">
           <RoutineForm boot={boot.data} nodeId={node.id} lockNode onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
         </div>
       ) : (
@@ -965,7 +965,7 @@ export function NodeRoutines({ node }: { node: NodeFull }) {
           <Button tone="ghost" onClick={() => setAdding(true)}>
             <Plus size={15} aria-hidden /> New routine
           </Button>
-          <Link href="/routines" className="text-sm text-accent hover:underline">
+          <Link href="/routines" className="text-sm link-quiet">
             All routines
           </Link>
         </div>

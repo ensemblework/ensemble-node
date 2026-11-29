@@ -19,7 +19,7 @@ type Size = "sm" | "md";
 
 function InEnsemble({ size }: { size: Size }) {
   return (
-    <External href={ENSEMBLE_LINKS.needsMe} icon className={`${size === "sm" ? "text-xs" : "text-sm"} text-accent hover:underline`}>
+    <External href={ENSEMBLE_LINKS.needsMe} icon className={`${size === "sm" ? "text-xs" : "text-sm"} link-quiet`}>
       Answer in Ensemble
     </External>
   );

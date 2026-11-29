@@ -114,7 +114,7 @@ function ChangedFiles({ files, jobId, deviceId }: { files: Array<{ path: string;
   const added = files.reduce((sum, file) => sum + (file.added || 0), 0);
   const removed = files.reduce((sum, file) => sum + (file.removed || 0), 0);
   return (
-    <section className="mt-3 rounded-xl border border-line bg-bg/60 px-2.5 py-2" aria-label="Changed files">
+    <section className="mt-3 rounded-xl bg-ink/[.035] px-2.5 py-2" aria-label="Changed files">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium">
           {files.length} {files.length === 1 ? "file" : "files"} changed
@@ -132,7 +132,7 @@ function ChangedFiles({ files, jobId, deviceId }: { files: Array<{ path: string;
         ))}
       </ul>
       {files.length > shown.length ? (
-        <button type="button" className="mt-1 text-xs text-accent hover:underline" onClick={() => setAll(true)}>
+        <button type="button" className="mt-1 text-xs link-quiet" onClick={() => setAll(true)}>
           Show all {files.length}
         </button>
       ) : null}
@@ -147,10 +147,10 @@ function NeedsYou({ decisions, approvals, jobId, runId }: { decisions: AgentDeci
   const approval = decision ? undefined : approvals[0];
   const label = decision ? (decision.event === "question" ? "Question" : decision.detail?.command ? "Command approval" : "Permission") : "Approval";
   return (
-    <section className="mt-3 rounded-xl border border-warn/60 bg-warn/[0.07] p-3 shadow-[inset_3px_0_0_rgb(var(--warn))]" role="group" aria-label={`Waiting for you: ${label}`}>
+    <section className="mt-3 rounded-xl bg-warn/[.06] p-3 shadow-[inset_0_0_0_1px_rgb(var(--warn)/.4)]" role="group" aria-label={`Waiting for you: ${label}`}>
       <div className="flex items-center gap-2 text-[11px]">
         <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
-        <span className="font-semibold uppercase tracking-wide text-warn">Waiting for you · {label}</span>
+        <span className="font-medium text-warn">Waiting for you · {label}</span>
         {total > 1 ? <span className="ml-auto tabular-nums text-muted">1 of {total}</span> : null}
       </div>
       {decision ? (
@@ -160,7 +160,7 @@ function NeedsYou({ decisions, approvals, jobId, runId }: { decisions: AgentDeci
             {decision.title}
           </p>
           {decision.detail?.command ? (
-            <pre className="scroll-thin mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-bg p-2 font-mono text-xs" tabIndex={0} aria-label="Command">
+            <pre className="scroll-thin mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-ink/[.05] p-2 font-mono text-xs" tabIndex={0} aria-label="Command">
               {decision.detail.command}
             </pre>
           ) : null}
@@ -172,7 +172,7 @@ function NeedsYou({ decisions, approvals, jobId, runId }: { decisions: AgentDeci
         <>
           <p className="mt-1 break-words text-sm font-medium">{approval.title}</p>
           {previewText(approval.preview) ? (
-            <pre className="scroll-thin mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-bg p-2 font-mono text-xs" tabIndex={0} aria-label="What it would do">
+            <pre className="scroll-thin mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink/[.05] p-2 font-mono text-xs" tabIndex={0} aria-label="What it would do">
               {previewText(approval.preview)}
             </pre>
           ) : null}
@@ -195,7 +195,7 @@ function AnsweredItem({ row }: { row: Answered }) {
     <li className="max-w-full">
       <CheckpointChip point={row.point} expanded={open} onToggle={() => setOpen(!open)} controls={id} />
       {open ? (
-        <div id={id} className="mt-1 rounded-lg border border-line bg-bg/60 px-2.5 py-1.5 text-xs">
+        <div id={id} className="mt-1 rounded-lg bg-ink/[.035] px-2.5 py-1.5 text-xs">
           <p className="break-words text-ink/90">{row.title}</p>
           {row.command ? <pre className="scroll-thin mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-muted">{row.command}</pre> : null}
         </div>
@@ -315,7 +315,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
   };
 
   return (
-    <div ref={box} className="mt-1 rounded-2xl border border-line bg-panel p-3">
+    <div ref={box} className="mt-1 card-frame p-3">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0"><ModelLogo provider={detail?.provider ?? agent.id ?? cardSettings.engine} model={detail?.provider === "ensemble" ? detail.model : undefined} size={19} /></span>
         <div className="min-w-0 flex-1">
@@ -335,7 +335,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                   disabled={stop.isPending}
                   aria-label="Stop the run"
                   title="Stop the run"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-line px-2 text-xs text-muted transition hover:border-danger/50 hover:text-danger disabled:opacity-50"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-ink/[.05] px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                 >
                   {stop.isPending ? <Spinner className="h-3 w-3" /> : <CircleStop size={13} />} Stop
                 </button>
@@ -394,7 +394,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-warn" data-run-asks-below>
           <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
           {carded.length === 1 ? "It waits for your answer on its card." : `It waits for ${carded.length} answers on their cards.`}
-          <button type="button" onClick={() => ctx.onJump(cardOf!(carded[0]!.id)!)} className="font-medium text-accent hover:underline">
+          <button type="button" onClick={() => { const id = cardOf!(carded[0]!.id)!; if (ctx.onAsk) ctx.onAsk(id); else ctx.onJump(id); }} className="font-medium link-quiet">
             Go to the {carded.length === 1 ? "question" : "first"}
           </button>
         </p>
@@ -465,7 +465,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
       {error ? <p className="mt-2 break-words text-sm text-danger">{error}</p> : null}
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
         {data.taskId ? (
-          <External href={ENSEMBLE_LINKS.task(data.taskId)} className="inline-flex items-center gap-1 text-accent hover:underline">
+          <External href={ENSEMBLE_LINKS.task(data.taskId)} className="inline-flex items-center gap-1 link-quiet">
             Open the task in Ensemble <ExternalLink size={11} />
           </External>
         ) : null}

@@ -40,6 +40,7 @@ import { RoomSettings } from "./room-settings";
 import { SearchPanel } from "./search";
 import { TraceView } from "./trace-view";
 import { ApprovalCard } from "./approval-card";
+import { AskTray } from "./ask-tray";
 import { RunCard } from "./run-card";
 import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../work/work-store";
 import { WorkPanel } from "../work/work-panel";
@@ -445,8 +446,12 @@ export function RoomView({ roomId }: { roomId: string }) {
   const busyNodes = useBusyNodes();
   const workHelpers = useMemo(() => helperRows.map((row) => ({ ...row, working: Boolean(row.thread.helper && busyNodes.has(row.thread.helper.id)) })), [helperRows, busyNodes]);
   const focus = useWorkFocus(roomId);
+  // The questions waiting for me, oldest first, and the one shown in the tray above the composer.
+  const asks = useMemo(() => work.asks.map((id) => whole.find((row) => row.id === id)).filter((row): row is Message => Boolean(row)), [work.asks, whole]);
+  const [askId, setAskId] = useState<string | null>(null);
+  const showAsk = useCallback((messageId: string) => setAskId(messageId), []);
   const openWork = useCallback((messageId: string | null) => focusWork({ roomId, messageId }), [roomId]);
-  const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: (messageId: string) => void jumpTo(messageId), helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, jumpTo]);
+  const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: showAsk, helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, showAsk]);
   useEffect(() => publishWork(published, roomId), [published, roomId]);
   useEffect(() => () => { publishWork(null, roomId); focusWork(null); }, [roomId]);
   const asking = useMemo(() => {
@@ -483,6 +488,8 @@ export function RoomView({ roomId }: { roomId: string }) {
       onOpenWork: openWork,
       workOpen: focus?.messageId ?? null,
       askingOf: (message: Message) => asking.has(message.id),
+      onAsk: showAsk,
+      askOpen: askId ?? asks[0]?.id ?? null,
       ...(room.kind === "dm" || room.kind === "crew"
         ? {
             onAskSave: (message: Message, file: MessageFile) => {
@@ -521,7 +528,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking]);
+  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
 
   if (!boot.data || !ctx || !room) {
     return (
@@ -880,7 +887,7 @@ export function RoomView({ roomId }: { roomId: string }) {
                           <span className="size-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
                           Waiting for your answer, then it goes on.
                           {row.waiting.cardId ? (
-                            <button type="button" onClick={() => void jumpTo(row.waiting!.cardId!)} className="font-medium text-ink underline-offset-2 hover:underline">
+                            <button type="button" onClick={() => { const id = row.waiting!.cardId!; if (asks.some((ask) => ask.id === id)) showAsk(id); else void jumpTo(id); }} className="font-medium text-ink underline-offset-2 hover:underline">
                               Go to the question
                             </button>
                           ) : null}
@@ -915,6 +922,7 @@ export function RoomView({ roomId }: { roomId: string }) {
 
       {isPeople && boardOpen ? null : (
       <div className="relative">
+      <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
       {dmNode?.status === "paused" ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status">
           <Pause size={13} className="shrink-0 text-warn" />

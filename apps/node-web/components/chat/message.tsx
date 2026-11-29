@@ -27,6 +27,8 @@ import { RichText } from "./rich-text";
 import { RunCard } from "./run-card";
 import { PlanCard } from "./plan-card";
 import { WorkReceipt } from "./receipt";
+import { AskLine } from "./ask-tray";
+import { isAsk } from "@/lib/work-tree";
 import { RequestCard, StatusCardsMessage } from "./room-cards";
 import { DecisionLine, DeclinedLine, DigestCard, PageRoleLine, ResultCard, RoomEventsExtras, SpaceOfferCard } from "./room-work";
 import { OriginalFilesCard, SentFileQuotes } from "../files/cards";
@@ -86,6 +88,10 @@ export type MessageContext = {
   workOpen?: string | null;
   /** Whether a plan or run waits on one of my answers. */
   askingOf?: (message: Message) => boolean;
+  /** Brings a waiting question up in the tray above the composer. Without it, questions show as cards. */
+  onAsk?: (messageId: string) => void;
+  /** The question open in the tray: its line in the chat is highlighted. */
+  askOpen?: string | null;
 };
 
 const appLink = (href: string | null | undefined) => (href ? (href.startsWith("http") ? href : `${ENSEMBLE_APP}${href}`) : null);
@@ -631,7 +637,9 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
           <>
           <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} place="card" />
           <div data-message-surface className={`rounded-2xl ${ring}`}>
-            {message.kind === "approval" ? (
+            {message.kind === "approval" && isAsk(message) && ctx.onAsk ? (
+              <AskLine message={message} ctx={ctx} node={node} />
+            ) : message.kind === "approval" ? (
               <ApprovalCard message={message} ctx={ctx} node={node} />
             ) : (message.kind === "run" || message.kind === "plan") && ctx.onOpenWork ? (
               <div className="flex flex-col items-start gap-1">

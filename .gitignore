@@ -17,6 +17,8 @@ docs/screenshots/
 
 # Local agent instructions. Kept on each developer's machine, never committed.
 AGENTS.md
+# Except the full rule sets that skills in .agents/skills link to from their SKILL.md.
+!.agents/skills/*/AGENTS.md
 CLAUDE.md
 .claude/
 .cursor/

@@ -21,13 +21,15 @@ import { usePlan } from "@/lib/hooks";
 import { ENSEMBLE_APP } from "@/lib/config";
 import { formatEntityText } from "@/lib/entity-text";
 import { evidenceCount, evidenceOfCards } from "@/lib/evidence";
-import { attemptLabel, attemptsToShow, checkTally, isWorkCard, ledgerSummary, missionView, outcomeBadge, planProgress, requirementBadge, stepBadges, stepKindLine, stepName, stepOutcome, stepRequirements } from "@/lib/plan";
+import { attemptLabel, attemptsToShow, checkTally, isWorkCard, ledgerSummary, missionView, outcomeBadge, planAsks, planNote, planProgress, requirementBadge, stepBadges, stepKindLine, stepName, stepOutcome, stepRequirements } from "@/lib/plan";
 import { attemptVerb, integratedSteps, planFacts, staleNote } from "@/lib/plan-facts";
 import { settingsLine } from "@/lib/session";
+import { ago, clock } from "@/lib/text";
 import { toast, toastError } from "@/lib/toast";
 import type { Attempt, Message, PlanData, PlanRoutine, PlanStep } from "@/lib/types";
 import { NodeAvatar } from "../node-avatar";
 import { Pill, Spinner } from "../ui";
+import { ApprovalCard } from "./approval-card";
 import { EvidenceGallery, type RequirementLink } from "./evidence";
 import { HelperThreadChip } from "./helper-thread";
 import type { MessageContext } from "./message";
@@ -115,6 +117,66 @@ function StopButton({ onStop, stopping, label }: { onStop: () => void; stopping:
     >
       {stopping ? <Spinner className="h-3 w-3" /> : <CircleStop size={13} aria-hidden />} {stopping ? "Stopping…" : "Stop"}
     </button>
+  );
+}
+
+/** The lead's latest note on the card, one quiet line with when it was written; only while the plan runs. */
+function NoteLine({ plan }: { plan: PlanData }) {
+  const note = planNote(plan);
+  if (!note) return null;
+  const when = note.at ? ago(note.at) : "";
+  return (
+    <p className="flex min-w-0 items-baseline gap-1.5 text-[13px] text-muted" aria-live="polite">
+      <span className="min-w-0 break-words">{note.text}</span>
+      {when ? (
+        <time dateTime={note.at} title={clock(note.at)} className="shrink-0 text-[11px] opacity-80">
+          · {when === "now" ? "just now" : `${when} ago`}
+        </time>
+      ) : null}
+    </p>
+  );
+}
+
+/**
+ * The plan's questions to its owner, inside its card instead of the chat: those that wait under "Needs you"
+ * (each the same card as in the chat, with its own buttons), then the answered ones folded into their
+ * checkpoints, the latest three unless asked for more. Each keeps its message's place (`m-<id>`), so the
+ * chat list's mark and "Go to the card" find it.
+ */
+function PlanAsks({ cards, plan, ctx }: { cards: Message[]; plan: PlanData; ctx: MessageContext }) {
+  const [earlier, setEarlier] = useState(false);
+  const asks = planAsks(cards);
+  if (!asks.open.length && !asks.settled.length) return null;
+  const byId = new Map(cards.map((row) => [row.id, row]));
+  const hidden = earlier ? 0 : Math.max(0, asks.settled.length - 3);
+  const ask = (id: string, waiting: boolean) => {
+    const card = byId.get(id);
+    if (!card) return null;
+    const node = card.authorNodeId ? ctx.nodes.get(card.authorNodeId) : undefined;
+    const step = typeof card.data?.plan?.step === "string" ? plan.steps.find((row) => row.id === card.data.plan.step) : undefined;
+    return (
+      <div key={id} id={`m-${id}`} className="scroll-mt-16">
+        {waiting && step ? <p className="text-xs text-muted">For {stepName(step, plan.steps)}&apos;s step</p> : null}
+        <ApprovalCard message={card} ctx={ctx} node={node} />
+      </div>
+    );
+  };
+  return (
+    <section className="space-y-1.5" aria-label={asks.open.length ? "Needs you" : "Answered questions"}>
+      {asks.open.length ? (
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-warn">
+          <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
+          Needs you{asks.open.length > 1 ? ` · ${asks.open.length}` : ""}
+        </p>
+      ) : null}
+      {asks.open.map((id) => ask(id, true))}
+      {hidden ? (
+        <button type="button" onClick={() => setEarlier(true)} className="rounded-md px-1 text-xs text-accent hover:bg-raised">
+          Show {hidden} earlier {hidden === 1 ? "answer" : "answers"}
+        </button>
+      ) : null}
+      {asks.settled.slice(hidden).map((id) => ask(id, false))}
+    </section>
   );
 }
 
@@ -213,7 +275,7 @@ function Ledger({ plan, planId }: { plan: PlanData; planId: string }) {
   );
 }
 
-function Step({ step, plan, planId, cards, ctx, onOpen }: { step: PlanStep; plan: PlanData; planId: string; cards: Message[]; ctx: MessageContext; onOpen: () => void }) {
+function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanStep; plan: PlanData; planId: string; cards: Message[]; ctx: MessageContext; onOpen: () => void; asking: boolean }) {
   const [open, setOpen] = useState(false);
   const node = ctx.nodes.get(step.nodeId);
   const steps = plan.steps;
@@ -260,6 +322,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen }: { step: PlanStep; plan
             {kindLine ? <span className="text-xs text-muted">{kindLine}</span> : null}
             <Pill tone={badges.status.tone}>{badges.status.label}</Pill>
             {badges.outcome ? <Pill tone={badges.outcome.tone}>{badges.outcome.label}</Pill> : null}
+            {asking ? <Pill tone="warn">Needs you</Pill> : null}
             {badges.held ? (
               <span className="text-xs text-warn">{badges.holder ? `held by ${stepName(badges.holder, steps)}` : "held by an earlier step"}</span>
             ) : step.status === "waiting" && after.length ? (
@@ -380,6 +443,7 @@ function WorkCard({ message, plan, cards, ctx, onOpen }: { message: Message; pla
         {mission.live && message.authorAccountId === ctx.meId ? <StopButton onStop={() => void stop()} stopping={stopping} label="Stop this work" /> : null}
       </div>
       <p className="break-words text-sm font-medium">{title}</p>
+      <NoteLine plan={plan} />
       {said ? (
         step?.status === "working" ? (
           <p className="live-shine truncate text-[13px]" title={oneLine(said)} aria-live="polite">
@@ -444,6 +508,9 @@ export function PlanCard({ message, ctx, detached = false }: { message: Message;
   const counting = mission.status === "running" && mission.live;
   const routine = routineOf(plan.routine);
   const facts = planFacts(plan.constraints);
+  // In a room with other people, a question shows in its own tab (My crew): this card holds those in the tab it is in.
+  const asks = ctx.tab ? cards.filter((row) => row.kind !== "approval" || row.private === message.private) : cards;
+  const asking = planAsks(asks).stepsAsking;
   return (
     <div className="space-y-2.5 rounded-2xl border border-line bg-panel px-3 py-3">
       {message.body && message.body !== "Plan" ? <RichText text={message.body} handles={ctx.handles} /> : null}
@@ -454,6 +521,7 @@ export function PlanCard({ message, ctx, detached = false }: { message: Message;
         {routine ? <RoutineChip routine={routine} /> : null}
         {mission.live && message.authorAccountId === ctx.meId ? <StopButton onStop={() => void stop()} stopping={stopping} label="Stop this plan" /> : null}
       </div>
+      <NoteLine plan={plan} />
       {plan.goal?.trim() ? (
         <p className="break-words text-sm">
           <span className="text-muted">Goal: </span>
@@ -465,10 +533,11 @@ export function PlanCard({ message, ctx, detached = false }: { message: Message;
           {facts.join(" · ")}
         </p>
       ) : null}
+      <PlanAsks cards={asks} plan={plan} ctx={ctx} />
       <Ledger plan={plan} planId={message.id} />
       <ol className="space-y-1.5">
         {plan.steps.map((step) => (
-          <Step key={step.id} step={step} plan={plan} planId={message.id} cards={cards} ctx={ctx} onOpen={want} />
+          <Step key={step.id} step={step} plan={plan} planId={message.id} cards={cards} ctx={ctx} onOpen={want} asking={asking.has(step.id)} />
         ))}
       </ol>
     </div>

@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, Lock, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
-import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
+import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, planHolders, mentionsMe, messagePreview, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
@@ -168,8 +168,10 @@ export function RoomView({ roomId }: { roomId: string }) {
   }, [boot.data, room, client]);
 
   const all = messages.data ?? [];
-  // Run cards of plan steps show inside their plan's card, not in the timeline; a room with other people shows one tab at a time.
-  const loaded = useMemo(() => all.filter((row) => inTimeline(row) && (!isPeople || tabOf(row) === tab)), [all, isPeople, tab]);
+  // A crew's plan card holds its steps' cards: their run cards, and their questions to me while the card is loaded.
+  const holders = useMemo(() => planHolders(all.filter((row) => !isPeople || tabOf(row) === tab)), [all, isPeople, tab]);
+  // Those cards are not in the timeline; a room with other people shows one tab at a time.
+  const loaded = useMemo(() => all.filter((row) => inTimeline(row, holders) && (!isPeople || tabOf(row) === tab)), [all, holders, isPeople, tab]);
   const inPlan = useMemo(() => {
     const byPlan = new Map<string, Message[]>();
     for (const row of all) if (row.planId) byPlan.set(row.planId, [...(byPlan.get(row.planId) ?? []), row]);
@@ -178,7 +180,10 @@ export function RoomView({ roomId }: { roomId: string }) {
   const list = filter === "mentions" ? loaded.filter((row) => mentionsMe(row, meId)) : loaded;
   const nodes = useMemo(() => nodesById(boot.data, room), [boot.data, room]);
   const whole = everything.data ?? all;
-  const timeline = useMemo(() => whole.filter(inTimeline), [whole]);
+  const timeline = useMemo(() => {
+    const shown = planHolders(whole);
+    return whole.filter((row) => inTimeline(row, shown));
+  }, [whole]);
   // Each session's newest card here (step runs inside plan cards too): it keeps the session's line once its run ended.
   const sessionCards = useMemo(() => newestSessionCards(whole), [whole]);
   // Runs' cards by job, and the cards of their questions by decision: a question with its own card is answered there.

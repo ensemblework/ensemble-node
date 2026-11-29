@@ -238,7 +238,7 @@ function CrewRow({
           </label>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
-          <label className={`inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-xs sm:min-w-[5.75rem] ${isLead ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised"}`}>
+          <label className={`inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-xs sm:min-w-[5.75rem] ${isLead ? "bg-accent/15 text-muted" : "text-muted hover:bg-raised"}`}>
             <input type="radio" name="crew-lead" className="sr-only" checked={isLead} onChange={onLead} />
             <Crown size={13} /> {isLead ? "Lead" : "Make lead"}
           </label>
@@ -600,7 +600,7 @@ function NewRoom({ boot }: { boot: Bootstrap }) {
       </Button>
       {!boot.nodes.length ? (
         <p className="text-sm text-muted">
-          You need a node to bring. <Link href="/new?tab=node" className="text-accent">Make one first</Link>.
+          You need a node to bring. <Link href="/new?tab=node" className="link-quiet">Make one first</Link>.
         </p>
       ) : null}
     </section>

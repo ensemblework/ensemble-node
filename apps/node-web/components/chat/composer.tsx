@@ -214,12 +214,12 @@ export function Composer({
         ) : null}
         {statusAsk ? (
           <p className="mb-1 flex items-center gap-1.5 rounded-[18px] bg-raised/70 px-3 py-1.5 text-xs text-muted" role="status">
-            <ListChecks size={13} className="shrink-0 text-accent" aria-hidden /> Ensemble answers with everyone&apos;s status card. No node is woken.
+            <ListChecks size={13} className="shrink-0 text-muted" aria-hidden /> Ensemble answers with everyone&apos;s status card. No node is woken.
           </p>
         ) : null}
         <AttachmentShelf attachments={attachments} />
-        {fileQuotes.length ? <div className="mx-1 mb-2 space-y-1.5" aria-label="Quoted file selections">{fileTarget ? <p className="px-1 text-xs text-accent" role="status">{fileTarget.kind === "session" ? `Direct to ${fileTarget.agentName} · ${fileTarget.nodeName}'s session · queued without interrupting` : `Ask ${fileTarget.nodeName} · last recorded editor`}</p> : null}{fileQuotes.map((quote, index) => <div key={index} className="flex items-start gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2">
-          <Quote size={14} className="mt-0.5 shrink-0 text-accent" />
+        {fileQuotes.length ? <div className="mx-1 mb-2 space-y-1.5" aria-label="Quoted file selections">{fileTarget ? <p className="px-1 text-xs text-muted" role="status">{fileTarget.kind === "session" ? `Direct to ${fileTarget.agentName} · ${fileTarget.nodeName}'s session · queued without interrupting` : `Ask ${fileTarget.nodeName} · last recorded editor`}</p> : null}{fileQuotes.map((quote, index) => <div key={index} className="flex items-start gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2">
+          <Quote size={14} className="mt-0.5 shrink-0 text-muted" />
           <span className="min-w-0 flex-1" title={quote.location ?? quote.source.path}><span className="block truncate text-xs font-medium">{fileName(quote.source.path)} <span className="font-normal text-muted">· {quote.from === quote.to ? `line ${quote.from}` : `lines ${quote.from}–${quote.to}`}{quote.draft ? " · unsaved" : ""}</span></span><span className="mt-0.5 line-clamp-2 whitespace-pre-wrap font-mono text-[11px] leading-5 text-muted">{quote.text}</span></span>
           <button type="button" aria-label={`Remove quoted selection from ${fileName(quote.source.path)}`} onClick={() => setFileQuotes(current => current.filter((_, at) => at !== index))} className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink"><X size={13} /></button>
         </div>)}<p className="px-1 text-[10px] text-muted">These selected lines and their file reference will be included in your message.</p></div> : null}

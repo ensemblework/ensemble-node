@@ -70,7 +70,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
       <div className="space-y-2.5">
         {data.title ? (
           <p className="flex items-start gap-2 break-words text-sm font-medium">
-            <Icon size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            <Icon size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden />
             <span className="min-w-0">{data.title}</span>
           </p>
         ) : null}
@@ -82,7 +82,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           {data.cwd ? (
             <span className="inline-flex min-w-0 items-center gap-1" title={data.cwd}>
-              <FolderOpen size={13} className="shrink-0 text-accent" aria-hidden />
+              <FolderOpen size={13} className="shrink-0 text-muted" aria-hidden />
               <span className="sr-only">Folder:</span>
               <span className="break-all font-mono">{shortPath(data.cwd, 48)}</span>
             </span>

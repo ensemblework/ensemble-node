@@ -132,7 +132,7 @@ function ShareableItems({ roomId, open }: { roomId: string; open: boolean }) {
                       <Icon size={14} className="shrink-0 text-muted" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{row.title}</span>
                       {row.where ? <span className="max-w-[40%] shrink-0 truncate text-[11px] text-muted">{row.where}</span> : null}
-                      <Plus size={13} className="shrink-0 text-accent" aria-hidden />
+                      <Plus size={13} className="shrink-0 text-muted" aria-hidden />
                     </button>
                   </li>
                 );

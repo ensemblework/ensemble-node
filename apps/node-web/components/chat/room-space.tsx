@@ -94,7 +94,7 @@ export function SpaceSettings({ room, meId, open }: { room: Room; meId: string; 
       ) : linked ? (
         <div className="space-y-2 rounded-xl border border-line bg-bg px-3 py-2.5">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-            <Folder size={15} className="shrink-0 text-accent" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
+            <Folder size={15} className="shrink-0 text-muted" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
           </p>
           <p className="text-xs text-muted">{spaceLine(view, meId)}</p>
           <div className="flex flex-wrap items-center gap-2">

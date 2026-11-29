@@ -133,7 +133,7 @@ function TaskChip({ message, ctx }: { message: Message; ctx: MessageContext }) {
       title="Open the task in Ensemble"
       data-task-chip
     >
-      <SquareCheckBig size={13} className="shrink-0 text-accent" aria-hidden />
+      <SquareCheckBig size={13} className="shrink-0 text-muted" aria-hidden />
       <span className="shrink-0 text-muted">Task</span>
       <span className="min-w-0 truncate font-medium">{task.title}</span>
       {task.due ? <span className="shrink-0 text-muted">· due {task.due}</span> : null}
@@ -539,7 +539,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
           <Reactions message={message} ctx={ctx} mine />
           {tail || message.failed || message.sending || pinned || privateLabel ? <div className="mt-1 flex flex-wrap justify-end gap-x-2 px-1 text-[11px] text-faint">
             {pinned ? (
-              <span className="inline-flex items-center gap-1 text-accent">
+              <span className="inline-flex items-center gap-1 text-muted">
                 <Pin size={10} /> pinned
               </span>
             ) : null}
@@ -593,7 +593,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
         {!tail ? null : node ? (
           <NodeCompanion node={node} size={42} compact />
         ) : asker ? (
-          <span className="flex size-[42px] items-center justify-center rounded-full bg-raised text-accent" title={`${asker}'s request`}>
+          <span className="flex size-[42px] items-center justify-center rounded-full bg-raised text-muted" title={`${asker}'s request`}>
             <Handshake size={17} aria-hidden />
           </span>
         ) : (
@@ -607,7 +607,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
             {ownerName ? <span className="text-faint">· {ownerName}&apos;s node</span> : null}
             <span className="text-[11px] tabular-nums text-faint">{clock(message.createdAt)}</span>
             {pinned ? (
-              <span className="inline-flex items-center gap-1 self-center text-[11px] text-accent">
+              <span className="inline-flex items-center gap-1 self-center text-[11px] text-muted">
                 <Pin size={10} /> pinned
               </span>
             ) : null}

@@ -261,7 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {boot.error && !(boot.error instanceof ApiError && boot.error.status === 401) ? (
           <>
             <p className="text-sm">{boot.error.message}</p>
-            <button className="text-sm text-accent" onClick={() => void boot.refetch()}>
+            <button className="text-sm text-ink" onClick={() => void boot.refetch()}>
               Try again
             </button>
           </>

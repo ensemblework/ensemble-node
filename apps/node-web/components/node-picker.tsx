@@ -61,7 +61,7 @@ export function NodePicker({
               </span>
             </label>
             {on ? (
-              <label className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs ${lead === node.id ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised"}`}>
+              <label className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs ${lead === node.id ? "bg-accent/15 text-muted" : "text-muted hover:bg-raised"}`}>
                 <input type="radio" name={`${label}-lead`} className="sr-only" checked={lead === node.id} onChange={() => onLead(node.id)} />
                 <Crown size={12} /> {lead === node.id ? leadHint : `Make ${leadHint.toLowerCase()}`}
               </label>

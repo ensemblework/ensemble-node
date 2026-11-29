@@ -62,7 +62,7 @@ function SmallButton({ children, onClick, disabled, title, tone }: { children: R
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${tone === "danger" ? "text-muted hover:bg-danger/10 hover:text-danger" : "text-muted hover:bg-raised hover:text-accent"}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${tone === "danger" ? "text-muted hover:bg-danger/10 hover:text-danger" : "text-muted hover:bg-raised hover:text-ink"}`}
     >
       {children}
     </button>
@@ -429,7 +429,7 @@ export function RoomSettings({
                   return (
                     <li key={row.id}>
                       <button type="button" disabled={!target} onClick={() => target && onJump?.(target)} className="flex w-full items-start gap-2 rounded-xl border border-line bg-bg px-2.5 py-2 text-left text-sm hover:bg-ink/[.04] disabled:hover:border-line">
-                        <Handshake size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                        <Handshake size={14} className="mt-0.5 shrink-0 text-muted" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                             <span className="font-medium text-ink">{requestKind(row.kind)}</span>

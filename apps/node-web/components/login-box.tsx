@@ -192,7 +192,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
         </div>
         {command ? (
           <p className="flex items-start gap-1.5 rounded-lg bg-ink/[.05] px-2.5 py-2 text-xs text-muted">
-            <SquareTerminal size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            <SquareTerminal size={13} className="mt-0.5 shrink-0 text-muted" aria-hidden />
             <span>
               <code className="font-mono text-ink">{command}</code> opened {loginProvider(data.origin)}&apos;s sign-in page in the sign-in browser on {computer}. Sign in there{data.takeover ? ", here or on your phone" : ""}: the command gets the result on {computer} and carries on.
             </span>

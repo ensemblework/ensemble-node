@@ -140,7 +140,7 @@ function HeldCard({ message, ctx, node }: { message: Message; ctx: MessageContex
                   />
                 ) : null}
                 {call.name === "hub_assign_to_agent" ? (
-                  <Cpu size={15} className="mt-0.5 text-accent" />
+                  <Cpu size={15} className="mt-0.5 text-muted" />
                 ) : (
                   <ToolIcon name={call.name} className="mt-0.5" />
                 )}

@@ -644,7 +644,7 @@ export function SessionPanel({
           {elapsed ? <span className="shrink-0 text-muted">{elapsed}</span> : null}
           {queue.queue.length ? <span className="hidden shrink-0 text-muted sm:inline">{queue.queue.length} queued</span> : null}
         </span>
-        <span className="shrink-0 text-accent">{open ? "Hide" : "Show"}</span>
+        <span className="shrink-0 text-muted">{open ? "Hide" : "Show"}</span>
       </button>
       {open ? (
         <div id={panelId} className="pb-1.5">

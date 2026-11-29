@@ -110,7 +110,7 @@ export function OriginalEditor({ fileKey }: { fileKey: string }) {
   };
   return <>
     <header data-reader-header className={`flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-2.5 ${readingFocus ? "min-h-10" : "min-h-[60px]"}`}>
-      {!readingFocus ? <FileCode2 size={17} className="mx-1.5 shrink-0 text-accent/80" /> : null}
+      {!readingFocus ? <FileCode2 size={17} className="mx-1.5 shrink-0 text-faint" /> : null}
       <div className="min-w-0 flex-1"><h2 className={`truncate font-medium ${readingFocus ? "text-xs" : "text-sm"}`} title={fileName(path)}>{fileName(path)}</h2>{!readingFocus ? <p className="truncate text-[10px] text-muted" title={data?.location ?? path}>{data?.location ?? path}</p> : null}</div>
       {readingFocus && data?.binary ? <div ref={setToolbar} className="document-reading-controls order-last flex min-h-9 w-full flex-wrap items-center gap-1 text-xs text-muted sm:order-none sm:w-auto" /> : null}
       {!data?.binary && !readingFocus ? <EditorThemePicker theme={theme} onTheme={setTheme} /> : null}

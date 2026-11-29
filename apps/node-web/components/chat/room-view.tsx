@@ -535,7 +535,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       <div className="flex h-full items-center justify-center text-muted">
         {boot.data && missingChecked.current && !boot.isFetching ? (
           <div className="text-center text-sm">
-            This conversation is not available. <Link href="/chat" className="text-accent">Go back</Link>
+            This conversation is not available. <Link href="/chat" className="link-quiet">Go back</Link>
           </div>
         ) : (
           <Spinner />
@@ -766,7 +766,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       <PinnedBar room={room} ctx={ctx} onAll={() => setPanel("pins")} />
       {filter !== "all" ? (
         <div className="flex items-center justify-center gap-2 border-b border-line bg-accent/10 px-3 py-1.5 text-xs">
-          <filterInfo.icon size={13} className="text-accent" /> Showing {filterInfo.label.toLowerCase()}
+          <filterInfo.icon size={13} className="text-muted" /> Showing {filterInfo.label.toLowerCase()}
           <button type="button" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink" onClick={() => setFilter("all")}>
             <X size={12} /> Show everything
           </button>
@@ -818,7 +818,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           ) : messages.error && !loaded.length ? (
             <div className="py-10 text-center text-sm text-muted">
               {messages.error.message}{" "}
-              <button className="text-accent" onClick={() => void messages.refetch()}>
+              <button className="link-quiet" onClick={() => void messages.refetch()}>
                 Try again
               </button>
             </div>
@@ -869,7 +869,7 @@ export function RoomView({ roomId }: { roomId: string }) {
                     <Fragment key={message.clientId ?? message.id}>
                       {divider ? (
                         <div id="unread-divider" className="my-4 flex items-center gap-3 text-[11px] font-medium text-accent" role="separator">
-                          <span className="h-px flex-1 bg-accent/30" /> New <span className="h-px flex-1 bg-accent/30" />
+                          <span className="h-px flex-1 bg-line" /> New <span className="h-px flex-1 bg-line" />
                         </div>
                       ) : null}
                       <MessageItem message={message} ctx={ctx} grouped={!divider && grouped(message, previous)} tail={tail} highlighted={highlight === message.id} fresh={message.sending || message.seq > (opened.current?.last ?? lastSeq)} />
@@ -936,7 +936,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status">
           <Pause size={13} className="shrink-0 text-warn" />
           <span className="min-w-0 flex-1">{dmNode.name} is paused. Your next message wakes it.</span>
-          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-accent hover:bg-raised" onClick={() => void resume()}>
+          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-ink hover:bg-raised" onClick={() => void resume()}>
             Resume
           </button>
         </div>
@@ -979,7 +979,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         disabledReason={
           <span>
             <Lock size={12} className="mr-1 inline" />
-            Verify your email to talk to nodes. <Link href="/welcome" className="text-accent">Verify now</Link>
+            Verify your email to talk to nodes. <Link href="/welcome" className="link-quiet">Verify now</Link>
           </span>
         }
         reply={reply ? { id: reply.id, author: authorLabel(reply, ctx), excerpt: messagePreview(reply).slice(0, 160), private: reply.private } : null}
@@ -1085,7 +1085,7 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
       <div className="border-t border-line bg-panel/80 px-4 py-3 text-sm text-muted md:px-6">
         <Lock size={13} className="mr-1.5 inline" />
         You kept @{keptNode.slug} as a node; this room is its history.{" "}
-        {chat ? <Link href={`/r/${chat.id}`} className="text-accent">Talk to {keptNode.name}</Link> : null}
+        {chat ? <Link href={`/r/${chat.id}`} className="link-quiet">Talk to {keptNode.name}</Link> : null}
       </div>
     );
   }
@@ -1094,7 +1094,7 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
     <div className="border-t border-line bg-panel/80 px-4 py-3 text-sm text-muted md:px-6">
       <Lock size={13} className="mr-1.5 inline" />
       {parent ? <>@{parent.slug} brought in {helper ? `@${helper.slug}` : "a helper"} for one task and tells you what it finds. You read along here; to steer it, </> : "You read along here. "}
-      {dm ? <Link href={`/r/${dm.id}`} className="text-accent">talk to {parent!.name}</Link> : "talk to its node"}.
+      {dm ? <Link href={`/r/${dm.id}`} className="link-quiet">talk to {parent!.name}</Link> : "talk to its node"}.
       {" "}It goes after 3 quiet days.
     </div>
   );

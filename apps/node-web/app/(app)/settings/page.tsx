@@ -142,7 +142,7 @@ export default function SettingsPage() {
         <nav className="overflow-hidden card-frame" aria-label="More settings">
           {places.map(([href, label, Icon, hint]) => (
             <Link key={href} href={href} className="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0 hover:bg-raised/60">
-              <Icon size={18} className="shrink-0 text-accent" />
+              <Icon size={18} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">{label}</span>
                 <span className="block truncate text-xs text-muted">{hint}</span>
@@ -169,7 +169,7 @@ export default function SettingsPage() {
           <PairComputer paired={list.length > 0 || computers.length > 0} />
           <div className="card-frame p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-              <Globe size={16} className="text-accent" aria-hidden /> Browsing
+              <Globe size={16} className="text-muted" aria-hidden /> Browsing
             </h3>
             <BrowsingSetting />
           </div>

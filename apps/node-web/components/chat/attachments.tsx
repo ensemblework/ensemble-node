@@ -245,7 +245,7 @@ export function useFileDrop(onFiles: (files: File[]) => void, enabled: boolean) 
 /** The drop target's label, over the composer while files are held above it. */
 export function DropHint() {
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-ink/25 bg-panel/90 text-sm font-medium text-accent" aria-hidden>
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-ink/25 bg-panel/90 text-sm font-medium text-muted" aria-hidden>
       <Upload size={16} className="mr-2" /> Drop to attach
     </div>
   );

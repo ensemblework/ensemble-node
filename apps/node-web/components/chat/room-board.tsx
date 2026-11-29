@@ -72,7 +72,7 @@ function SpaceHeader({ room, meId, onSettings }: Pick<Props, "room" | "meId" | "
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex min-w-0 items-center gap-1.5 font-semibold">
-            <Folder size={16} className="shrink-0 text-accent" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
+            <Folder size={16} className="shrink-0 text-muted" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
           </p>
           <p className="mt-0.5 text-xs text-muted">{spaceLine(view, meId)}</p>
         </div>
@@ -243,7 +243,7 @@ function PageRow({ page, roomId, spaceId, editor }: { page: RoomPage; roomId: st
           aria-label={page.watching ? `Stop watching ${page.title}` : `Watch ${page.title}`}
           title={page.watching ? "Stop watching: its edits stop reaching you" : "Watch: its edits reach you through your lead"}
           onClick={() => actions.watch.mutate({ pageId: page.pageId, watching: !page.watching }, { onError: toastError })}
-          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-50 ${page.watching ? "border-transparent text-accent" : "border-line text-muted hover:text-ink"}`}
+          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-50 ${page.watching ? "border-transparent text-ink" : "border-line text-muted hover:text-ink"}`}
         >
           {page.watching ? <Bell size={13} aria-hidden /> : <BellOff size={13} aria-hidden />}
           <span className="hidden sm:inline">{page.watching ? "Watching" : "Watch"}</span>

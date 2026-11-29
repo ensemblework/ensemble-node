@@ -167,7 +167,7 @@ function RunRow({ run, onOpen }: { run: RoutineRun; onOpen: () => void }) {
         {run.error ? <span className={`mt-0.5 block break-words ${run.status === "failed" ? "text-danger" : "text-muted"}`}>{run.error}</span> : null}
       </span>
       {run.missionId ? (
-        <button type="button" onClick={onOpen} className="shrink-0 rounded-lg px-2 py-1 font-medium text-accent hover:bg-raised">
+        <button type="button" onClick={onOpen} className="shrink-0 rounded-lg px-2 py-1 font-medium text-ink hover:bg-raised">
           Open
         </button>
       ) : null}
@@ -247,7 +247,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
   return (
     <article id={`routine-${routine.id}`} aria-labelledby={titleId} className={`scroll-mt-6 rounded-2xl border bg-panel p-3.5 transition ${highlight ? "border-transparent" : "border-line"}`}>
       <div className="flex items-start gap-2.5">
-        <Icon size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <Icon size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h3 id={titleId} className="min-w-0 break-words text-sm font-semibold">
@@ -289,7 +289,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
               <Play size={13} aria-hidden /> Run now
             </Button>
             {compact ? (
-              <Link href={`/routines#routine-${routine.id}`} className="rounded-lg px-2 py-1.5 text-xs text-accent hover:bg-raised">
+              <Link href={`/routines#routine-${routine.id}`} className="rounded-lg px-2 py-1.5 text-xs text-ink hover:bg-raised">
                 Edit or see its runs
               </Link>
             ) : (
@@ -900,7 +900,7 @@ export function RoutinesView() {
           ))
         ) : (
           <div className="rounded-2xl border border-dashed border-line px-5 py-10 text-center">
-            <Repeat size={26} className="mx-auto text-accent" aria-hidden />
+            <Repeat size={26} className="mx-auto text-muted" aria-hidden />
             <h2 className="mt-3 font-semibold">No routines yet</h2>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted">
               For example: every weekday at 09:00, summarise what changed on my board; when a task moves, check its page; when the deploy calls, read its logs.

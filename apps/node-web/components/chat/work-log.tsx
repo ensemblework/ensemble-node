@@ -229,7 +229,7 @@ export function WorkLogView({ items, active }: { items: readonly WorkItem[]; act
   return (
     <div className="min-w-0" role="list" aria-label="Work log">
       {hidden ? (
-        <button type="button" onClick={() => setShown(shown + MORE)} className={`${rowClass} ${focusClass} text-xs text-accent`}>
+        <button type="button" onClick={() => setShown(shown + MORE)} className={`${rowClass} ${focusClass} text-xs text-ink`}>
           Show {Math.min(MORE, hidden)} earlier {Math.min(MORE, hidden) === 1 ? "step" : "steps"}
           {hidden > MORE ? <span className="text-muted">({hidden} hidden)</span> : null}
         </button>

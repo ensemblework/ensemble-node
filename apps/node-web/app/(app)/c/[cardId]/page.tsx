@@ -36,7 +36,7 @@ export default function CardPage() {
   if (missing) {
     return (
       <div className="p-8 text-sm text-muted">
-        That card is not available to this account. <Link href="/chat" className="text-accent">Back to your chats</Link>
+        That card is not available to this account. <Link href="/chat" className="link-quiet">Back to your chats</Link>
       </div>
     );
   }

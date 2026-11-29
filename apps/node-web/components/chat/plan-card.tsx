@@ -82,7 +82,7 @@ function RoutineChip({ routine }: { routine: PlanRoutine }) {
       title={routine.trigger ? `${routine.title} · ${routine.trigger}` : routine.title}
       className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-ink/[.05] px-2 py-0.5 text-[11px] text-muted transition-colors duration-100 hover:bg-ink/10 hover:text-ink"
     >
-      <Repeat size={11} className="shrink-0 text-accent" aria-hidden />
+      <Repeat size={11} className="shrink-0 text-muted" aria-hidden />
       <span className="truncate">Routine · {routine.title}</span>
     </Link>
   );
@@ -171,7 +171,7 @@ function PlanAsks({ cards, plan, ctx }: { cards: Message[]; plan: PlanData; ctx:
       ) : null}
       {asks.open.map((id) => ask(id, true))}
       {hidden ? (
-        <button type="button" onClick={() => setEarlier(true)} className="rounded-md px-1 text-xs text-accent hover:bg-raised">
+        <button type="button" onClick={() => setEarlier(true)} className="rounded-md px-1 text-xs text-ink hover:bg-raised">
           Show {hidden} earlier {hidden === 1 ? "answer" : "answers"}
         </button>
       ) : null}
@@ -230,7 +230,7 @@ function Ledger({ plan, planId }: { plan: PlanData; planId: string }) {
         <span className="font-medium">Requirements</span>
         {requirements.length ? <span>{ledgerSummary(requirements)}</span> : null}
         {hasCriteria ? (
-          <button type="button" onClick={() => setCriteria(!criteria)} aria-expanded={criteria} className="ml-auto rounded-md px-1.5 py-0.5 text-accent hover:bg-raised">
+          <button type="button" onClick={() => setCriteria(!criteria)} aria-expanded={criteria} className="ml-auto rounded-md px-1.5 py-0.5 text-ink hover:bg-raised">
             {criteria ? "Hide criteria" : "Show criteria"}
           </button>
         ) : null}
@@ -338,7 +338,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
       </button>
       {brings.length ? (
         <p className="flex items-start gap-1 px-3 pb-2 text-xs text-muted">
-          <GitMerge size={12} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+          <GitMerge size={12} className="mt-0.5 shrink-0 text-muted" aria-hidden />
           <span className="min-w-0">
             Brings in{" "}
             {brings.map((row, at) => (

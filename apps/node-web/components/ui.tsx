@@ -77,7 +77,7 @@ export function MenuItem({ children, onClick, checked, tone }: { children: React
       role={checked === undefined ? "menuitem" : "menuitemradio"}
       aria-checked={checked}
       onClick={onClick}
-      className={`flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none transition-colors duration-100 hover:bg-raised focus-visible:bg-raised [&>svg]:shrink-0 [&>svg]:text-muted ${tone === "danger" ? "text-danger [&>svg]:!text-danger" : checked ? "text-accent [&>svg]:!text-accent" : ""}`}
+      className={`flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none transition-colors duration-100 hover:bg-raised focus-visible:bg-raised [&>svg]:shrink-0 [&>svg]:text-muted ${tone === "danger" ? "text-danger [&>svg]:!text-danger" : checked ? "text-ink [&>svg]:!text-ink" : ""}`}
     >
       {children}
     </button>
@@ -217,7 +217,7 @@ function ToastItem({ row }: { row: Toast }) {
     };
   }, [paused, row.id]);
   const Icon = row.tone === "error" ? AlertCircle : row.tone === "ok" ? CheckCircle2 : Info;
-  const tone = row.tone === "error" ? "text-danger" : row.tone === "ok" ? "text-ok" : "text-accent";
+  const tone = row.tone === "error" ? "text-danger" : row.tone === "ok" ? "text-ok" : "text-muted";
   return (
     <div role={row.tone === "error" ? "alert" : "status"} className="node-toast pointer-events-auto relative flex w-full max-w-[420px] items-center gap-2.5 overflow-hidden rounded-xl bg-panel px-3 py-2 text-[13px] text-ink shadow-pop"
       data-paused={paused || undefined}
@@ -427,6 +427,6 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
 }
 
 export function Pill({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "accent" | "ok" | "warn" | "danger" | "private" }) {
-  const tones = { muted: "bg-raised text-muted", accent: "bg-accent/[.14] text-accent", ok: "bg-ok/[.14] text-ok", warn: "bg-warn/[.14] text-warn", danger: "bg-danger/[.14] text-danger", private: "bg-private/[.14] text-private" };
+  const tones = { muted: "bg-raised text-muted", accent: "bg-accent/[.14] text-muted", ok: "bg-ok/[.14] text-ok", warn: "bg-warn/[.14] text-warn", danger: "bg-danger/[.14] text-danger", private: "bg-private/[.14] text-private" };
   return <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-px text-[11px] font-medium leading-4 ${tones[tone]}`}>{children}</span>;
 }

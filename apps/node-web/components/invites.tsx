@@ -92,7 +92,7 @@ function InviteCard({ invite, boot }: { invite: IncomingInvite; boot: Bootstrap 
       ) : null}
       {!boot.nodes.length ? (
         <p className="mt-3 text-sm text-muted">
-          To join, bring at least one of your nodes. <Link href="/new?tab=node" className="text-accent">Make a node</Link> first.
+          To join, bring at least one of your nodes. <Link href="/new?tab=node" className="link-quiet">Make a node</Link> first.
         </p>
       ) : null}
       {open ? (

@@ -167,6 +167,8 @@ ensemble-node/
 │       ├── providers/          canonical model/agent marks, provenance and licence notices
 │       └── connectors/         vendor assets, provenance manifest and licence/trademark notice
 ├── docs/                        these guides; research/; design/pre-v0/
+├── .agents/skills/              coding agents' UI/UX skills (Copilot cloud, Codex); sources pinned in
+│                                skills-lock.json, restore with `npx skills install`, refresh with `npx skills update`
 └── .github/                     workflows/test-web.yml (testing: checks, publish node-test),
                                  workflows/ci.yml (checks for main), workflows/deploy.yml and
                                  actions/vercel-deploy (publish main on Vercel)

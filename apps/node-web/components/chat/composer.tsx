@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CornerUpLeft, ListChecks, Lock, Quote, Square, Users, X } from "lucide-react";
+import { ArrowUp, CornerUpLeft, ListChecks, Lock, Paperclip, Quote, Square, Users, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { leadsStatus } from "@/lib/rooms";
 import { draftMentionParts, insertMention, matchHandles, typingMention } from "@/lib/text";
@@ -205,7 +205,7 @@ export function Composer({
                   </span>
                 ) : null}
               </span>
-              <span className="line-clamp-1 text-muted">{reply.excerpt || "📎 Files"}</span>
+              <span className="line-clamp-1 text-muted">{reply.excerpt || <span className="inline-flex items-center gap-1"><Paperclip size={11} aria-hidden /> Files</span>}</span>
             </span>
             <button type="button" onClick={onCancelReply} className="rounded-md p-1 text-muted hover:bg-line/60 hover:text-ink" aria-label="Cancel reply">
               <X size={14} />

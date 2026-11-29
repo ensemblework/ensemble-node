@@ -28,7 +28,7 @@ export function NodePreview({ name, handle, role, avatar }: { name: string; hand
           <p className="chat-bubble-own w-fit rounded-[18px] rounded-br-md px-3.5 py-2 text-[14px] leading-5" style={{ "--chat-tint": avatar.color } as CSSProperties}>Let&apos;s start with the docs.</p>
         </div>
       </div>
-      <p className="mt-5 text-center text-[11px] text-faint">A preview. Your chats with {shown} use this face and colour.</p>
+      <p className="mt-5 text-center text-[11px] text-faint">A preview of how {name.trim() || "it"} looks in your chats.</p>
       <span className="sr-only">{`${shown}, ${avatarTones(avatar.color).base}`}</span>
     </aside>
   );

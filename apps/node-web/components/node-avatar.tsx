@@ -214,7 +214,7 @@ export function AppearancePicker({ value, onChange, preview = true, compact = fa
       <div className="min-w-0 flex-1 space-y-2">
         <div className={line} role="group" aria-label={`${label}: shape`}>
           <span className={caption}>Shape</span>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="grid grid-cols-5 items-center gap-1 sm:flex sm:flex-wrap">
             {AVATAR_SHAPES.map((shape) => (
               <button key={shape} type="button" title={SHAPE_NAMES[shape]} onClick={() => onChange({ ...value, shape })} className={`rounded-xl p-1 transition ${shown.shape === shape ? PICKED : "hover:bg-raised"}`} aria-label={shape} aria-pressed={shown.shape === shape}>
                 <NodeAvatar avatar={{ ...value, shape }} size={face} />

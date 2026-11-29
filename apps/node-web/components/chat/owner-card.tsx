@@ -27,7 +27,7 @@ export function OwnerCard({ title, state, children }: { title: ReactNode; state:
   return (
     <div
       data-owner-card={waiting ? "waiting" : settled ? "settled" : "open"}
-      className={tray ? "owner-card" : `owner-card mt-1 rounded-[18px] p-3.5 ${waiting ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line)),0_8px_24px_-16px_rgb(0_0_0/.5)]" : settled ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}
+      className={tray ? "owner-card" : `owner-card mt-1 rounded-[18px] p-3.5 ${waiting ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]" : settled ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}
     >
       <div className="mb-2.5 flex items-start gap-2.5">
         <span className={`mt-px flex size-7 shrink-0 items-center justify-center rounded-full ${waiting ? "bg-warn/[.14] text-warn" : "bg-ink/[.06] text-muted"}`} aria-hidden><ShieldQuestion size={15} /></span>

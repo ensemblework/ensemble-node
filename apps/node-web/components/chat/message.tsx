@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, ExternalLink, Handshake, Lock, MessageSquareShare, Pin, PinOff, Reply, Send, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
+import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, ExternalLink, Handshake, Lock, MessageSquareShare, Paperclip, Pin, PinOff, Reply, Send, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canDelete, canPin, canReact, isDeleted, messagePreview, reactionRows, reactionsOf } from "@/lib/chat";
 import { ENSEMBLE_APP, ENSEMBLE_LINKS } from "@/lib/config";
@@ -229,7 +229,7 @@ function ReplyQuote({ reply, onJump, mine }: { reply: ReplyTo; onJump: (id: stri
       <CornerUpLeft size={12} className="mt-0.5 shrink-0 text-faint" />
       <span className="min-w-0">
         <span className="font-medium text-ink">{reply.handle ? `@${reply.handle}` : reply.authorKind === "node" ? "A node" : "Someone"}</span>{" "}
-        <span className="line-clamp-2 break-words">{reply.excerpt || "📎 Files"}</span>
+        <span className="line-clamp-2 break-words">{reply.excerpt || <span className="inline-flex items-center gap-1"><Paperclip size={11} aria-hidden /> Files</span>}</span>
       </span>
     </button>
   );
@@ -589,15 +589,15 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
 
   return (
     <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex gap-2.5 ${grouped ? "mt-0.5" : "mt-5"}`} style={node ? nodeTint(node.avatar) : undefined}>
-      <div className="flex w-9 shrink-0 items-end">
+      <div className="flex w-[42px] shrink-0 items-end">
         {!tail ? null : node ? (
-          <NodeCompanion node={node} size={36} compact />
+          <NodeCompanion node={node} size={42} compact />
         ) : asker ? (
-          <span className="flex size-9 items-center justify-center rounded-full bg-raised text-accent" title={`${asker}'s request`}>
+          <span className="flex size-[42px] items-center justify-center rounded-full bg-raised text-accent" title={`${asker}'s request`}>
             <Handshake size={17} aria-hidden />
           </span>
         ) : (
-          <PersonAvatar name={person?.name ?? "?"} size={36} />
+          <PersonAvatar name={person?.name ?? "?"} size={38} />
         )}
       </div>
       <div className={`relative min-w-0 flex-1 ${bubbled ? "max-w-[86%] md:max-w-[78%]" : "max-w-[94%] md:max-w-[86%]"}`}>

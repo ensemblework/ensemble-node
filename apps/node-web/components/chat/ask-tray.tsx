@@ -39,7 +39,11 @@ export function AskLine({ message, ctx, node }: { message: Message; ctx: Message
 }
 
 export function AskTray({ asks, ctx, nodes, current, onCurrent }: { asks: Message[]; ctx: MessageContext; nodes: Map<string, NodePublic>; current: string | null; onCurrent: (id: string | null) => void }) {
+  // On a phone the question starts folded to one line, so the chat keeps the screen; Answer opens it.
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (matchMedia("(pointer: coarse)").matches) setOpen(false);
+  }, []);
   const body = useRef<HTMLDivElement>(null);
   const index = Math.max(0, asks.findIndex((row) => row.id === current));
   const shown = asks[index];
@@ -55,12 +59,12 @@ export function AskTray({ asks, ctx, nodes, current, onCurrent }: { asks: Messag
   const go = (step: number) => onCurrent(asks[(index + step + asks.length) % asks.length]!.id);
   return (
     <section aria-label="Questions for you" data-ask-tray className="ask-tray mx-auto mb-2 w-full max-w-[800px] px-3 md:px-6">
-      <div className="overflow-hidden rounded-[20px] bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line)),0_10px_30px_-14px_rgb(0_0_0/.55)]">
+      <div className="overflow-hidden rounded-[20px] bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]">
         <div className="flex h-10 items-center gap-2 pl-3.5 pr-1.5">
           <span className="needs-you-dot" aria-hidden />
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px]">
             <span className="shrink-0 font-medium text-warn">Needs you</span>
-            {node ? <span className="flex min-w-0 items-center gap-1 text-faint"><span aria-hidden>·</span><NodeGlyph avatar={node.avatar} size={13} /><span className="truncate">{node.name}</span></span> : null}
+            {node ? <span className={`min-w-0 shrink-0 items-center gap-1 text-faint ${open ? "flex" : "hidden sm:flex"}`}><span aria-hidden>·</span><NodeGlyph avatar={node.avatar} size={15} /><span className="max-w-[10rem] truncate">{node.name}</span></span> : null}
             {!open ? <span className="min-w-0 truncate text-muted">· {askTitle(shown, node, ctx.roomTitle)}</span> : null}
           </button>
           {asks.length > 1 ? (

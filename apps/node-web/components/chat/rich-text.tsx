@@ -21,7 +21,7 @@ function Mention({ text, handle }: { text: string; handle: string }) {
   if (look?.avatar) {
     return (
       <span className="mention node-ink" data-mention={handle} style={{ "--node": look.avatar.color } as CSSProperties}>
-        <NodeGlyph avatar={look.avatar} size={14} />
+        <NodeGlyph avatar={look.avatar} size={16} />
         {text.replace(/^@/, "")}
       </span>
     );

@@ -330,3 +330,17 @@ body {
 .dp-time:hover, .dp-time:focus-visible { background: rgb(var(--raised)); outline: none; }
 .dp-time[data-selected] { background: rgb(var(--accent) / 0.16); color: rgb(var(--accent)); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .dp-panel { animation: none; } }
+
+/* A day's date pill stuck to the top of the chat shows only while the chat scrolls (room-view.tsx DayPill). */
+.day-pill[data-stuck] {
+  opacity: 0;
+  pointer-events: none;
+}
+.chat-timeline[data-scrolling] .day-pill[data-stuck] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .day-pill {
+    transition: opacity 0.2s ease;
+  }
+}

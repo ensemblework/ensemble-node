@@ -139,6 +139,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   const seenSeq = useRef(0);
   const missingChecked = useRef(false);
   const opened = useRef<{ read: number; last: number } | null>(null);
+  const scrollIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
   if (room && !opened.current) {
     opened.current = { read: isPeople ? tabMarker(room, tab) : (room.readSeq ?? room.lastSeq), last: room.lastSeq };
     seenSeq.current = opened.current.read;
@@ -734,6 +735,10 @@ export function RoomView({ roomId }: { roomId: string }) {
         ref={scroller}
         onScroll={(event) => {
           const element = event.currentTarget;
+          // A day's pill stuck to the top shows only while the list moves (globals.css `.day-pill`).
+          element.dataset.scrolling = "";
+          if (scrollIdle.current) clearTimeout(scrollIdle.current);
+          scrollIdle.current = setTimeout(() => delete element.dataset.scrolling, 1200);
           const near = element.scrollHeight - element.scrollTop - element.clientHeight < 160;
           stuck.current = near;
           if (near !== atBottom) setAtBottom(near);
@@ -800,9 +805,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           ) : (
             days.map((day) => (
               <section key={day.key} aria-label={day.label}>
-                <div className="sticky top-1 z-10 my-3 flex justify-center" role="separator">
-                  <span className="rounded-full border border-line bg-panel/90 px-3 py-0.5 text-[11px] font-medium text-muted shadow-sm backdrop-blur">{day.label}</span>
-                </div>
+                <DayPill label={day.label} scroller={scroller} />
                 {day.items.map((message, index) => {
                   const previous = day.items[index - 1];
                   const divider = message.id === unreadId;
@@ -1011,5 +1014,36 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
       {dm ? <Link href={`/r/${dm.id}`} className="text-accent">talk to {parent!.name}</Link> : "talk to its node"}.
       {" "}It goes after 3 quiet days.
     </div>
+  );
+}
+
+/**
+ * A day's date pill. It sticks to the top of the list while its day scrolls by, but there it would sit on a
+ * card's header, so once stuck it shows only while the list moves and fades away when it stops; where it
+ * belongs, between two days, it always shows.
+ */
+function DayPill({ label, scroller }: { label: string; scroller: React.RefObject<HTMLDivElement | null> }) {
+  const mark = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = scroller.current;
+    const at = mark.current;
+    if (!root || !at || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry || !pill.current) return;
+      const stuck = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
+      if (stuck) pill.current.dataset.stuck = "";
+      else delete pill.current.dataset.stuck;
+    }, { root });
+    observer.observe(at);
+    return () => observer.disconnect();
+  }, [scroller]);
+  return (
+    <>
+      <div ref={mark} aria-hidden className="h-0" />
+      <div ref={pill} className="day-pill sticky top-1 z-10 my-3 flex justify-center" role="separator">
+        <span className="rounded-full border border-line bg-panel/90 px-3 py-0.5 text-[11px] font-medium text-muted shadow-sm backdrop-blur">{label}</span>
+      </div>
+    </>
   );
 }

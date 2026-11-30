@@ -74,7 +74,7 @@ function FileChip({ file, message, meId, sender, onSave }: { file: MessageFile; 
   return (
     <li ref={ref} className="flex max-w-full items-stretch gap-1">
       {view.href ? (
-        <External href={view.href} className={`${style} transition hover:border-accent`} title="Open in your Ensemble Files" aria-label={`${file.name}, ${kindLabel(file.kind)}, ${sizeLabel(file.size)}. Open in your Ensemble Files`}>
+        <External href={view.href} className={`${style} transition hover:bg-ink/[.04]`} title="Open in your Ensemble Files" aria-label={`${file.name}, ${kindLabel(file.kind)}, ${sizeLabel(file.size)}. Open in your Ensemble Files`}>
           {content}
         </External>
       ) : (
@@ -88,7 +88,7 @@ function FileChip({ file, message, meId, sender, onSave }: { file: MessageFile; 
           onClick={() => onSave(file)}
           aria-label={`Ask to save ${file.name} on your computer`}
           title="Save on my computer: asks your node in the chat"
-          className="inline-flex w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-bg/70 text-muted transition hover:border-accent hover:text-ink"
+          className="inline-flex w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-bg/70 text-muted transition hover:bg-ink/[.04] hover:text-ink"
         >
           <HardDriveDownload size={15} aria-hidden />
         </button>

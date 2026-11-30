@@ -34,8 +34,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     for (const [key, value] of Object.entries(appearance)) root.dataset[key] = value;
     root.dataset.theme = theme;
-    const palette = PALETTES.find(row => row.id === appearance.palette)!;
-    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute("content", `rgb(${palette[theme][0]})`);
+    const palette = PALETTES.find(row => row.id === appearance.palette) ?? PALETTES[0]!;
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute("content", `rgb(${palette[theme].bg})`);
   }, [appearance, ready, systemLight]);
   const update = useCallback((patch: Partial<Appearance>) => {
     const next = normaliseAppearance({ ...appearance, ...patch });

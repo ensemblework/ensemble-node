@@ -41,7 +41,7 @@ export function PlanDecisionCard({ message, ctx, node }: { message: Message; ctx
       <div className="space-y-2.5" data-plan-decision={data.why ?? "stuck"}>
         <p className="whitespace-pre-wrap break-words text-sm">{question}</p>
         {planId ? (
-          <button type="button" onClick={() => ctx.onJump(planId)} className="text-xs text-accent hover:underline">
+          <button type="button" onClick={() => ctx.onJump(planId)} className="text-xs link-quiet">
             Open the plan
           </button>
         ) : null}

@@ -35,7 +35,7 @@ export function Countdown({ left, what, className = "" }: { left: number | null;
       aria-label={`${countdownWords(left)} ${what}`}
       title={`${countdownWords(left)} ${what}`}
       data-countdown={countdownText(left)}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] tabular-nums ${warn ? "border-warn/60 bg-warn/10 text-warn" : "border-line bg-bg/60 text-muted"} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] tabular-nums ${warn ? "border-transparent bg-warn/10 text-warn" : "border-line bg-bg/60 text-muted"} ${className}`}
     >
       <Clock3 size={11} aria-hidden /> {left > 0 ? `${countdownText(left)} left` : "Time's up"}
     </span>

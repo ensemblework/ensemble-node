@@ -2,7 +2,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { Avatar } from "@/lib/types";
 import { FACE_COLORS, FACE_SHAPES, faceFromStatus, normalizeFace, paintNode, type FaceLook } from "@/lib/node-face";
 import type { WorkingZone } from "@/lib/working-motion";
@@ -99,7 +99,8 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
       if (!alive) return;
       const ctx = el.getContext("2d");
       if (!ctx) return;
-      const dpr = size >= 72 ? Math.min(1.5, window.devicePixelRatio || 1) : 1;
+      // Faces render at the screen's density (up to 2x), so the larger chat faces stay sharp.
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const px = Math.max(1, Math.round(size * dpr));
       if (el.width !== px || el.height !== px) { el.width = px; el.height = px; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -143,6 +144,30 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
   );
 }
 
+/**
+ * A node's face drawn once, still: for small marks (a mention, a work row) where a live face per
+ * mark would be too many animations. Same drawing as `NodeAvatar` at rest.
+ */
+export function NodeGlyph({ avatar, size = 16, className = "" }: { avatar?: Avatar | null; size?: number; className?: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const look = normalizeFace(avatar ?? DEFAULT_LOOK);
+  useEffect(() => {
+    const el = canvas.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.max(1, Math.round(size * dpr));
+    el.width = px;
+    el.height = px;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintNode(ctx, size, size, { shape: look.shape, color: look.color, eyes: look.eyes, state: "idle", time: 0.8, phase: phaseOf(look), reduced: true, intensity: 0.15, press: "c2", pressStart: -10, pressUntil: -10, lookX: 0, lookY: 0 });
+  }, [size, look.shape, look.color, look.eyes]);
+  return <canvas ref={canvas} width={size} height={size} aria-hidden data-node-glyph className={`inline-block shrink-0 ${className}`} style={{ width: size, height: size }} />;
+}
+
+/** A node's colour as a CSS variable, for its name and mentions (`.node-ink`). */
+export const nodeTint = (avatar?: Avatar | null) => ({ "--node": normalizeFace(avatar ?? DEFAULT_LOOK).color }) as CSSProperties;
+
 export const AVATAR_SHAPES = [...FACE_SHAPES] as Array<Exclude<Avatar["shape"], "puff" | "capsule">>;
 export const AVATAR_COLORS = [...FACE_COLORS];
 const COLOR_NAMES: Record<string, string> = {
@@ -167,7 +192,7 @@ const SHAPE_NAMES: Record<string, string> = {
 /** A colour's name in the picker, or its code for a colour outside the palette. */
 export const colorName = (color: string): string => COLOR_NAMES[color.toUpperCase()] ?? color.toUpperCase();
 
-const PICKED = "bg-raised outline outline-2 outline-offset-1 outline-ink";
+const PICKED = "bg-ink/[.12]";
 
 /**
  * The look of a node: its shape, colour and eyes, with a live preview. Used when creating a node, for
@@ -182,14 +207,14 @@ export function AppearancePicker({ value, onChange, preview = true, compact = fa
   return (
     <div className="flex items-start gap-3" data-appearance-picker>
       {preview ? (
-        <div className="shrink-0 rounded-2xl border border-line bg-bg p-1.5 sm:p-2" aria-hidden>
+        <div className="shrink-0 rounded-2xl bg-ink/[.04] p-1.5 sm:p-2" aria-hidden>
           <NodeAvatar avatar={value} size={compact ? 40 : 52} />
         </div>
       ) : null}
       <div className="min-w-0 flex-1 space-y-2">
         <div className={line} role="group" aria-label={`${label}: shape`}>
           <span className={caption}>Shape</span>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="grid grid-cols-5 place-items-start gap-1 sm:flex sm:flex-wrap sm:items-center">
             {AVATAR_SHAPES.map((shape) => (
               <button key={shape} type="button" title={SHAPE_NAMES[shape]} onClick={() => onChange({ ...value, shape })} className={`rounded-xl p-1 transition ${shown.shape === shape ? PICKED : "hover:bg-raised"}`} aria-label={shape} aria-pressed={shown.shape === shape}>
                 <NodeAvatar avatar={{ ...value, shape }} size={face} />
@@ -208,11 +233,13 @@ export function AppearancePicker({ value, onChange, preview = true, compact = fa
                   type="button"
                   title={colorName(color)}
                   onClick={() => onChange({ ...value, color })}
-                  className={`${compact ? "h-6 w-6" : "h-6 w-6 sm:h-7 sm:w-7"} rounded-full transition ${on ? "outline outline-2 outline-offset-2 outline-ink" : "hover:scale-110"}`}
+                  className={`${compact ? "h-6 w-6" : "h-6 w-6 sm:h-7 sm:w-7"} flex items-center justify-center rounded-full transition-transform duration-150 ease-out ${on ? "" : "hover:scale-110"}`}
                   style={{ background: color, boxShadow: `inset 0 0 0 1.5px ${avatarTones(color).edge}` }}
                   aria-label={colorName(color)}
                   aria-pressed={on}
-                />
+                >
+                  {on ? <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke={avatarTones(color).eyes} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg> : null}
+                </button>
               );
             })}
           </div>
@@ -240,7 +267,7 @@ export function PersonAvatar({ name, size = 32 }: { name: string; size?: number 
     .map((part) => part[0]!.toUpperCase())
     .join("");
   return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-raised font-semibold text-muted ring-1 ring-line" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden>
+    <span className="inline-flex shrink-0 select-none items-center justify-center rounded-full bg-raised font-medium text-muted shadow-[inset_0_0_0_1px_rgb(var(--line))]" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden>
       {initials || "?"}
     </span>
   );

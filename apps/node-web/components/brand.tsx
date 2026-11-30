@@ -16,7 +16,7 @@ export function Wordmark({ size = 26 }: { size?: number }) {
         Ensemble <span className="text-accent">Node</span>
       </span>
       {TESTING ? (
-        <span className="rounded-full border border-amber-400/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400" title="The testing website, connected to Ensemble's testing environment">
+        <span className="rounded-full border border-amber-400/60 px-2 py-0.5 text-[10px] font-mediumr text-amber-400" title="The testing website, connected to Ensemble's testing environment">
           Testing
         </span>
       ) : null}

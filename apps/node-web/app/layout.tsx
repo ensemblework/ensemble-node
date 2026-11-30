@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "@ensemble-node/brand/motion.css";
 import { Providers } from "./providers";
 import { PRODUCT_NAME, TESTING } from "@/lib/config";
 import { APPEARANCE_SCRIPT, APPEARANCE_STYLES } from "@/lib/appearance";
 
-const sans = Figtree({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
-const mono = JetBrains_Mono({ subsets: ["latin"], display: "swap", variable: "--font-mono" });
+// Geist for the interface and SF Mono (Geist Mono where it is missing) for code, as in Ensemble's Agents tab.
+const sans = Geist({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
+const mono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s · ${PRODUCT_NAME}` },
@@ -23,8 +24,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf8f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#081113" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#141414" },
   ],
 };
 

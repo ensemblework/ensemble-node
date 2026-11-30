@@ -38,7 +38,7 @@ function LinkSpace({ room, onDone }: { room: Room; onDone?: () => void }) {
   const [name, setName] = useState(`${room.title} space`);
   const done = (label: string) => ({ onSuccess: () => (toast(label, "ok"), onDone?.()), onError: toastError });
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg/60 p-3">
+    <div className="space-y-3 rounded-xl bg-ink/[.035] p-3">
       <div className="space-y-1.5">
         <p className="text-sm font-medium">Link one of your spaces</p>
         {own.isLoading ? (
@@ -94,12 +94,12 @@ export function SpaceSettings({ room, meId, open }: { room: Room; meId: string; 
       ) : linked ? (
         <div className="space-y-2 rounded-xl border border-line bg-bg px-3 py-2.5">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-            <Folder size={15} className="shrink-0 text-accent" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
+            <Folder size={15} className="shrink-0 text-muted" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
           </p>
           <p className="text-xs text-muted">{spaceLine(view, meId)}</p>
           <div className="flex flex-wrap items-center gap-2">
             {linked.role ? (
-              <External href={ENSEMBLE_LINKS.inSpace("/board", linked.id)} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
+              <External href={ENSEMBLE_LINKS.inSpace("/board", linked.id)} className="inline-flex items-center gap-1 text-xs link-quiet">
                 Open in Ensemble <ExternalLink size={11} aria-hidden />
               </External>
             ) : view.offer && offerOpen(view.offer.status) ? (

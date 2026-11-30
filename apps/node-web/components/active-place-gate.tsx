@@ -117,7 +117,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     {entered ? <div className="contents" inert={!allowed} aria-hidden={!allowed || undefined}>{children}</div> : null}
     {allowed && error ? <div role="status" className="fixed bottom-4 left-1/2 z-[70] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm text-muted shadow-xl">{error}<Button tone="ghost" busy={busy} onClick={() => void join.current()}>Retry</Button></div> : null}
     {!allowed ? <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-bg p-4">
-      <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Open Node places" className="w-full max-w-lg rounded-2xl border border-line bg-panel p-6 shadow-xl" onKeyDown={event => {
+      <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Open Node places" className="w-full max-w-lg card-frame p-6 shadow-xl" onKeyDown={event => {
         if (event.key !== "Tab") return;
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
         const first = buttons[0], last = buttons.at(-1);

@@ -27,7 +27,7 @@ import { RichText } from "./rich-text";
 import { ModeChoice } from "./room-work";
 
 function Quote({ children }: { children: ReactNode }) {
-  return <div className="whitespace-pre-wrap break-words rounded-lg border-l-2 border-line bg-bg/70 px-2.5 py-1.5 text-sm">{children}</div>;
+  return <div className="whitespace-pre-wrap break-words rounded-lg bg-ink/[.04] px-3 py-2 text-sm">{children}</div>;
 }
 
 function Candidate({ candidate }: { candidate: RequestCandidate | null | undefined }) {
@@ -37,7 +37,7 @@ function Candidate({ candidate }: { candidate: RequestCandidate | null | undefin
     <p className="break-words text-xs text-muted">
       <span className="font-medium text-ink/80">Candidate:</span>{" "}
       {candidate?.url && !candidate.commit ? (
-        <External href={candidate.url} icon className="text-accent hover:underline">
+        <External href={candidate.url} icon className="link-quiet">
           {candidate.url}
         </External>
       ) : (
@@ -54,7 +54,7 @@ function Refs({ refs }: { refs: RequestRef[] | null | undefined }) {
       {refs.map((ref, at) => (
         <li key={`${ref.kind}-${ref.id ?? at}`} className="max-w-full">
           {ref.url ? (
-            <External href={ref.url} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:border-accent">
+            <External href={ref.url} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:bg-ink/[.04]">
               <span className="truncate">{ref.title}</span> <ExternalLink size={10} className="shrink-0 text-muted" aria-hidden />
             </External>
           ) : (
@@ -89,7 +89,7 @@ function BoardTaskLine({ taskId, spaceId, label, mode }: { taskId: string; space
   const runs = modeWords(mode);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-      <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-ink hover:border-accent">
+      <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-ink hover:bg-ink/[.04]">
         <CheckSquare size={12} className="text-muted" aria-hidden /> {label}
         <ExternalLink size={10} className="text-muted" aria-hidden />
       </External>
@@ -118,10 +118,10 @@ export function RequestCard({ message, ctx }: { message: Message; ctx: MessageCo
     decide.mutate({ requestId: data.requestId, action: "cancel", cardId: message.id }, { onSuccess: () => toast("Request cancelled.", "ok"), onError: toastError });
   };
   return (
-    <div className="space-y-2 rounded-2xl border border-line bg-panel px-3 py-3">
+    <div className="space-y-2 card-frame px-3 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <Handshake size={14} className="text-accent" aria-hidden />
-        <span className="font-semibold uppercase tracking-wide">{requestKind(data.kind)}</span>
+        <Handshake size={14} className="text-muted" aria-hidden />
+        <span className="font-medium">{requestKind(data.kind)}</span>
         <Pill tone={state.tone}>{state.label}</Pill>
         <span className="min-w-0">
           {role === "from" ? "You asked" : `${data.from?.name ?? "Someone"} asked`} {role === "to" ? "you" : (data.to?.name ?? "someone")}
@@ -133,7 +133,7 @@ export function RequestCard({ message, ctx }: { message: Message; ctx: MessageCo
       <Refs refs={data.refs} />
       {data.taskId ? <BoardTaskLine taskId={data.taskId} spaceId={ctx.spaceId} label={data.kind === "work" ? (data.status === "open" || data.status === "awaiting_owner" ? "Proposed task on the board" : "Its task on the board") : "The task it is about"} mode={data.mode} /> : null}
       {note ? (
-        <div className="rounded-lg border border-private/30 bg-private/5 px-2.5 py-1.5 text-sm" data-decline-note>
+        <div className="rounded-lg border border-transparent bg-private/10 px-2.5 py-1.5 text-sm" data-decline-note>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
             <Lock size={10} className="text-private" aria-hidden /> {role === "from" ? `${data.to?.name ?? "Their"}'s note, for you alone:` : `Your note, for ${data.from?.name ?? "them"} alone:`}
           </span>{" "}
@@ -240,7 +240,7 @@ export function RequestOwnerCard({ message, ctx, node }: { message: Message; ctx
             <p className="text-xs text-muted">Only {lead} reads these; the room keeps what {asker} asked.</p>
           </div>
         ) : data.brief ? (
-          <div className="rounded-lg border border-private/30 bg-private/5 px-2.5 py-1.5 text-sm">
+          <div className="rounded-lg border border-transparent bg-private/10 px-2.5 py-1.5 text-sm">
             <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
               <Lock size={10} className="text-private" aria-hidden /> Your words for {lead}:
             </span>
@@ -342,8 +342,8 @@ export function RequestDraftCard({ message, ctx, node }: { message: Message; ctx
     <OwnerCard title={words.title} state={DRAFT_STATE[data.status] ?? { label: data.status, tone: "muted" }}>
       <div className="space-y-2">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          <Handshake size={13} className="text-accent" aria-hidden />
-          <span className="font-semibold uppercase tracking-wide">{requestKind(data.request?.kind ?? "request")}</span>
+          <Handshake size={13} className="text-muted" aria-hidden />
+          <span className="font-medium">{requestKind(data.request?.kind ?? "request")}</span>
           <span>
             for {to?.name ?? "someone"}
             {to?.handle && to.name ? ` (@${to.handle})` : ""}, through their lead
@@ -473,14 +473,14 @@ export function NodeProposalCard({ message, ctx, node }: { message: Message; ctx
     <OwnerCard title={words.title} state={PROPOSAL[data.status] ?? { label: data.status, tone: "muted" }}>
       <div className="space-y-2">
         {data.action === "crew" ? (
-          <div className="rounded-lg bg-bg/70 px-2.5 py-2 text-sm">
+          <div className="rounded-lg bg-ink/[.05] px-2.5 py-2 text-sm">
             <p className="font-medium">{input.title}</p>
             <p className="mt-0.5 text-xs text-muted">
               {(input.members ?? []).map((handle) => `@${handle}${handle === input.lead ? " (lead)" : ""}`).join(", ")}
             </p>
           </div>
         ) : (
-          <div className="rounded-lg bg-bg/70 px-2.5 py-2 text-sm">
+          <div className="rounded-lg bg-ink/[.05] px-2.5 py-2 text-sm">
             <p>
               <span className="font-medium">{input.name}</span>
               {input.role ? <span className="text-muted"> · {input.role}</span> : null}
@@ -491,7 +491,7 @@ export function NodeProposalCard({ message, ctx, node }: { message: Message; ctx
                   <RichText text={charter} handles={ctx.handles} small />
                 </div>
                 {charter.length > 180 ? (
-                  <button type="button" onClick={() => setMore(!more)} className="mt-0.5 text-xs text-accent hover:underline" aria-expanded={more}>
+                  <button type="button" onClick={() => setMore(!more)} className="mt-0.5 text-xs link-quiet" aria-expanded={more}>
                     {more ? "Show less" : "Show its charter"}
                   </button>
                 ) : null}
@@ -513,7 +513,7 @@ export function NodeProposalCard({ message, ctx, node }: { message: Message; ctx
           <p className="flex flex-wrap items-center gap-2 text-sm text-ok">
             <span>{data.action === "crew" ? `Made the crew “${input.title}”.` : `Made @${data.result?.handle ?? input.name}.`}</span>
             {madeRoom ? (
-              <Link href={`/r/${madeRoom}`} className="text-accent hover:underline">
+              <Link href={`/r/${madeRoom}`} className="link-quiet">
                 {data.action === "crew" ? "Open the crew" : "Open its chat"}
               </Link>
             ) : null}
@@ -555,7 +555,7 @@ export function CrewAddCard({ message, ctx, node }: { message: Message; ctx: Mes
   return (
     <OwnerCard title={words.title} state={CREW_ADD[data.status] ?? { label: data.status, tone: "muted" }}>
       <div className="space-y-2">
-        <div className="flex min-w-0 items-center gap-2.5 rounded-lg bg-bg/70 px-2.5 py-2">
+        <div className="flex min-w-0 items-center gap-2.5 rounded-lg bg-ink/[.05] px-2.5 py-2">
           <NodeAvatar node={joining} size={28} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{joining?.name ?? data.nodeName ?? who}</span>
@@ -607,7 +607,7 @@ export function PresenceDot({ presence }: { presence: string }) {
 export function StatusCardView({ card, meId }: { card: StatusCard; meId: string }) {
   const view = statusCardView(card);
   return (
-    <li className="min-w-0 rounded-xl border border-line bg-bg/60 px-3 py-2.5">
+    <li className="min-w-0 rounded-xl bg-ink/[.035] px-3 py-2.5">
       <div className="flex items-center gap-2">
         <PersonAvatar name={card.name} size={24} />
         <span className="min-w-0 flex-1">
@@ -662,9 +662,9 @@ export function StatusCardView({ card, meId }: { card: StatusCard; meId: string 
 export function StatusCardsMessage({ message, ctx }: { message: Message; ctx: MessageContext }) {
   const cards: StatusCard[] = Array.isArray(message.data?.cards) ? message.data.cards : [];
   return (
-    <section aria-label="Status of everyone here" className="rounded-2xl border border-line bg-panel px-3 py-3">
+    <section aria-label="Status of everyone here" className="card-frame px-3 py-3">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="font-semibold uppercase tracking-wide">Status</span>
+        <span className="font-medium">Status</span>
         <span>{cards.length === 1 ? "1 person" : `${cards.length} people`}</span>
         {message.private ? (
           <Pill tone="private">

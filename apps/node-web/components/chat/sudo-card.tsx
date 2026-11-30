@@ -67,7 +67,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
     <OwnerCard title={words.title} state={sudoState(data)}>
       <div className="space-y-2.5">
         <div className="rounded-lg border border-line bg-bg/80">
-          <p className="flex items-center gap-1.5 border-b border-line/70 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1.5 border-b border-line/70 px-2.5 py-1 text-[11px] font-medium text-muted">
             <TerminalSquare size={12} aria-hidden /> Command
           </p>
           <pre className="scroll-thin max-h-48 overflow-auto whitespace-pre-wrap break-all px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="The command">
@@ -87,13 +87,13 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
           </span>
           {data.folder ? (
             <span className="inline-flex min-w-0 items-center gap-1">
-              <FolderOpen size={13} className="shrink-0 text-accent" aria-hidden />
+              <FolderOpen size={13} className="shrink-0 text-muted" aria-hidden />
               <span className="sr-only">Folder:</span>
               <span className="break-all">{data.folder}</span>
             </span>
           ) : null}
           {data.plan?.id ? (
-            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="text-accent hover:underline">
+            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="link-quiet">
               For a step of the plan
             </button>
           ) : null}
@@ -122,7 +122,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
             {sealKey ? (
               <>
                 <label className="compound-field flex items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2">
-                  <KeyRound size={15} className="shrink-0 text-accent" aria-hidden />
+                  <KeyRound size={15} className="shrink-0 text-muted" aria-hidden />
                   <input
                     type="password"
                     value={password}
@@ -165,7 +165,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
           </form>
         ) : status === "running" ? (
           <p className="flex items-center gap-2 text-sm text-muted" role="status" aria-live="polite">
-            <Spinner className="h-3.5 w-3.5 text-accent" /> {sudoOutcome(data)}
+            <Spinner className="h-3.5 w-3.5 text-muted" /> {sudoOutcome(data)}
           </p>
         ) : (
           <p className={`flex items-start gap-2 text-sm ${sudoState(data).tone === "ok" ? "text-ok" : sudoState(data).tone === "muted" ? "text-muted" : "text-danger"}`} aria-live="polite">

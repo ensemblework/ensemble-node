@@ -36,7 +36,7 @@ export function PinnedBar({ room, ctx, onAll }: { room: Room; ctx: MessageContex
           ))}
         </span>
         <span className="min-w-0">
-          <span className="block text-[11px] font-medium text-accent">
+          <span className="block text-[11px] font-medium text-muted">
             Pinned{list.length > 1 ? ` · ${(at % list.length) + 1} of ${list.length}` : ""}
           </span>
           <span className="block truncate text-sm">

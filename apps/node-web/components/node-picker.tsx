@@ -34,7 +34,7 @@ export function NodePicker({
       {nodes.map((node) => {
         const on = selected.has(node.id);
         return (
-          <li key={node.id} className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition ${on ? "border-accent/60 bg-accent/5" : "border-line bg-bg"}`}>
+          <li key={node.id} className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition ${on ? "border-transparent bg-accent/10" : "border-line bg-bg"}`}>
             <label className={`flex min-w-0 flex-1 items-center gap-2.5 ${!on && full ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
               <input
                 type="checkbox"
@@ -61,7 +61,7 @@ export function NodePicker({
               </span>
             </label>
             {on ? (
-              <label className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs ${lead === node.id ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised"}`}>
+              <label className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs ${lead === node.id ? "bg-accent/15 text-muted" : "text-muted hover:bg-raised"}`}>
                 <input type="radio" name={`${label}-lead`} className="sr-only" checked={lead === node.id} onChange={() => onLead(node.id)} />
                 <Crown size={12} /> {lead === node.id ? leadHint : `Make ${leadHint.toLowerCase()}`}
               </label>

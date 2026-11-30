@@ -102,7 +102,7 @@ export function DeviceList({ devices }: { devices: Device[] }) {
             {device.folders.length ? (
               device.folders.map((folder) => (
                 <span key={folder} className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-0.5 text-xs">
-                  <Folder size={12} className="text-accent" /> {folder}
+                  <Folder size={12} className="text-muted" /> {folder}
                 </span>
               ))
             ) : (
@@ -118,9 +118,9 @@ export function DeviceList({ devices }: { devices: Device[] }) {
 /** Pairing happens in Ensemble: one sentence and the links, in a new tab. */
 export function PairComputer({ paired = false }: { paired?: boolean }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-panel p-4">
+    <div className="space-y-3 card-frame p-4">
       <div className="flex items-start gap-3">
-        <Monitor size={20} className="mt-0.5 shrink-0 text-accent" />
+        <Monitor size={20} className="mt-0.5 shrink-0 text-muted" />
         <p className="text-sm text-muted">
           {paired
             ? "Pair another computer, or change the folders a computer shares, in Ensemble."

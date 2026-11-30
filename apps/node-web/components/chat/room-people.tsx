@@ -45,7 +45,7 @@ function TrustFields({ value, onChange, idPrefix }: { value: TrustSettings; onCh
               {ACCEPT_KINDS.map((kind) => {
                 const on = value.acceptKinds.includes(kind.id);
                 return (
-                  <label key={kind.id} htmlFor={`${idPrefix}-${kind.id}`} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-accent/60 bg-accent/5" : "border-line"}`}>
+                  <label key={kind.id} htmlFor={`${idPrefix}-${kind.id}`} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-transparent bg-accent/10" : "border-line"}`}>
                     <input
                       id={`${idPrefix}-${kind.id}`}
                       type="checkbox"
@@ -110,7 +110,7 @@ function ShareableItems({ roomId, open }: { roomId: string; open: boolean }) {
         <p className="text-sm text-muted">Nothing yet.</p>
       )}
       {adding ? (
-        <div className="space-y-1.5 rounded-xl border border-line bg-bg/60 p-2.5">
+        <div className="space-y-1.5 rounded-xl bg-ink/[.035] p-2.5">
           <div className="flex items-center gap-2">
             <Search size={14} className="shrink-0 text-muted" aria-hidden />
             <Input autoFocus aria-label="Find a page, task or file" placeholder="Find a page, task or file" value={q} onChange={(event) => setQ(event.target.value)} className="search-field py-1.5" />
@@ -132,7 +132,7 @@ function ShareableItems({ roomId, open }: { roomId: string; open: boolean }) {
                       <Icon size={14} className="shrink-0 text-muted" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{row.title}</span>
                       {row.where ? <span className="max-w-[40%] shrink-0 truncate text-[11px] text-muted">{row.where}</span> : null}
-                      <Plus size={13} className="shrink-0 text-accent" aria-hidden />
+                      <Plus size={13} className="shrink-0 text-muted" aria-hidden />
                     </button>
                   </li>
                 );
@@ -232,7 +232,7 @@ export function TrustSheet({ room, meId, open, onClose }: { room: Room; meId: st
                   const own = draft === null ? [] : draft ? ["changed"] : ownSettings(person.overrides);
                   const open_ = editing === person.accountId;
                   return (
-                    <li key={person.accountId} className="rounded-xl border border-line bg-bg/60">
+                    <li key={person.accountId} className="rounded-xl bg-ink/[.035]">
                       <div className="flex items-center gap-2.5 px-2.5 py-2">
                         <PersonAvatar name={person.name} size={26} />
                         <span className="min-w-0 flex-1">
@@ -322,7 +322,7 @@ export function MyStatus({ roomId, meId, open }: { roomId: string; meId: string;
       {status.isLoading ? (
         <Spinner />
       ) : away ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn/30 bg-warn/5 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-transparent bg-warn/10 px-3 py-2 text-sm">
           <Moon size={15} className="shrink-0 text-warn" aria-hidden />
           <span className="min-w-0 flex-1">{away}</span>
           <Button size="sm" tone="ghost" busy={setAway.isPending} onClick={() => setAway.mutate({ away: false }, { onSuccess: () => toast("Welcome back.", "ok"), onError: toastError })}>
@@ -330,9 +330,9 @@ export function MyStatus({ roomId, meId, open }: { roomId: string; meId: string;
           </Button>
         </div>
       ) : editing ? (
-        <div className="space-y-2.5 rounded-xl border border-line bg-bg/60 p-3">
+        <div className="space-y-2.5 rounded-xl bg-ink/[.035] p-3">
           <Field label="How long">
-            <select aria-label="How long" value={until} onChange={(event) => setUntil(event.target.value as AwayFor)} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent">
+            <select aria-label="How long" value={until} onChange={(event) => setUntil(event.target.value as AwayFor)} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30">
               {choices.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.label}
@@ -408,7 +408,7 @@ export function RequestForm({ room, meId, open, onClose, onMade }: { room: Room;
         >
           <p className="text-sm text-muted">Their lead answers for them, within the rules they set. A request for a review or work waits for their yes; nothing runs before it.</p>
           <Field label="To" error={tried ? problems.to : null}>
-            <select aria-label="To" value={draft.to} onChange={(event) => set({ to: event.target.value })} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent">
+            <select aria-label="To" value={draft.to} onChange={(event) => set({ to: event.target.value })} className="w-full rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30">
               <option value="">Pick a person</option>
               {others.map((row) => (
                 <option key={row.accountId} value={row.accountId}>
@@ -425,7 +425,7 @@ export function RequestForm({ room, meId, open, onClose, onMade }: { room: Room;
             <Textarea aria-label="What you need" rows={4} maxLength={4000} value={draft.text} onChange={(event) => set({ text: event.target.value })} placeholder={draft.kind === "review" ? "Check the sign-up flow on this build; it should work on a phone." : draft.kind === "work" ? "Add the export button to the reports page." : "When does the API change land?"} />
           </Field>
           {draft.kind === "review" || draft.kind === "work" ? (
-            <div className="space-y-2.5 rounded-xl border border-line bg-bg/60 p-3">
+            <div className="space-y-2.5 rounded-xl bg-ink/[.035] p-3">
               <p className="text-sm font-medium">{draft.kind === "review" ? "What to review" : "What it is about (optional)"}</p>
               <p className="text-xs text-muted">An exact commit in a repository, or a web address.</p>
               <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">

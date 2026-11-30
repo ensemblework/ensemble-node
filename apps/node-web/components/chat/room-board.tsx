@@ -68,16 +68,16 @@ function SpaceHeader({ room, meId, onSettings }: Pick<Props, "room" | "meId" | "
   const { space: linked, offer } = view;
   const answer = (yes: boolean) => join.mutate({ join: yes, cardId: offer?.messageId ?? null }, { onSuccess: () => toast(yes ? `You joined “${linked.name ?? "the space"}” as an editor.` : "Not now.", "ok"), onError: toastError });
   return (
-    <section aria-label="The room's space" className="rounded-2xl border border-line bg-panel px-4 py-3">
+    <section aria-label="The room's space" className="card-frame px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex min-w-0 items-center gap-1.5 font-semibold">
-            <Folder size={16} className="shrink-0 text-accent" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
+            <Folder size={16} className="shrink-0 text-muted" aria-hidden /> <span className="truncate">{linked.name ?? "The room's space"}</span>
           </p>
           <p className="mt-0.5 text-xs text-muted">{spaceLine(view, meId)}</p>
         </div>
         {linked.role ? (
-          <External href={ENSEMBLE_LINKS.inSpace("/board", linked.id)} icon className="shrink-0 text-xs text-accent hover:underline">
+          <External href={ENSEMBLE_LINKS.inSpace("/board", linked.id)} icon className="shrink-0 text-xs link-quiet">
             Open in Ensemble
           </External>
         ) : null}
@@ -112,7 +112,7 @@ function TaskRow({ task, room, meId, requestOf, onJump, spaceId }: Omit<Props, "
   const card = mine && task.peerRequestId ? requestOf(task.peerRequestId)?.ownerCardId : null;
   const plan = task.plan ? missionView(task.plan.status) : null;
   return (
-    <li className={`rounded-xl border px-3 py-2.5 ${proposed ? "border-dashed border-warn/50 bg-warn/5" : "border-line bg-panel"}`} data-task={task.id}>
+    <li className={`rounded-xl border px-3 py-2.5 ${proposed ? "border-dashed border-transparent bg-warn/10" : "border-line bg-panel"}`} data-task={task.id}>
       <div className="flex items-start gap-2">
         <CheckSquare size={15} className={`mt-0.5 shrink-0 ${task.status === "done" ? "text-ok" : proposed ? "text-warn" : "text-muted"}`} aria-hidden />
         <div className="min-w-0 flex-1">
@@ -128,7 +128,7 @@ function TaskRow({ task, room, meId, requestOf, onJump, spaceId }: Omit<Props, "
             </div>
           ) : null}
           {task.plan && plan ? (
-            <button type="button" onClick={() => onJump(task.plan!.id)} className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-accent hover:underline" aria-label={`Your plan for “${task.title}”: ${plan.label}`}>
+            <button type="button" onClick={() => onJump(task.plan!.id)} className="mt-1.5 inline-flex items-center gap-1.5 text-xs link-quiet" aria-label={`Your plan for “${task.title}”: ${plan.label}`}>
               <ListChecks size={13} aria-hidden /> Your plan <Pill tone={plan.tone}>{plan.label}</Pill>
             </button>
           ) : null}
@@ -173,11 +173,11 @@ function Tasks(props: Omit<Props, "onSettings"> & { spaceId: string }) {
         return (
           <div key={group.id} className="space-y-1.5" role="group" aria-label={group.title}>
             {group.id === "done" ? (
-              <button type="button" onClick={() => setDone(!done)} aria-expanded={!folded} className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-ink">
+              <button type="button" onClick={() => setDone(!done)} aria-expanded={!folded} className="inline-flex items-center gap-1 text-[11px] font-medium text-muted hover:text-ink">
                 <ChevronRight size={12} className={`transition-transform ${folded ? "" : "rotate-90"}`} aria-hidden /> {group.title} ({group.tasks.length})
               </button>
             ) : (
-              <p className={`text-[11px] font-semibold uppercase tracking-wide ${group.id === "proposed" ? "text-warn" : "text-muted"}`}>
+              <p className={`text-[11px] font-medium ${group.id === "proposed" ? "text-warn" : "text-muted"}`}>
                 {group.title} ({group.tasks.length})
               </p>
             )}
@@ -243,7 +243,7 @@ function PageRow({ page, roomId, spaceId, editor }: { page: RoomPage; roomId: st
           aria-label={page.watching ? `Stop watching ${page.title}` : `Watch ${page.title}`}
           title={page.watching ? "Stop watching: its edits stop reaching you" : "Watch: its edits reach you through your lead"}
           onClick={() => actions.watch.mutate({ pageId: page.pageId, watching: !page.watching }, { onError: toastError })}
-          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-50 ${page.watching ? "border-accent/50 text-accent" : "border-line text-muted hover:text-ink"}`}
+          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs transition disabled:opacity-50 ${page.watching ? "border-transparent text-ink" : "border-line text-muted hover:text-ink"}`}
         >
           {page.watching ? <Bell size={13} aria-hidden /> : <BellOff size={13} aria-hidden />}
           <span className="hidden sm:inline">{page.watching ? "Watching" : "Watch"}</span>
@@ -268,7 +268,7 @@ function AddPage({ roomId, spaceId, editor, followed, onDone }: { roomId: string
     else actions.role.mutate({ pageId: picked.id, role }, done);
   };
   return (
-    <div className="space-y-2 rounded-xl border border-line bg-bg/60 p-2.5">
+    <div className="space-y-2 rounded-xl bg-ink/[.035] p-2.5">
       <div className="flex items-center gap-2">
         <Search size={14} className="shrink-0 text-muted" aria-hidden />
         <Input autoFocus aria-label="Find a page of the room's space" placeholder="Find a page of the room's space" value={q} onChange={(event) => (setQ(event.target.value), setPicked(null))} className="search-field py-1.5" />
@@ -344,7 +344,7 @@ function Decisions({ roomId, meId, spaceId, onJump }: { roomId: string; meId: st
       <div className="flex flex-wrap items-end justify-between gap-2">
         <Heading title="Decisions" count={decisions.data?.length} hint="A room message enters the log when someone who can edit the space confirms it: ✅ on it, or a reply “log this”." />
         {log ? (
-          <External href={ENSEMBLE_LINKS.inSpace(`/pages/${encodeURIComponent(log)}`, spaceId)} icon className="text-xs text-accent hover:underline">
+          <External href={ENSEMBLE_LINKS.inSpace(`/pages/${encodeURIComponent(log)}`, spaceId)} icon className="text-xs link-quiet">
             The log in Ensemble
           </External>
         ) : null}
@@ -364,7 +364,7 @@ function Decisions({ roomId, meId, spaceId, onJump }: { roomId: string; meId: st
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 pl-6 text-xs text-muted">
                 <span>{decisionMeta(decision, meId)}</span>
                 <span>{new Date(decision.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-                <button type="button" onClick={() => onJump(decision.messageId)} className="text-accent hover:underline">
+                <button type="button" onClick={() => onJump(decision.messageId)} className="link-quiet">
                   In the room
                 </button>
               </p>

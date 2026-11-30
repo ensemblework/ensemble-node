@@ -110,7 +110,7 @@ export function OriginalEditor({ fileKey }: { fileKey: string }) {
   };
   return <>
     <header data-reader-header className={`flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-2.5 ${readingFocus ? "min-h-10" : "min-h-[60px]"}`}>
-      {!readingFocus ? <FileCode2 size={17} className="mx-1.5 shrink-0 text-accent/80" /> : null}
+      {!readingFocus ? <FileCode2 size={17} className="mx-1.5 shrink-0 text-faint" /> : null}
       <div className="min-w-0 flex-1"><h2 className={`truncate font-medium ${readingFocus ? "text-xs" : "text-sm"}`} title={fileName(path)}>{fileName(path)}</h2>{!readingFocus ? <p className="truncate text-[10px] text-muted" title={data?.location ?? path}>{data?.location ?? path}</p> : null}</div>
       {readingFocus && data?.binary ? <div ref={setToolbar} className="document-reading-controls order-last flex min-h-9 w-full flex-wrap items-center gap-1 text-xs text-muted sm:order-none sm:w-auto" /> : null}
       {!data?.binary && !readingFocus ? <EditorThemePicker theme={theme} onTheme={setTheme} /> : null}
@@ -121,8 +121,8 @@ export function OriginalEditor({ fileKey }: { fileKey: string }) {
       <IconButton label="Close editor panel" onClick={workspace.hide}><X size={16} /></IconButton>
     </header>
     {!readingFocus ? <div role="tablist" aria-label="Open files" className="scroll-thin flex shrink-0 overflow-x-auto border-b border-line bg-panel">{workspace.tabs.map(key => <OpenFileTab key={key} fileKey={key} />)}</div> : null}
-    {file.error ? <div className="shrink-0 border-b border-danger/20 bg-danger/5 px-4 py-3 text-xs leading-5 text-danger" role="alert">{file.error}<div className="mt-2 flex flex-wrap gap-2"><Button size="sm" tone="ghost" onClick={() => void (dirty ? workspace.store.save(fileKey) : workspace.store.refresh(fileKey))}>Retry</Button>{dirty ? <Button size="sm" tone="ghost" onClick={() => void workspace.store.compare(fileKey)}>Compare computer version</Button> : null}</div></div> : null}
-    {file.latest ? <section className="shrink-0 border-b border-warn/30 bg-warn/5 px-4 py-3 text-xs" aria-label="File conflict">
+    {file.error ? <div className="shrink-0 border-b border-transparent bg-danger/10 px-4 py-3 text-xs leading-5 text-danger" role="alert">{file.error}<div className="mt-2 flex flex-wrap gap-2"><Button size="sm" tone="ghost" onClick={() => void (dirty ? workspace.store.save(fileKey) : workspace.store.refresh(fileKey))}>Retry</Button>{dirty ? <Button size="sm" tone="ghost" onClick={() => void workspace.store.compare(fileKey)}>Compare computer version</Button> : null}</div></div> : null}
+    {file.latest ? <section className="shrink-0 border-b border-transparent bg-warn/10 px-4 py-3 text-xs" aria-label="File conflict">
       <p className="font-medium">The computer has a different version. Your draft is still in the editor.</p>
       <details className="mt-2"><summary className="cursor-pointer text-muted">Compare latest computer version</summary><pre className="scroll-thin mt-2 max-h-52 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-bg p-3 font-mono text-[11px]">{file.latest.content ?? file.latest.readOnly ?? "Binary file"}</pre></details>
       <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" tone="ghost" onClick={() => workspace.store.useComputer(fileKey)}>Use computer version</Button><Button size="sm" disabled={Boolean(file.latest.readOnly)} onClick={() => void workspace.store.keepDraft(fileKey)}>Save my draft over this version</Button></div>

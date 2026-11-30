@@ -11,7 +11,6 @@
 import { memo, useState, type ReactNode } from "react";
 import { Bot, Brain, ChevronRight, Eye, Globe, Hammer, Info, MessageCircle, Plug, Search, SquarePen, SquareTerminal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
 import { formatDuration, groupKind, shortPath, stripAnsi, type WorkEntry, type WorkGroup, type WorkItem, type WorkKind } from "@/lib/work-log";
-import { Spinner } from "../ui";
 import { CopyButton } from "./code-block";
 import { RichText } from "./rich-text";
 
@@ -36,17 +35,17 @@ const MORE = 30;
 const NO_HANDLES: ReadonlySet<string> = new Set();
 
 const rowClass = "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left text-[13px] leading-snug";
-const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60";
+const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40";
 
 function Trailing({ status, ms }: { status: WorkEntry["status"] | "group"; ms: number | null }) {
-  if (status === "running") return <Spinner className="h-3 w-3 shrink-0 text-accent" />;
+  if (status === "running") return <span className="work-spinner shrink-0" role="img" aria-label="Running" />;
   return ms !== null ? <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">{formatDuration(ms)}</span> : null;
 }
 
 function Block({ label, children, copy }: { label: string; children: ReactNode; copy?: string }) {
   return (
     <div className="min-w-0">
-      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+      <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-muted">
         {label}
         {copy ? <CopyButton text={copy} label={`Copy the ${label.toLowerCase()}`} className="h-6 w-6" /> : null}
       </div>
@@ -230,7 +229,7 @@ export function WorkLogView({ items, active }: { items: readonly WorkItem[]; act
   return (
     <div className="min-w-0" role="list" aria-label="Work log">
       {hidden ? (
-        <button type="button" onClick={() => setShown(shown + MORE)} className={`${rowClass} ${focusClass} text-xs text-accent`}>
+        <button type="button" onClick={() => setShown(shown + MORE)} className={`${rowClass} ${focusClass} text-xs text-ink`}>
           Show {Math.min(MORE, hidden)} earlier {Math.min(MORE, hidden) === 1 ? "step" : "steps"}
           {hidden > MORE ? <span className="text-muted">({hidden} hidden)</span> : null}
         </button>

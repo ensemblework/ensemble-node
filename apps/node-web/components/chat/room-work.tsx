@@ -27,7 +27,7 @@ export function ModeChoice({ value, onChange, name }: { value: WorkMode; onChang
     <fieldset className="space-y-1.5">
       <legend className="mb-1 text-xs font-medium text-muted">How should it run?</legend>
       {WORK_MODES.map((mode) => (
-        <label key={mode.id} className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 text-sm transition ${value === mode.id ? "border-accent/60 bg-accent/5" : "border-line bg-bg/60 hover:border-muted"}`}>
+        <label key={mode.id} className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 text-sm transition ${value === mode.id ? "border-transparent bg-accent/10" : "border-line bg-bg/60 hover:border-muted"}`}>
           <input type="radio" name={name} className="mt-1 accent-[rgb(var(--accent))]" checked={value === mode.id} onChange={() => onChange(mode.id)} />
           <span className="min-w-0">
             <span className="block font-medium">
@@ -68,7 +68,7 @@ export function StartTask({ roomId, taskId, title, size = "sm", alongside }: { r
     );
   }
   return (
-    <div className="w-full space-y-2 rounded-xl border border-line bg-bg/60 p-2.5" role="group" aria-label={`Start “${title}”`}>
+    <div className="w-full space-y-2 rounded-xl bg-ink/[.035] p-2.5" role="group" aria-label={`Start “${title}”`}>
       <ModeChoice value={mode} onChange={setMode} name={`start-${taskId}`} />
       {/* A paused lead cannot plan it (409): its words say what to do. */}
       {start.error ? <p className="text-xs text-danger">{start.error.message}</p> : null}
@@ -97,7 +97,7 @@ function DeclineTask({ roomId, taskId, title, asker, onBack }: { roomId: string;
   }
   const send = () => decline.mutate({ taskId, note }, { onSuccess: () => toast(asker ? `Declined “${title}”. ${asker} hears it privately.` : `Declined “${title}”.`, "ok") });
   return (
-    <div className="w-full space-y-2 rounded-xl border border-line bg-bg/60 p-2.5" role="group" aria-label={`Decline “${title}”`}>
+    <div className="w-full space-y-2 rounded-xl bg-ink/[.035] p-2.5" role="group" aria-label={`Decline “${title}”`}>
       <Textarea aria-label="A note (optional)" placeholder={asker ? `A note for ${asker} (optional, only they see it)` : "A note for whoever asked (optional, only they see it)"} value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={1000} />
       {decline.error ? <p className="text-xs text-danger">{decline.error.message}</p> : null}
       <div className="flex flex-wrap gap-2">
@@ -135,7 +135,7 @@ const SUBJECT_ICON = { task: CheckSquare, page: FileText, message: MessageSquare
 /** Where a subject of the room's space opens: in Ensemble, in that space; a room message, here. */
 function SubjectChip({ subject, ctx }: { subject: EventSubject; ctx: MessageContext }) {
   const Icon = SUBJECT_ICON[subject.kind];
-  const style = "inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:border-accent";
+  const style = "inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs hover:bg-ink/[.04]";
   if (subject.kind === "message") {
     return (
       <button type="button" className={style} onClick={() => ctx.onJump(subject.id)}>
@@ -217,10 +217,10 @@ export function SpaceOfferCard({ message, ctx }: { message: Message; ctx: Messag
       { onSuccess: () => toast(yes ? `You joined “${data.spaceName ?? "the room's space"}” as an editor.` : "Not now. You can join later from the Board.", "ok"), onError: toastError },
     );
   return (
-    <div className="mt-1 rounded-2xl border border-line bg-panel p-3" role="group" aria-label="The room's space">
+    <div className="mt-1 card-frame p-3" role="group" aria-label="The room's space">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium">
-          <Folder size={15} className="shrink-0 text-accent" aria-hidden /> Join “{data.spaceName ?? "the room's space"}”?
+          <Folder size={15} className="shrink-0 text-muted" aria-hidden /> Join “{data.spaceName ?? "the room's space"}”?
         </span>
         <span className="flex items-center gap-1.5">
           <Pill tone="private">only you</Pill>
@@ -242,7 +242,7 @@ export function SpaceOfferCard({ message, ctx }: { message: Message; ctx: Messag
           ) : null}
         </div>
       ) : data.status === "joined" ? (
-        <button type="button" onClick={() => ctx.onView?.("board")} className="mt-2 inline-flex items-center gap-1 text-xs text-accent hover:underline">
+        <button type="button" onClick={() => ctx.onView?.("board")} className="mt-2 inline-flex items-center gap-1 text-xs link-quiet">
           See the room&apos;s board <ArrowRight size={12} aria-hidden />
         </button>
       ) : null}
@@ -254,18 +254,18 @@ export function SpaceOfferCard({ message, ctx }: { message: Message; ctx: Messag
 function DigestList({ section, ctx }: { section: DigestSection; ctx: MessageContext }) {
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{section.title}</p>
+      <p className="text-[11px] font-medium text-muted">{section.title}</p>
       <ul className="mt-0.5 space-y-0.5">
         {section.rows.map((row, at) => {
           const jump = row.messageId ?? (row.requestId ? (ctx.requestOf?.(row.requestId)?.ownerCardId ?? ctx.requestOf?.(row.requestId)?.cardId ?? null) : null);
           return (
             <li key={at} className="text-sm">
               {jump ? (
-                <button type="button" onClick={() => ctx.onJump(jump)} className="text-left hover:text-accent hover:underline">
+                <button type="button" onClick={() => ctx.onJump(jump)} className="text-left hover:link-quiet">
                   {row.text}
                 </button>
               ) : row.taskId ? (
-                <button type="button" onClick={() => ctx.onView?.("board")} className="text-left hover:text-accent hover:underline">
+                <button type="button" onClick={() => ctx.onView?.("board")} className="text-left hover:link-quiet">
                   {row.text}
                 </button>
               ) : (
@@ -285,7 +285,7 @@ export function DigestCard({ message, ctx }: { message: Message; ctx: MessageCon
   const sections = digestSections(message.data.items);
   const since = typeof message.data.since === "string" ? message.data.since : null;
   return (
-    <div className="rounded-2xl border border-private/30 bg-private/5 px-3 py-2.5" data-digest>
+    <div className="rounded-2xl border border-transparent bg-private/10 px-3 py-2.5" data-digest>
       <p className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
         <Inbox size={13} className="text-private" aria-hidden />
         <span className="font-medium text-ink/80">{digestTitle(message.data.reason)}</span>
@@ -294,11 +294,11 @@ export function DigestCard({ message, ctx }: { message: Message; ctx: MessageCon
       <RichText text={message.body} handles={ctx.handles} />
       {sections.length ? (
         <>
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1.5 text-xs text-accent hover:underline">
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1.5 text-xs link-quiet">
             {open ? "Hide the details" : "Everything it gathered"}
           </button>
           {open ? (
-            <div className="mt-2 space-y-2 border-t border-private/20 pt-2">
+            <div className="mt-2 space-y-2 border-t border-transparent pt-2">
               {sections.map((section) => (
                 <DigestList key={section.id} section={section} ctx={ctx} />
               ))}
@@ -323,7 +323,7 @@ export function ResultFacts({ data, messageId }: { data: ResultData & { media?: 
       <EvidenceGallery items={media} messageId={messageId} label="Media" />
       {taskId ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 hover:border-accent">
+          <External href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(taskId)}`, spaceId)} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 hover:bg-ink/[.04]">
             <CheckSquare size={12} className="shrink-0 text-muted" aria-hidden /> <span className="truncate">{task?.title ?? "The task"}</span>
             <ExternalLink size={10} className="shrink-0 text-muted" aria-hidden />
           </External>
@@ -340,9 +340,9 @@ export function ResultCard({ message, ctx }: { message: Message; ctx: MessageCon
   const state = resultState(data.outcome, data.verdict);
   const request = typeof data.requestId === "string" ? ctx.requestOf?.(data.requestId) : undefined;
   return (
-    <div className="rounded-2xl border border-line bg-panel p-3" role="group" aria-label="Result">
+    <div className="card-frame p-3" role="group" aria-label="Result">
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-        <BookCheck size={14} className="text-accent" aria-hidden />
+        <BookCheck size={14} className="text-muted" aria-hidden />
         <span className="font-medium text-ink/80">Result</span>
         <Pill tone={state.tone}>{state.label}</Pill>
         {request ? <span>for {request.from.accountId === ctx.meId ? "your" : `${request.from.name}'s`} request</span> : null}
@@ -361,12 +361,12 @@ export function DecisionLine({ message, ctx, highlighted }: { message: Message; 
         <BookCheck size={12} className="text-ok" aria-hidden /> {message.body}
       </span>
       {typeof message.data.messageId === "string" ? (
-        <button type="button" onClick={() => ctx.onJump(message.data.messageId)} className="text-accent hover:underline">
+        <button type="button" onClick={() => ctx.onJump(message.data.messageId)} className="link-quiet">
           The message
         </button>
       ) : null}
       {ctx.onView ? (
-        <button type="button" onClick={() => ctx.onView?.("board")} className="text-accent hover:underline">
+        <button type="button" onClick={() => ctx.onView?.("board")} className="link-quiet">
           All decisions
         </button>
       ) : null}
@@ -386,7 +386,7 @@ export function PageRoleLine({ message, highlighted }: { message: Message; highl
       </span>
       {change ? <Pill>{change}</Pill> : null}
       {pageId ? (
-        <External href={ENSEMBLE_LINKS.inSpace(`/pages/${encodeURIComponent(pageId)}`, typeof role?.spaceId === "string" ? role.spaceId : null)} className="text-accent hover:underline">
+        <External href={ENSEMBLE_LINKS.inSpace(`/pages/${encodeURIComponent(pageId)}`, typeof role?.spaceId === "string" ? role.spaceId : null)} className="link-quiet">
           The page
         </External>
       ) : null}
@@ -407,11 +407,11 @@ export function DeclinedLine({ message, ctx, highlighted }: { message: Message; 
         <Lock size={11} className="shrink-0 text-private" aria-label="Only you" role="img" /> <span className="break-words">{message.body}</span>
       </span>
       {card ? (
-        <button type="button" onClick={() => ctx.onJump(card)} className="text-accent hover:underline">
+        <button type="button" onClick={() => ctx.onJump(card)} className="link-quiet">
           The request
         </button>
       ) : typeof message.data.taskId === "string" && ctx.onView ? (
-        <button type="button" onClick={() => ctx.onView?.("board")} className="text-accent hover:underline">
+        <button type="button" onClick={() => ctx.onView?.("board")} className="link-quiet">
           The board
         </button>
       ) : null}

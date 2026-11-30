@@ -191,8 +191,8 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
           <Countdown left={left} what={check ? "to do the check" : "to sign in"} />
         </div>
         {command ? (
-          <p className="flex items-start gap-1.5 rounded-lg bg-bg/70 px-2.5 py-2 text-xs text-muted">
-            <SquareTerminal size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+          <p className="flex items-start gap-1.5 rounded-lg bg-ink/[.05] px-2.5 py-2 text-xs text-muted">
+            <SquareTerminal size={13} className="mt-0.5 shrink-0 text-muted" aria-hidden />
             <span>
               <code className="font-mono text-ink">{command}</code> opened {loginProvider(data.origin)}&apos;s sign-in page in the sign-in browser on {computer}. Sign in there{data.takeover ? ", here or on your phone" : ""}: the command gets the result on {computer} and carries on.
             </span>
@@ -200,7 +200,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
         ) : null}
         {needsCode ? (
           <form
-            className="space-y-2 rounded-xl border border-warn/40 bg-bg/70 p-3"
+            className="space-y-2 rounded-xl border border-transparent bg-bg/70 p-3"
             autoComplete="off"
             data-login-code
             onSubmit={(event) => {
@@ -223,7 +223,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
               aria-label={`Code for ${site}`}
               placeholder="Code"
               disabled={working}
-              className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base tracking-widest outline-none placeholder:font-sans placeholder:tracking-normal focus:border-accent sm:text-sm"
+              className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base tracking-widest outline-none placeholder:font-sans placeholder:tracking-normal focus:border-ink/30 sm:text-sm"
             />
             {route}
             <div className="flex flex-wrap gap-2">
@@ -245,7 +245,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                 {phone ? null : (
                   <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
                     <Smartphone size={13} className="shrink-0" aria-hidden /> Works on your phone too ·
-                    <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline" aria-expanded={qr} onClick={() => setQr(!qr)}>
+                    <button type="button" className="inline-flex items-center gap-1 link-quiet" aria-expanded={qr} onClick={() => setQr(!qr)}>
                       <QrIcon size={12} aria-hidden /> Open on your phone
                     </button>
                   </span>
@@ -263,7 +263,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                   <p className="break-all font-mono text-[11px] text-muted">{link}</p>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                    className="inline-flex items-center gap-1 text-xs link-quiet"
                     onClick={() => void navigator.clipboard?.writeText(link).then(() => toast("Link copied.", "ok"), () => toast("This browser would not copy it.", "error"))}
                   >
                     <Copy size={12} aria-hidden /> Copy link
@@ -321,7 +321,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                   aria-label={`User name or email for ${data.origin ?? site}`}
                   placeholder="User name or email"
                   disabled={working}
-                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none focus:border-accent sm:text-sm"
+                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none focus:border-ink/30 sm:text-sm"
                 />
                 <input
                   type="password"
@@ -332,7 +332,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                   aria-label={`Password for ${data.origin ?? site}`}
                   placeholder="Password"
                   disabled={working}
-                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base outline-none placeholder:font-sans focus:border-accent sm:text-sm"
+                  className="w-full rounded-lg border border-line bg-bg px-3 py-2 font-mono text-base outline-none placeholder:font-sans focus:border-ink/30 sm:text-sm"
                 />
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" className="accent-[rgb(var(--accent))]" checked={save} onChange={(event) => setSave(event.target.checked)} disabled={working} /> Save on {computer} for next time

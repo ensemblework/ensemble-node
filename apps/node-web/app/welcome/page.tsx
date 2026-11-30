@@ -110,7 +110,7 @@ export default function Welcome() {
           <ol className="flex items-center gap-2 text-xs text-muted">
             {steps.map((row, index) => (
               <li key={row} className={`flex items-center gap-1 ${row === step ? "text-accent" : ""}`}>
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${steps.indexOf(step) > index ? "border-ok bg-ok/20 text-ok" : row === step ? "border-accent" : "border-line"}`}>
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${steps.indexOf(step) > index ? "border-transparent bg-ok/20 text-ok" : row === step ? "border-transparent" : "border-line"}`}>
                   {steps.indexOf(step) > index ? <Check size={12} /> : index + 1}
                 </span>
                 <span className="hidden sm:inline">{{ verify: "Verify", account: "Account", node: "First node", computer: "Computer" }[row]}</span>
@@ -122,7 +122,7 @@ export default function Welcome() {
         {error ? <Notice tone="error">{error}</Notice> : null}
 
         {step === "verify" ? (
-          <section className="space-y-4 rounded-2xl border border-line bg-panel p-6">
+          <section className="space-y-4 card-frame p-6">
             <h1 className="text-2xl font-semibold">Check your email</h1>
             <p className="text-muted">We sent a code to {me.data.user.email}. Enter it to verify your account; nodes use AI credits, so a verified email is needed before they can work.</p>
             <Field label="Verification code">
@@ -140,7 +140,7 @@ export default function Welcome() {
         ) : null}
 
         {step === "account" ? (
-          <section className="space-y-5 rounded-2xl border border-line bg-panel p-6">
+          <section className="space-y-5 card-frame p-6">
             <h1 className="text-2xl font-semibold">Welcome{me.data.user.name ? `, ${me.data.user.name.split(" ")[0]}` : ""}. You&apos;re in Ensemble.</h1>
             <p className="text-muted">
               Node runs on your <strong className="text-ink">Ensemble account</strong> ({me.data.user.email}). If you just signed up here, that made the account. If you already used Ensemble, Node uses it as it is: your connected apps, paired computers, trusted folders and credits come along, and nothing is copied. One account everywhere:
@@ -155,7 +155,7 @@ export default function Welcome() {
                   <div className="font-medium">{title}</div>
                   <p className="mt-1 text-sm text-muted">{body}</p>
                   {link ? (
-                    <External href={link} icon className="mt-2 inline-block text-sm text-accent hover:underline">
+                    <External href={link} icon className="mt-2 inline-block text-sm link-quiet">
                       Open
                     </External>
                   ) : null}
@@ -172,12 +172,12 @@ export default function Welcome() {
         ) : null}
 
         {step === "node" ? (
-          <section className="space-y-5 rounded-2xl border border-line bg-panel p-6">
+          <section className="space-y-5 card-frame p-6">
             <h1 className="text-2xl font-semibold">Pick your first node</h1>
             <p className="text-muted">A node is a teammate with a role and a charter. You can change everything later, and add more.</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {templates.nodes.filter((template) => !template.hidden).map((template) => (
-                <button key={template.id} onClick={() => (setPick(template.id), setName(""))} className={`flex gap-3 rounded-xl border p-3 text-left transition ${pick === template.id ? "border-accent bg-accent/10" : "border-line bg-bg hover:border-muted"}`}>
+                <button key={template.id} onClick={() => (setPick(template.id), setName(""))} className={`flex gap-3 rounded-xl border p-3 text-left transition ${pick === template.id ? "border-transparent bg-accent/10" : "border-line bg-bg hover:border-muted"}`}>
                   <NodeAvatar avatar={template.avatar} size={40} />
                   <span>
                     <span className="block font-medium">{template.name}</span>
@@ -186,7 +186,7 @@ export default function Welcome() {
                 </button>
               ))}
               {templates.crews.map((crew) => (
-                <button key={crew.id} onClick={() => setPick(crew.id)} className={`flex gap-3 rounded-xl border p-3 text-left transition ${pick === crew.id ? "border-accent bg-accent/10" : "border-line bg-bg hover:border-muted"}`}>
+                <button key={crew.id} onClick={() => setPick(crew.id)} className={`flex gap-3 rounded-xl border p-3 text-left transition ${pick === crew.id ? "border-transparent bg-accent/10" : "border-line bg-bg hover:border-muted"}`}>
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-accent">
                     <Users size={20} />
                   </span>
@@ -209,7 +209,7 @@ export default function Welcome() {
         ) : null}
 
         {step === "computer" ? (
-          <section className="space-y-5 rounded-2xl border border-line bg-panel p-6">
+          <section className="space-y-5 card-frame p-6">
             <h1 className="text-2xl font-semibold">Connect a computer</h1>
             <p className="text-muted">
               Nodes plan and manage your Ensemble workspace from here. For real work (code, files, tests), they assign tasks to an agent on <strong className="text-ink">your</strong> computer, and you approve each one. A computer you already paired with Ensemble is ready; this page notices when one connects.
@@ -217,7 +217,7 @@ export default function Welcome() {
             <ComputerList computers={boot.data.computers} />
             <PairComputer paired={boot.data.computers.length > 0} />
             {boot.data.invites?.length ? (
-              <Link href="/requests" className="flex items-center gap-2 rounded-xl border border-accent/40 bg-accent/5 px-3 py-2 text-sm hover:border-accent">
+              <Link href="/requests" className="flex items-center gap-2 rounded-xl border border-transparent bg-accent/10 px-3 py-2 text-sm hover:bg-ink/[.04]">
                 <Inbox size={16} className="text-accent" /> {boot.data.invites.length} request{boot.data.invites.length === 1 ? "" : "s"} to join a room wait{boot.data.invites.length === 1 ? "s" : ""} for you
               </Link>
             ) : null}

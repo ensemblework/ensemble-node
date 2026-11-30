@@ -56,7 +56,7 @@ import { NodeAvatar } from "./node-avatar";
 import { Button, Drawer, Field, Input, Notice, Pill, Segmented, Spinner, Textarea } from "./ui";
 
 const TRIGGER_ICON = { schedule: CalendarClock, event: Zap, webhook: Webhook } as const;
-const SELECT = "rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-accent";
+const SELECT = "rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30";
 
 /** "5m ago", "just now", or the day for older ones. */
 function pastText(iso: string | null | undefined): string {
@@ -111,7 +111,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 export function TokenPanel({ routine, token, onDone }: { routine: Routine; token: string; onDone: () => void }) {
   const url = hookUrl(routine);
   return (
-    <section aria-label="Webhook token" className="mt-2 space-y-3 rounded-xl border border-warn/40 bg-warn/5 p-3">
+    <section aria-label="Webhook token" className="mt-2 space-y-3 rounded-xl border border-transparent bg-warn/10 p-3">
       <p className="flex items-start gap-2 text-sm font-medium">
         <KeyRound size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden />
         Copy the token now. You will not see it again.
@@ -143,7 +143,7 @@ function RoutineSwitch({ routine, busy, onToggle }: { routine: Routine; busy: bo
       className="inline-flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-muted transition hover:text-ink disabled:opacity-50"
     >
       <span aria-hidden>{active ? "Active" : "Paused"}</span>
-      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${active ? "border-accent bg-accent" : "border-line bg-raised"}`} aria-hidden>
+      <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${active ? "border-transparent bg-accent" : "border-line bg-raised"}`} aria-hidden>
         <span className={`inline-block h-3.5 w-3.5 rounded-full shadow transition ${active ? "translate-x-[17px] bg-accent-ink" : "translate-x-0.5 bg-muted"}`} />
       </span>
     </button>
@@ -167,7 +167,7 @@ function RunRow({ run, onOpen }: { run: RoutineRun; onOpen: () => void }) {
         {run.error ? <span className={`mt-0.5 block break-words ${run.status === "failed" ? "text-danger" : "text-muted"}`}>{run.error}</span> : null}
       </span>
       {run.missionId ? (
-        <button type="button" onClick={onOpen} className="shrink-0 rounded-lg px-2 py-1 font-medium text-accent hover:bg-raised">
+        <button type="button" onClick={onOpen} className="shrink-0 rounded-lg px-2 py-1 font-medium text-ink hover:bg-raised">
           Open
         </button>
       ) : null}
@@ -179,7 +179,7 @@ function RunRow({ run, onOpen }: { run: RoutineRun; onOpen: () => void }) {
 function RoutineRuns({ id, routine, onOpen }: { id: string; routine: Routine; onOpen: (run: RoutineRun) => void }) {
   const runs = useRoutineRuns(routine.id, true);
   return (
-    <div id={id} className="mt-2 rounded-xl border border-line bg-bg/60">
+    <div id={id} className="mt-2 rounded-xl bg-ink/[.035]">
       {runs.isLoading ? (
         <div className="flex justify-center py-3 text-muted">
           <Spinner className="h-4 w-4" />
@@ -245,9 +245,9 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
     void act("token", async () => setToken(await actions.newToken(routine)));
   };
   return (
-    <article id={`routine-${routine.id}`} aria-labelledby={titleId} className={`scroll-mt-6 rounded-2xl border bg-panel p-3.5 transition ${highlight ? "border-accent ring-2 ring-accent/40" : "border-line"}`}>
+    <article id={`routine-${routine.id}`} aria-labelledby={titleId} className={`scroll-mt-6 rounded-2xl border bg-panel p-3.5 transition ${highlight ? "border-transparent" : "border-line"}`}>
       <div className="flex items-start gap-2.5">
-        <Icon size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <Icon size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h3 id={titleId} className="min-w-0 break-words text-sm font-semibold">
@@ -273,7 +273,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
           </p>
           {routine.trigger === "webhook" ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-              <code className="min-w-0 max-w-full truncate rounded-md bg-bg px-1.5 py-1 font-mono text-[11px] text-muted" title={hookUrl(routine)}>
+              <code className="min-w-0 max-w-full truncate rounded-md bg-ink/[.05] px-1.5 py-1 font-mono text-[11px] text-muted" title={hookUrl(routine)}>
                 {hookUrl(routine)}
               </code>
               <CopyText text={hookUrl(routine)} label="Copy the address" />
@@ -289,7 +289,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
               <Play size={13} aria-hidden /> Run now
             </Button>
             {compact ? (
-              <Link href={`/routines#routine-${routine.id}`} className="rounded-lg px-2 py-1.5 text-xs text-accent hover:bg-raised">
+              <Link href={`/routines#routine-${routine.id}`} className="rounded-lg px-2 py-1.5 text-xs text-ink hover:bg-raised">
                 Edit or see its runs
               </Link>
             ) : (
@@ -310,7 +310,7 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
                 aria-expanded={history}
                 aria-controls={historyId}
                 onClick={() => setHistory(!history)}
-                className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
+                className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40"
               >
                 <ChevronRight size={13} className={`shrink-0 transition-transform ${history ? "rotate-90" : ""}`} aria-hidden />
                 <History size={14} className="shrink-0" aria-hidden />
@@ -373,7 +373,7 @@ function RunCardView({ boot, routine, run }: { boot: Bootstrap; routine: Routine
         <PlanCard message={message} ctx={ctx} detached />
       ) : null}
       {room ? (
-        <Link href={`/r/${room.id}`} className="inline-block text-sm text-accent hover:underline">
+        <Link href={`/r/${room.id}`} className="inline-block text-sm link-quiet">
           Open {where ?? room.title}
         </Link>
       ) : null}
@@ -501,7 +501,7 @@ function ScheduleFields({ formId, draft, set, problems }: { formId: string; draf
   const words = scheduleText(schedule, draft.timezone);
   const note = scheduleNote(schedule);
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg/60 p-3">
+    <div className="space-y-3 rounded-xl bg-ink/[.035] p-3">
       <div className="flex flex-wrap items-center gap-2">
         <select
           id={`${formId}-schedule`}
@@ -569,7 +569,7 @@ function EventFields({ formId, draft, set, problems }: { formId: string; draft: 
   const change = (patch: Partial<RoutineDraft["event"]>) => set({ event: { ...event, ...patch } });
   const actions = EVENT_ACTIONS[event.on];
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-bg/60 p-3">
+    <div className="space-y-3 rounded-xl bg-ink/[.035] p-3">
       <Segmented
         label="What changes"
         size="sm"
@@ -586,7 +586,7 @@ function EventFields({ formId, draft, set, problems }: { formId: string; draft: 
           {actions.map((row) => {
             const on = event.actions.includes(row.id);
             return (
-              <label key={row.id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-accent/60 bg-accent/5" : "border-line"}`}>
+              <label key={row.id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-sm transition ${on ? "border-transparent bg-accent/10" : "border-line"}`}>
                 <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={on} onChange={(change_) => change({ actions: change_.target.checked ? [...event.actions, row.id] : event.actions.filter((action) => action !== row.id) })} />
                 {row.label}
               </label>
@@ -780,7 +780,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
         ) : draft.trigger === "event" ? (
           <EventFields formId={formId} draft={draft} set={set} problems={problems} />
         ) : (
-          <div className="space-y-2 rounded-xl border border-line bg-bg/60 p-3 text-sm text-muted">
+          <div className="space-y-2 rounded-xl bg-ink/[.035] p-3 text-sm text-muted">
             {routine?.trigger === "webhook" ? (
               <>
                 <CopyRow label="Address" value={hookUrl(routine)} />
@@ -900,7 +900,7 @@ export function RoutinesView() {
           ))
         ) : (
           <div className="rounded-2xl border border-dashed border-line px-5 py-10 text-center">
-            <Repeat size={26} className="mx-auto text-accent" aria-hidden />
+            <Repeat size={26} className="mx-auto text-muted" aria-hidden />
             <h2 className="mt-3 font-semibold">No routines yet</h2>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted">
               For example: every weekday at 09:00, summarise what changed on my board; when a task moves, check its page; when the deploy calls, read its logs.
@@ -911,7 +911,7 @@ export function RoutinesView() {
               </Button>
             ) : (
               <p className="mt-4 text-sm">
-                <Link href="/new" className="text-accent hover:underline">
+                <Link href="/new" className="link-quiet">
                   Make a node first
                 </Link>
               </p>
@@ -957,7 +957,7 @@ export function NodeRoutines({ node }: { node: NodeFull }) {
         <p className="text-sm text-muted">None yet.</p>
       )}
       {adding ? (
-        <div className="rounded-xl border border-line bg-bg/60 p-3">
+        <div className="rounded-xl bg-ink/[.035] p-3">
           <RoutineForm boot={boot.data} nodeId={node.id} lockNode onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
         </div>
       ) : (
@@ -965,7 +965,7 @@ export function NodeRoutines({ node }: { node: NodeFull }) {
           <Button tone="ghost" onClick={() => setAdding(true)}>
             <Plus size={15} aria-hidden /> New routine
           </Button>
-          <Link href="/routines" className="text-sm text-accent hover:underline">
+          <Link href="/routines" className="text-sm link-quiet">
             All routines
           </Link>
         </div>

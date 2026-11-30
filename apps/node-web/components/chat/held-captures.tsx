@@ -255,7 +255,7 @@ export function HeldCapturesCard({ message, ctx, node }: { message: Message; ctx
       <div className="space-y-2.5">
         <HeldFiles card={message} />
         {typeof data.planId === "string" && data.planId ? (
-          <button type="button" onClick={() => ctx.onJump(data.planId)} className="text-xs text-accent hover:underline">
+          <button type="button" onClick={() => ctx.onJump(data.planId)} className="text-xs link-quiet">
             See the plan
           </button>
         ) : null}

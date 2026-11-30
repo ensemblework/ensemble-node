@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, File as FileIcon, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Paperclip, Presentation, RotateCw, Search, Upload, X } from "lucide-react";
+import { Check, File as FileIcon, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Paperclip, Plus, Presentation, RotateCw, Search, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isCancelled, uploadFile } from "@/lib/api";
@@ -245,7 +245,7 @@ export function useFileDrop(onFiles: (files: File[]) => void, enabled: boolean) 
 /** The drop target's label, over the composer while files are held above it. */
 export function DropHint() {
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-accent bg-panel/90 text-sm font-medium text-accent" aria-hidden>
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl border-2 border-dashed border-ink/25 bg-panel/90 text-sm font-medium text-muted" aria-hidden>
       <Upload size={16} className="mr-2" /> Drop to attach
     </div>
   );
@@ -298,9 +298,9 @@ export function AttachButton({ attachments, hint, disabled }: { attachments: Att
         aria-expanded={menu}
         disabled={disabled || full}
         onClick={() => setMenu(!menu)}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${menu ? "bg-raised text-ink" : "text-muted"}`}
+        className={`inline-flex size-9 items-center justify-center rounded-full transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink enabled:active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-40 ${menu ? "bg-raised text-ink" : "text-muted"}`}
       >
-        <Paperclip size={16} />
+        <Plus size={20} strokeWidth={1.75} />
       </button>
       {menu ? (
         <div
@@ -313,7 +313,7 @@ export function AttachButton({ attachments, hint, disabled }: { attachments: Att
             const at = items.indexOf(document.activeElement as HTMLElement);
             items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
           }}
-          className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-2xl border border-line bg-panel p-1.5 shadow-2xl"
+          className="popover-in absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl bg-panel p-1 shadow-pop"
         >
           <MenuItem
             onClick={() => {
@@ -400,7 +400,7 @@ function FilesPicker({ open, onClose, attachments }: { open: boolean; onClose: (
                         {kindLabel(file.kind)} · {sizeLabel(file.byteSize)} · {fileDate(file.createdAt)}
                       </span>
                     </span>
-                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-accent bg-accent text-accent-ink" : "border-line"}`} aria-hidden>
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-transparent bg-accent text-accent-ink" : "border-line"}`} aria-hidden>
                       {on ? <Check size={12} /> : null}
                     </span>
                   </button>
@@ -413,7 +413,7 @@ function FilesPicker({ open, onClose, attachments }: { open: boolean; onClose: (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
           <span>
             {attachments.items.length} of {MAX_ATTACHMENTS} attached ·{" "}
-            <External href={ENSEMBLE_LINKS.files} icon className="text-accent hover:underline">
+            <External href={ENSEMBLE_LINKS.files} icon className="link-quiet">
               Open Files in Ensemble
             </External>
           </span>
@@ -430,7 +430,7 @@ function ShelfChip({ row, onRemove, onRetry }: { row: Attachment; onRemove: () =
   const uploading = row.status === "uploading";
   const failed = row.status === "failed";
   return (
-    <li className={`relative flex w-56 max-w-full items-center gap-2.5 overflow-hidden rounded-xl border bg-bg/70 p-1.5 pr-1 ${failed ? "border-danger/40" : "border-line"}`}>
+    <li className={`relative flex w-56 max-w-full items-center gap-2.5 overflow-hidden rounded-xl border bg-bg/70 p-1.5 pr-1 ${failed ? "border-transparent" : "border-line"}`}>
       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-raised text-muted">
         {row.preview ? <img src={row.preview} alt="" className="h-full w-full object-cover" /> : <FileKindIcon kind={row.kind} size={18} />}
         {uploading ? (

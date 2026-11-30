@@ -7,6 +7,8 @@
 ```
 ensemble-node/
 ├── apps/node-web/               the website (Next.js 15)
+│   ├── DESIGN.md                the design system: palette, type, radii, layout, components and named rules
+│   ├── PRODUCT.md, .impeccable/ product facts and the agreed direction for the design tooling
 │   ├── app/
 │   │   ├── page.tsx             landing (signed in → /chat)
 │   │   ├── health/route.ts      /health: the commit this build was published from
@@ -42,7 +44,8 @@ ensemble-node/
 │   │   │                        (computer-card.tsx), a run's question or permission (run-decision-card.tsx), a
 │   │   │                        command to run as administrator (sudo-card.tsx), captures held for the owner to check
 │   │   │                        (held-captures.tsx), a run's live view (live-view.tsx), plan card (plan-card.tsx), helper
-│   │   │                        threads (helper-thread.tsx), the "Working on" strip (work-strip.tsx), rooms with
+│   │   │                        threads (helper-thread.tsx), the question tray above the composer (ask-tray.tsx), a plan's
+│   │   │                        or run's one-line receipt in the chat (receipt.tsx), rooms with
 │   │   │                        other people: their cards (room-cards.tsx: a request and its owner's card, a
 │   │   │                        disclosure, status cards, a node's proposal, a lead asking to add a node to its
 │   │   │                        crew) and each person's own side
@@ -56,10 +59,14 @@ ensemble-node/
 │   │   │                        a device code for the owner (device-code-card.tsx), a node's live terminal or
 │   │   │                        browser (live-card.tsx), a turn's trace in a drawer (trace-view.tsx), a stuck
 │   │   │                        plan step's one decision (plan-decision-card.tsx)
+│   │   ├── work/                work beside the chat: the tree nested under the open chat in the list (work-tree.tsx),
+│   │   │                        the panel that opens a plan, session or question on the right or as a sheet
+│   │   │                        (work-panel.tsx), and which item is open (work-store.ts)
 │   │   ├── shell.tsx            recent-chat sidebar, workspace menu, phone sheet, layout, auth guard, ⌘K search
 │   │   ├── sidebar-frame.tsx    desktop resize handle, keyboard and saved width
 │   │   ├── appearance-provider.tsx, appearance-settings.tsx
 │   │   │                        browser-local mode, suite colours, chat backgrounds and quiet mode
+│   │   ├── node-preview.tsx     Create's live preview of the node being made: face, name, handle, a first exchange
 │   │   ├── node-life.tsx, node-companion.tsx, room-avatar.tsx
 │   │   │                        local visits, interactive node portraits, smooth crew/room graph handoffs
 │   │   ├── node-expressions.ts  bounded GSAP greetings, happy morphs, winks, blinks and twinkles
@@ -97,6 +104,8 @@ ensemble-node/
 │   │   │                        original references, line quotes, pane bounds and memory-only save queues (tested)
 │   │   ├── api.ts, config.ts    Ensemble API client (credentials: include), downloads, uploads to Files with
 │   │   │                        progress and cancel; URLs and links into Ensemble
+│   │   ├── work-tree.ts         a conversation's work from the loaded messages: questions, plans, sessions, helpers (tested)
+│   │   ├── link-label.ts        a bare link's chip label, GitHub pull requests and issues as owner/repo #N (tested)
 │   │   ├── environment.ts       testing or production; refuses a build that mixes them (tested)
 │   │   ├── appearance.ts, node-life.ts, sidebar.ts
 │   │   │                        validated local preferences, pre-hydration theme, palette contrast,

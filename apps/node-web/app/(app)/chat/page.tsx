@@ -14,7 +14,7 @@ import { ago } from "@/lib/text";
 import { toastError } from "@/lib/toast";
 import { AttachButton, AttachmentShelf, DropHint, pasteFiles, useAttachments, useFileDrop } from "@/components/chat/attachments";
 import { dmRoomOf } from "@/components/shell";
-import { NodeAvatar } from "@/components/node-avatar";
+import { NodeAvatar, nodeTint } from "@/components/node-avatar";
 import { NodeCompanion } from "@/components/node-companion";
 import { RoomAvatar } from "@/components/room-avatar";
 import { Mark } from "@/components/brand";
@@ -73,14 +73,13 @@ export default function Home() {
     <div className="scroll-thin relative h-full overflow-y-auto">
       <div className="home-surface relative mx-auto max-w-3xl space-y-9 px-4 py-8 md:px-8 md:py-12">
         <div className="space-y-6 text-center">
-          <div className="flex items-center justify-center gap-2 text-xs text-muted"><Mark size={18} /><span>Your space, your teammates.</span></div>
-          {chosen ? <div className="flex justify-center"><NodeCompanion key={chosen.id} node={chosen} size={56} visit /></div> : null}
+          {chosen ? <div className="flex justify-center"><NodeCompanion key={chosen.id} node={chosen} size={72} visit /></div> : <div className="flex justify-center"><Mark size={40} /></div>}
           <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
             What are we working on?
           </h1>
           <p className="!mt-2 text-sm text-muted">A thought, a question, or the next thing to build.</p>
           {chosen ? (
-            <div {...drop.bind} className="chat-composer relative mx-auto max-w-2xl rounded-[22px] border border-line bg-panel p-2 text-left focus-within:border-accent/60">
+            <div {...drop.bind} className="chat-composer relative mx-auto max-w-2xl rounded-[24px] bg-panel p-2 text-left shadow-[inset_0_0_0_1px_rgb(var(--line))]">
               {drop.over ? <DropHint /> : null}
               <AttachmentShelf attachments={attachments} />
               <textarea
@@ -117,17 +116,17 @@ export default function Home() {
               </div>
             </div>
           ) : null}
-          {chosen && !text && !files.length ? <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2" aria-label="Conversation starters">{["Plan my day", "Explore an idea", "Build something"].map((label, index) => <button key={label} type="button" disabled={!me.verified} onClick={() => { setText(["Help me plan my day.", "I'd like to explore an idea: ", "I'd like to build "][index]!); composer.current?.focus(); }} className="min-h-9 rounded-full border border-line px-3.5 text-xs text-muted transition-colors hover:border-accent/40 hover:bg-panel hover:text-ink disabled:opacity-50">{label}</button>)}</div> : null}
+          {chosen && !text && !files.length ? <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2" aria-label="Conversation starters">{["Plan my day", "Explore an idea", "Build something"].map((label, index) => <button key={label} type="button" disabled={!me.verified} onClick={() => { setText(["Help me plan my day.", "I'd like to explore an idea: ", "I'd like to build "][index]!); composer.current?.focus(); }} className="min-h-9 rounded-full border border-line px-3.5 text-xs text-muted transition-colors hover:bg-ink/[.04] hover:bg-panel hover:text-ink disabled:opacity-50">{label}</button>)}</div> : null}
           {!me.verified ? (
             <p className="text-sm text-muted">
-              Verify your email to talk to nodes. <Link href="/welcome" className="text-accent">Verify now</Link>
+              Verify your email to talk to nodes. <Link href="/welcome" className="link-quiet">Verify now</Link>
             </p>
           ) : null}
         </div>
 
         {boot.data.invites?.length ? (
-          <Link href="/requests" className="mx-auto flex max-w-2xl items-center gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm hover:border-accent/70">
-            <Inbox className="text-accent" size={18} />
+          <Link href="/requests" className="mx-auto flex max-w-2xl items-center gap-3 rounded-2xl border border-transparent bg-accent/10 px-4 py-3 text-sm hover:bg-ink/[.04]">
+            <Inbox className="text-muted" size={18} />
             {boot.data.invites.length === 1
               ? `${boot.data.invites[0]!.from.name} asked you to join “${boot.data.invites[0]!.room.title}”`
               : `${boot.data.invites.length} requests to join a room`}
@@ -135,7 +134,7 @@ export default function Home() {
         ) : null}
 
         {waitingIn.length ? (
-          <section aria-labelledby="waiting-title" className="mx-auto max-w-2xl rounded-2xl border border-warn/40 bg-warn/5 px-4 py-3 text-sm">
+          <section aria-labelledby="waiting-title" className="mx-auto max-w-2xl rounded-[20px] bg-panel px-4 py-3 text-sm shadow-[inset_0_0_0_1px_rgb(var(--line))]">
             <p id="waiting-title" className="flex items-center gap-2 font-medium">
               <ShieldQuestion className="shrink-0 text-warn" size={18} aria-hidden />
               {waiting === 1 ? "Something waits for you" : `${waiting} things wait for you`} in {waitingIn.length === 1 ? "a chat" : `${waitingIn.length} chats`}
@@ -146,7 +145,7 @@ export default function Home() {
                   <Link
                     href={`/r/${room.id}${first ? `#m-${first}` : ""}`}
                     onClick={() => (first ? requestJump(room.id, first) : undefined)}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-warn/40 bg-panel px-2.5 py-1 text-xs hover:border-warn/70"
+                    className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full bg-warn/[.1] px-3 py-1 text-xs transition-colors duration-100 hover:bg-warn/[.16]"
                   >
                     <span className="size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
                     <span className="truncate">{room.title}</span>
@@ -164,17 +163,17 @@ export default function Home() {
             {nodes.map((node) => {
               const dm = dmRoomOf(boot.data, node.id);
               return (
-                <Link key={node.id} href={dm ? `/r/${dm.id}` : `/n/${node.id}`} title={`@${node.slug}`} className="node-link group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-panel/60 p-3.5 transition-colors hover:border-accent/40 hover:bg-panel">
-                  <NodeAvatar node={node} size={42} dim={node.status === "paused"} />
+                <Link key={node.id} href={dm ? `/r/${dm.id}` : `/n/${node.id}`} title={`@${node.slug}`} className="node-link group flex min-w-0 items-center gap-3.5 rounded-2xl p-3 transition-colors duration-100 hover:bg-raised/60" style={nodeTint(node.avatar)}>
+                  <NodeAvatar node={node} size={48} dim={node.status === "paused"} />
                   <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{node.name}</span>
+                  <span className="node-ink block truncate text-[14px] font-semibold">{node.name}</span>
                   <span className="mt-0.5 block truncate text-xs text-muted">{node.status === "paused" ? "Paused" : busy.has(node.id) ? "Working…" : node.role}</span>
                   </span>
                   <ArrowUpRight size={14} className="shrink-0 text-muted opacity-40 transition-opacity group-hover:opacity-100" aria-hidden />
                 </Link>
               );
             })}
-            {!nodes.length ? <Link href="/new?tab=node" className="flex min-h-24 items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm text-muted hover:border-accent/40 hover:text-ink"><Plus size={18} aria-hidden />Create your first node</Link> : null}
+            {!nodes.length ? <Link href="/new?tab=node" className="flex min-h-24 items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-sm text-muted hover:bg-ink/[.04] hover:text-ink"><Plus size={18} aria-hidden />Create your first node</Link> : null}
           </div>
         </section>
 

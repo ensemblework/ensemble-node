@@ -93,7 +93,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
         role="option"
         aria-selected={selected}
         onClick={() => void choose({ provider: option.provider, model: option.model })}
-        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${selected ? "text-accent" : ""}`}
+        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${selected ? "text-ink" : ""}`}
       >
         <ModelLogo model={option.model} provider={option.provider} size={20} decorative />
         <span className="min-w-0 flex-1">
@@ -116,7 +116,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
           aria-expanded={open}
           aria-label={`${label}: ${name}`}
           onClick={() => setOpen(!open)}
-          className="flex w-full items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-left text-sm outline-none transition hover:border-muted focus:border-accent disabled:opacity-50"
+          className="flex w-full items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 text-left text-sm outline-none transition hover:border-muted focus:border-ink/30 disabled:opacity-50"
         >
           <ModelLogo model={actualModel} provider={value.provider} size={20} decorative />
           <span className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
       )}
 
       {open ? (
-        <div ref={list} role="listbox" aria-label={label} className="scroll-thin absolute left-0 z-40 mt-1 max-h-[min(70vh,520px)] w-[min(400px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-2xl max-md:fixed max-md:inset-x-3 max-md:top-28 max-md:max-h-[60dvh] max-md:w-auto">
+        <div ref={list} role="listbox" aria-label={label} className="scroll-thin absolute left-0 z-40 mt-1 max-h-[min(70vh,520px)] w-[min(400px,calc(100vw-1.5rem))] overflow-y-auto card-frame p-1.5 shadow-2xl max-md:fixed max-md:inset-x-3 max-md:top-28 max-md:max-h-[60dvh] max-md:w-auto">
           {options.length > 8 ? (
             <div className="sticky top-0 z-10 bg-panel p-1 pb-1.5">
               <input
@@ -162,7 +162,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
               role="option"
               aria-selected={!value.model}
               onClick={() => void choose({ provider: null, model: null })}
-              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${!value.model ? "text-accent" : ""}`}
+              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-raised focus:bg-raised ${!value.model ? "text-ink" : ""}`}
             >
               <ModelLogo model={preset?.model ?? fallback} provider={preset?.provider} size={20} decorative />
               <span className="min-w-0 flex-1">
@@ -174,7 +174,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
           ) : null}
           {sections.map((section, index) => (
             <div key={section.id} className="mt-1">
-              {sections[index - 1]?.title !== section.title ? <div className="px-2.5 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{section.title}</div> : null}
+              {sections[index - 1]?.title !== section.title ? <div className="px-2.5 pb-0.5 pt-2 text-[11px] font-medium text-muted">{section.title}</div> : null}
               {section.sub ? <div className="px-2.5 pb-0.5 pt-1 text-[11px] text-muted">{section.sub}</div> : null}
               {section.options.map(row)}
             </div>
@@ -191,7 +191,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
             </p>
           ))}
           <div className="mt-1 flex items-center justify-between gap-2 border-t border-line px-2.5 pb-1 pt-2 text-xs text-muted">
-            <External href={ENSEMBLE_LINKS.models} className="text-accent hover:underline" icon>
+            <External href={ENSEMBLE_LINKS.models} className="link-quiet" icon>
               Manage models
             </External>
             <InfoTip label="About model costs" text="Included models use your monthly credits. Multipliers compare a typical turn with the 1× model. API keys use your provider account; AI plans run on your paired computer." />

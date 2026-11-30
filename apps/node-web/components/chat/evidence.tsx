@@ -138,10 +138,10 @@ const FAMILY_ICON: Record<FileFamily, typeof FileText> = {
   other: FileIcon,
 };
 const FAMILY_TINT: Partial<Record<FileFamily, string>> = {
-  code: "text-accent",
-  markup: "text-accent",
-  data: "text-accent",
-  markdown: "text-accent",
+  code: "text-muted",
+  markup: "text-muted",
+  data: "text-muted",
+  markdown: "text-muted",
   pdf: "text-danger",
   archive: "text-warn",
   spreadsheet: "text-ok",
@@ -181,7 +181,7 @@ function Caption({ item, requirement }: { item: EvidenceItem; requirement: Requi
       {item.caption ? <span className="line-clamp-2 block break-words">{item.caption}</span> : null}
       {requirement ? (
         requirement.href ? (
-          <a href={requirement.href} className="line-clamp-1 block text-accent hover:underline">
+          <a href={requirement.href} className="line-clamp-1 block link-quiet">
             For: {requirement.text}
           </a>
         ) : (
@@ -213,7 +213,7 @@ function PictureTile({ item, via, onOpen, requirement, alone }: Tile & { onOpen:
         title={item.name}
         style={style}
         data-tall={tall || undefined}
-        className={`group relative block w-full overflow-hidden rounded-lg border border-line bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${tall && alone ? "h-[min(360px,60vh)]" : style && !tall ? "" : "aspect-[16/10]"}`}
+        className={`group relative block w-full overflow-hidden rounded-lg border border-line bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 ${tall && alone ? "h-[min(360px,60vh)]" : style && !tall ? "" : "aspect-[16/10]"}`}
       >
         {shown && "url" in shown ? (
           <img
@@ -306,7 +306,7 @@ function FileRow({ item, via, requirement, onOpen }: Tile & { onOpen: (inDialog:
   const size = typeof item.size === "number" ? sizeLabel(item.size) : "";
   return (
     <li className="flex max-w-full" data-file={type.family}>
-      <div className="flex w-72 max-w-full items-center rounded-xl border border-line bg-panel pr-1 transition-colors hover:border-accent">
+      <div className="flex w-72 max-w-full items-center rounded-xl border border-line bg-panel pr-1 transition-colors hover:bg-ink/[.04]">
       <button
         type="button"
         onClick={event => onOpen(Boolean(event.currentTarget.closest('[role="dialog"]')))}

@@ -27,7 +27,7 @@ import { settingsLine } from "@/lib/session";
 import { ago, clock } from "@/lib/text";
 import { toast, toastError } from "@/lib/toast";
 import type { Attempt, Message, PlanData, PlanRoutine, PlanStep } from "@/lib/types";
-import { NodeAvatar } from "../node-avatar";
+import { nodeTint, NodeAvatar } from "../node-avatar";
 import { Pill, Spinner } from "../ui";
 import { ApprovalCard } from "./approval-card";
 import { EvidenceGallery, type RequirementLink } from "./evidence";
@@ -59,7 +59,7 @@ function withRuns(loaded: readonly Message[], read: readonly Message[] | undefin
 function StepIcon({ step, held }: { step: PlanStep; held: boolean }) {
   const outcome = stepOutcome(step);
   if (held) return <Hourglass size={14} className="text-warn" aria-hidden />;
-  if (step.status === "working") return <Spinner className="h-3.5 w-3.5 text-accent" />;
+  if (step.status === "working") return <span className="work-spinner" aria-hidden />;
   if (step.status === "done" && outcome === "fail") return <CircleX size={15} className="text-danger" aria-hidden />;
   if (step.status === "done" && (outcome === "blocked" || outcome === "unverified")) return <AlertTriangle size={15} className="text-warn" aria-hidden />;
   if (step.status === "done") return <Check size={15} className="text-ok" aria-hidden />;
@@ -80,9 +80,9 @@ function RoutineChip({ routine }: { routine: PlanRoutine }) {
     <Link
       href={`/routines#routine-${routine.id}`}
       title={routine.trigger ? `${routine.title} · ${routine.trigger}` : routine.title}
-      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition hover:border-accent/50 hover:text-ink"
+      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-ink/[.05] px-2 py-0.5 text-[11px] text-muted transition-colors duration-100 hover:bg-ink/10 hover:text-ink"
     >
-      <Repeat size={11} className="shrink-0 text-accent" aria-hidden />
+      <Repeat size={11} className="shrink-0 text-muted" aria-hidden />
       <span className="truncate">Routine · {routine.title}</span>
     </Link>
   );
@@ -113,7 +113,7 @@ function StopButton({ onStop, stopping, label }: { onStop: () => void; stopping:
       disabled={stopping}
       aria-label={label}
       title={label}
-      className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted hover:bg-raised hover:text-danger disabled:opacity-50"
+      className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
     >
       {stopping ? <Spinner className="h-3 w-3" /> : <CircleStop size={13} aria-hidden />} {stopping ? "Stopping…" : "Stop"}
     </button>
@@ -164,14 +164,14 @@ function PlanAsks({ cards, plan, ctx }: { cards: Message[]; plan: PlanData; ctx:
   return (
     <section className="space-y-1.5" aria-label={asks.open.length ? "Needs you" : "Answered questions"}>
       {asks.open.length ? (
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-warn">
+        <p className="flex items-center gap-1.5 text-xs font-medium text-warn">
           <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
           Needs you{asks.open.length > 1 ? ` · ${asks.open.length}` : ""}
         </p>
       ) : null}
       {asks.open.map((id) => ask(id, true))}
       {hidden ? (
-        <button type="button" onClick={() => setEarlier(true)} className="rounded-md px-1 text-xs text-accent hover:bg-raised">
+        <button type="button" onClick={() => setEarlier(true)} className="rounded-md px-1 text-xs text-ink hover:bg-raised">
           Show {hidden} earlier {hidden === 1 ? "answer" : "answers"}
         </button>
       ) : null}
@@ -187,7 +187,7 @@ function Attempts({ attempts, kind, handles }: { attempts: Attempt[]; kind?: str
         const badge = outcomeBadge(attempt.outcome);
         const tally = checkTally(attempt.checks);
         return (
-          <li key={attempt.n} className="rounded-lg border border-line/70 bg-panel/60 px-2.5 py-2">
+          <li key={attempt.n} className="rounded-lg bg-ink/[.035] px-3 py-2">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <span className="font-medium text-ink">{attemptLabel(attempt)}</span>
               {badge ? <Pill tone={badge.tone}>{badge.label}</Pill> : !attempt.endedAt ? <Pill tone="accent">Working</Pill> : null}
@@ -225,12 +225,12 @@ function Ledger({ plan, planId }: { plan: PlanData; planId: string }) {
   const hasCriteria = requirements.some((row) => row.acceptance?.length);
   const textOf = (id: string) => requirements.find((row) => row.id === id)?.text ?? id;
   return (
-    <section className="rounded-xl border border-line bg-bg/60" aria-label="Requirements">
+    <section className="rounded-xl bg-ink/[.035]" aria-label="Requirements">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-xs text-muted">
-        <span className="font-semibold uppercase tracking-wide">Requirements</span>
+        <span className="font-medium">Requirements</span>
         {requirements.length ? <span>{ledgerSummary(requirements)}</span> : null}
         {hasCriteria ? (
-          <button type="button" onClick={() => setCriteria(!criteria)} aria-expanded={criteria} className="ml-auto rounded-md px-1.5 py-0.5 text-accent hover:bg-raised">
+          <button type="button" onClick={() => setCriteria(!criteria)} aria-expanded={criteria} className="ml-auto rounded-md px-1.5 py-0.5 text-ink hover:bg-raised">
             {criteria ? "Hide criteria" : "Show criteria"}
           </button>
         ) : null}
@@ -301,7 +301,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
     return found ? { text: found.text, href: `#${requirementAnchor(planId, id)}` } : { text: id };
   };
   return (
-    <li id={stepAnchor(planId, step.id)} tabIndex={-1} className="scroll-mt-16 rounded-xl border border-line bg-bg/60 outline-none transition-shadow target:ring-2 target:ring-accent/50 focus-visible:ring-2 focus-visible:ring-accent/50">
+    <li id={stepAnchor(planId, step.id)} tabIndex={-1} className="scroll-mt-16 outline-none transition-colors target:bg-accent/[.06] focus-visible:bg-raised/60">
       <button
         type="button"
         onClick={() => {
@@ -310,7 +310,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
         }}
         aria-expanded={open}
         aria-controls={bodyId}
-        className="flex w-full items-start gap-2.5 px-3 py-2 text-left"
+        className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors duration-100 hover:bg-ink/[.03]"
       >
         <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
           <StepIcon step={step} held={badges.held} />
@@ -318,7 +318,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
         {node ? <NodeAvatar node={node} size={20} /> : null}
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <span className="font-medium">{helping ? `Helper · ${node?.name ?? step.name ?? `@${step.handle}`}` : `@${step.handle}`}</span>
+            <span className="node-ink font-medium" style={node ? nodeTint(node.avatar) : undefined}>{helping ? `Helper · ${node?.name ?? step.name ?? `@${step.handle}`}` : node?.name ?? `@${step.handle}`}</span>
             {kindLine ? <span className="text-xs text-muted">{kindLine}</span> : null}
             <Pill tone={badges.status.tone}>{badges.status.label}</Pill>
             {badges.outcome ? <Pill tone={badges.outcome.tone}>{badges.outcome.label}</Pill> : null}
@@ -332,19 +332,19 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
             {runs.length ? <span className="text-xs text-muted">{runs.length} agent run{runs.length === 1 ? "" : "s"}</span> : null}
             {evidence.length ? <span className="text-xs text-muted">{evidenceCount(evidence)}</span> : null}
           </span>
-          {open ? null : <span className="mt-0.5 line-clamp-1 text-sm text-muted">{oneLine(step.brief)}</span>}
+          {open ? null : <span className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-muted">{oneLine(step.brief)}</span>}
         </span>
-        <ChevronRight size={15} className={`mt-1 shrink-0 text-muted transition ${open ? "rotate-90" : ""}`} aria-hidden />
+        <ChevronRight size={15} className={`mt-0.5 shrink-0 text-faint transition-transform duration-150 ${open ? "rotate-90" : ""}`} aria-hidden />
       </button>
       {brings.length ? (
         <p className="flex items-start gap-1 px-3 pb-2 text-xs text-muted">
-          <GitMerge size={12} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+          <GitMerge size={12} className="mt-0.5 shrink-0 text-muted" aria-hidden />
           <span className="min-w-0">
             Brings in{" "}
             {brings.map((row, at) => (
               <span key={row.id}>
                 {at ? (at === brings.length - 1 ? " and " : ", ") : ""}
-                <a href={`#${stepAnchor(planId, row.id)}`} className="text-accent hover:underline">
+                <a href={`#${stepAnchor(planId, row.id)}`} className="link-quiet">
                   {row.label}
                 </a>
               </span>
@@ -354,7 +354,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
         </p>
       ) : null}
       {stale ? (
-        <p className="mx-3 mb-2 flex items-start gap-1.5 rounded-lg border border-warn/40 bg-warn/5 px-2 py-1.5 text-xs text-warn" role="note">
+        <p className="mx-3 mb-2 flex items-start gap-1.5 rounded-lg border border-transparent bg-warn/10 px-2 py-1.5 text-xs text-warn" role="note">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
           <span>{stale}</span>
         </p>
@@ -372,7 +372,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
                   {covers.map((row, at) => (
                     <span key={row.id}>
                       {at ? ", " : ""}
-                      <a href={`#${requirementAnchor(planId, row.id)}`} className="text-accent hover:underline">
+                      <a href={`#${requirementAnchor(planId, row.id)}`} className="link-quiet">
                         {row.text}
                       </a>
                     </span>
@@ -399,11 +399,11 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
           {helping ? thread ? <HelperThreadChip thread={thread} /> : <p className="text-xs text-muted">Its thread is gone: a helper and its room go after 3 quiet days.</p> : null}
         </div>
       ) : said && !working ? (
-        <div className="line-clamp-3 border-t border-line px-3 py-2 text-sm">
+        <div className="line-clamp-3 pb-2.5 pl-[2.375rem] pr-3 text-[13px] text-muted">
           <RichText text={said} handles={ctx.handles} small kindLinks />
         </div>
       ) : working && step.progress ? (
-        <p className="live-shine truncate border-t border-line px-3 py-1.5 text-[13px]" title={oneLine(step.progress)} aria-live="polite">
+        <p className="live-shine -mt-1 truncate pb-2.5 pl-[2.375rem] pr-3 text-[12.5px]" title={oneLine(step.progress)} aria-live="polite">
           {oneLine(step.progress)}
         </p>
       ) : null}
@@ -430,11 +430,11 @@ function WorkCard({ message, plan, cards, ctx, onOpen }: { message: Message; pla
   const bodyId = `work-${message.id}`;
   const routine = routineOf(plan.routine);
   return (
-    <div className="space-y-2 rounded-2xl border border-line bg-panel px-3 py-3">
+    <div className="card-frame space-y-2.5 px-3.5 py-3.5">
       {opening && opening !== title ? <RichText text={opening} handles={ctx.handles} /> : null}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        {node ? <NodeAvatar node={node} size={18} /> : null}
-        <span className="font-semibold uppercase tracking-wide">Work</span>
+        {node ? <NodeAvatar node={node} size={20} /> : null}
+        <span className="font-medium">Work</span>
         {kindLine ? <span>{kindLine}</span> : null}
         <Pill tone={mission.tone}>{mission.label}</Pill>
         {badges?.outcome && !mission.live ? <Pill tone={badges.outcome.tone}>{badges.outcome.label}</Pill> : null}
@@ -442,7 +442,7 @@ function WorkCard({ message, plan, cards, ctx, onOpen }: { message: Message; pla
         {routine ? <RoutineChip routine={routine} /> : null}
         {mission.live && message.authorAccountId === ctx.meId ? <StopButton onStop={() => void stop()} stopping={stopping} label="Stop this work" /> : null}
       </div>
-      <p className="break-words text-sm font-medium">{title}</p>
+      <h3 className="break-words text-[15px] font-semibold leading-snug">{title}</h3>
       <NoteLine plan={plan} />
       {said ? (
         step?.status === "working" ? (
@@ -512,22 +512,24 @@ export function PlanCard({ message, ctx, detached = false }: { message: Message;
   const asks = ctx.tab ? cards.filter((row) => row.kind !== "approval" || row.private === message.private) : cards;
   const asking = planAsks(asks).stepsAsking;
   return (
-    <div className="space-y-2.5 rounded-2xl border border-line bg-panel px-3 py-3">
+    <div className="card-frame space-y-3 px-3.5 py-3.5">
       {message.body && message.body !== "Plan" ? <RichText text={message.body} handles={ctx.handles} /> : null}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="font-semibold uppercase tracking-wide">Plan</span>
-        {counting ? <Pill tone="accent">{progress.done} of {progress.total} done</Pill> : <Pill tone={mission.tone}>{mission.label}</Pill>}
-        {!counting && progress.total && mission.status !== "succeeded" ? <span>{progress.done} of {progress.total} done</span> : null}
+      {plan.goal?.trim() ? (
+        <h3 className="break-words text-[15px] font-semibold leading-snug tracking-[-0.01em]">
+          <span className="sr-only">Goal: </span>
+          {plan.goal.trim()}
+        </h3>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted">
+        <span className="flex items-center gap-2">
+          <span className="h-1.5 w-20 overflow-hidden rounded-full bg-ink/10" aria-hidden><span className="block h-full rounded-full bg-ok transition-[width] duration-300 ease-out" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} /></span>
+          <span className="tabular-nums">{progress.done} of {progress.total} done</span>
+        </span>
+        {counting ? null : <Pill tone={mission.tone}>{mission.label}</Pill>}
         {routine ? <RoutineChip routine={routine} /> : null}
         {mission.live && message.authorAccountId === ctx.meId ? <StopButton onStop={() => void stop()} stopping={stopping} label="Stop this plan" /> : null}
       </div>
       <NoteLine plan={plan} />
-      {plan.goal?.trim() ? (
-        <p className="break-words text-sm">
-          <span className="text-muted">Goal: </span>
-          {plan.goal.trim()}
-        </p>
-      ) : null}
       {facts.length ? (
         <p className="break-words text-xs text-muted">
           {facts.join(" · ")}
@@ -535,7 +537,7 @@ export function PlanCard({ message, ctx, detached = false }: { message: Message;
       ) : null}
       <PlanAsks cards={asks} plan={plan} ctx={ctx} />
       <Ledger plan={plan} planId={message.id} />
-      <ol className="space-y-1.5">
+      <ol className="divide-y divide-line overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_rgb(var(--line))]" aria-label="Steps">
         {plan.steps.map((step) => (
           <Step key={step.id} step={step} plan={plan} planId={message.id} cards={cards} ctx={ctx} onOpen={want} asking={asking.has(step.id)} />
         ))}

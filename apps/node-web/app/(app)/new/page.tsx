@@ -15,6 +15,7 @@ import { ModelPicker } from "@/components/model-picker";
 import { HandleInput } from "@/components/handle-input";
 import { AppearancePicker, NodeAvatar } from "@/components/node-avatar";
 import { NodePicker } from "@/components/node-picker";
+import { NodePreview } from "@/components/node-preview";
 import { Button, Field, Input, Notice, Segmented, Spinner, Textarea } from "@/components/ui";
 
 type Tab = "node" | "crew" | "room";
@@ -111,17 +112,20 @@ function NewNode({ boot }: { boot: Bootstrap }) {
   };
 
   // Phones show two compact cards a row, and the chosen one's summary under them.
-  const card = (selected: boolean) => `flex min-w-0 items-center gap-2.5 rounded-xl border p-2.5 text-left transition sm:items-start sm:gap-3 sm:p-3 ${selected ? "border-accent bg-accent/10" : "border-line bg-panel hover:border-muted"}`;
+  const card = (selected: boolean) => `relative flex min-w-0 items-center gap-2.5 rounded-2xl p-2.5 text-left transition-[background-color,transform] duration-150 ease-out active:scale-[.98] sm:items-start sm:gap-3 sm:p-3 ${selected ? "bg-accent/[.12]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:bg-raised/70"}`;
+  const tick = <span className="absolute right-2.5 top-2.5 hidden size-5 items-center justify-center rounded-full bg-accent text-accent-ink sm:flex" aria-hidden><Check size={12} strokeWidth={2.5} /></span>;
   const scratchSummary = "Name it, give it a role and write its instructions yourself.";
 
   return (
-    <section className="space-y-5">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <section className="min-w-0 space-y-5">
       <p className="text-sm text-muted">A node is a teammate with a role and instructions. Start from scratch or from a template; you can change everything later. Every node gets its own direct chat.</p>
       <div className="grid grid-cols-2 gap-2 sm:gap-3" role="radiogroup" aria-label="Start from">
         <button role="radio" aria-checked={template === SCRATCH} onClick={() => pick(SCRATCH)} className={card(template === SCRATCH)}>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-muted text-muted sm:h-10 sm:w-10" aria-hidden>
-            <Plus size={16} />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/[.07] text-muted sm:size-11" aria-hidden>
+            <Plus size={17} />
           </span>
+          {template === SCRATCH ? tick : null}
           <span className="min-w-0">
             <span className="block text-sm font-medium leading-snug sm:text-base">Start from scratch</span>
             <span className="hidden text-xs text-muted sm:block">{scratchSummary}</span>
@@ -129,9 +133,10 @@ function NewNode({ boot }: { boot: Bootstrap }) {
         </button>
         {templates.map((row) => (
           <button key={row.id} role="radio" aria-checked={template === row.id} onClick={() => pick(row.id)} className={card(template === row.id)}>
-            <span className="shrink-0 [&>svg]:h-8 [&>svg]:w-8 sm:[&>svg]:h-10 sm:[&>svg]:w-10" aria-hidden>
-              <NodeAvatar avatar={row.avatar} size={40} />
+            <span className="shrink-0" aria-hidden>
+              <NodeAvatar avatar={row.avatar} size={44} />
             </span>
+            {template === row.id ? tick : null}
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-snug sm:text-base">{row.name}</span>
               <span className="hidden text-xs text-muted sm:block">{row.summary}</span>
@@ -177,6 +182,8 @@ function NewNode({ boot }: { boot: Bootstrap }) {
         Create {name.trim() || "node"}
       </Button>
     </section>
+    <div className="hidden lg:block"><div className="sticky top-6"><NodePreview name={name || chosen?.name || ""} handle={slug} role={role || chosen?.role || ""} avatar={avatar} /></div></div>
+    </div>
   );
 }
 
@@ -211,7 +218,7 @@ function CrewRow({
   const label = row.name.trim() || "New node";
   const firstLine = row.charter.split("\n").find((line) => line.trim())?.trim() ?? "";
   return (
-    <li className={`rounded-xl border p-3 ${isLead ? "border-accent/60 bg-accent/5" : "border-line bg-bg"}`} data-crew-row={row.key}>
+    <li className={`rounded-xl border p-3 ${isLead ? "border-transparent bg-accent/10" : "border-line bg-bg"}`} data-crew-row={row.key}>
       <div className="flex items-start gap-2">
         <button type="button" onClick={() => setOpen(!open)} disabled={made} className="mt-0.5 shrink-0 rounded-xl p-0.5 hover:bg-raised" aria-label={`${label}'s look and instructions`} aria-expanded={open}>
           <NodeAvatar node={row} size={34} />
@@ -231,7 +238,7 @@ function CrewRow({
           </label>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
-          <label className={`inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-xs sm:min-w-[5.75rem] ${isLead ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised"}`}>
+          <label className={`inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-xs sm:min-w-[5.75rem] ${isLead ? "bg-accent/15 text-muted" : "text-muted hover:bg-raised"}`}>
             <input type="radio" name="crew-lead" className="sr-only" checked={isLead} onChange={onLead} />
             <Crown size={13} /> {isLead ? "Lead" : "Make lead"}
           </label>
@@ -250,12 +257,12 @@ function CrewRow({
         {!made ? <ModelPicker variant="compact" label={`${label}'s model`} value={{ provider: row.provider, model: row.model }} onChange={(next) => onChange(next)} /> : null}
         <span>{templateName ? `from the ${templateName} template` : "blank node"}</span>
         {!made ? (
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 text-accent hover:underline">
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 link-quiet">
             <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /> {open ? "Hide look and instructions" : "Look and instructions"}
           </button>
         ) : null}
         {same ? (
-          <button type="button" className="text-accent hover:underline" onClick={() => onSwap(same)}>
+          <button type="button" className="link-quiet" onClick={() => onSwap(same)}>
             Use your {same.name} (@{same.slug}) instead
           </button>
         ) : null}
@@ -408,7 +415,7 @@ function NewCrew({ boot }: { boot: Bootstrap }) {
         <div className="text-sm font-medium">Start from a suggestion</div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Suggestions">
           {templates.crews.map((crew) => (
-            <button key={crew.id} role="radio" aria-checked={suggestion === crew.id} onClick={() => suggest(crew.id)} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm ${suggestion === crew.id ? "border-accent bg-accent/10" : "border-line bg-panel hover:border-muted"}`} title={crew.summary}>
+            <button key={crew.id} role="radio" aria-checked={suggestion === crew.id} onClick={() => suggest(crew.id)} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm ${suggestion === crew.id ? "border-transparent bg-accent/10" : "border-line bg-panel hover:border-muted"}`} title={crew.summary}>
               <span className="flex -space-x-2" aria-hidden>
                 {crew.nodes.map((id) => (
                   <NodeAvatar key={id} avatar={templates.nodes.find((node) => node.id === id)?.avatar} size={20} />
@@ -417,7 +424,7 @@ function NewCrew({ boot }: { boot: Bootstrap }) {
               {crew.title}
             </button>
           ))}
-          <button role="radio" aria-checked={suggestion === null} onClick={() => suggest(null)} className={`rounded-xl border px-3 py-2 text-sm ${suggestion === null ? "border-accent bg-accent/10" : "border-line bg-panel hover:border-muted"}`}>
+          <button role="radio" aria-checked={suggestion === null} onClick={() => suggest(null)} className={`rounded-xl border px-3 py-2 text-sm ${suggestion === null ? "border-transparent bg-accent/10" : "border-line bg-panel hover:border-muted"}`}>
             Start empty
           </button>
         </div>
@@ -550,7 +557,7 @@ function NewRoom({ boot }: { boot: Bootstrap }) {
           </div>
           <ul className="space-y-1.5">
             {result.invited.map((row) => (
-              <li key={row.email} className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${row.ok ? "border-ok/30 bg-ok/5" : "border-danger/30 bg-danger/5"}`}>
+              <li key={row.email} className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${row.ok ? "border-transparent bg-ok/10" : "border-transparent bg-danger/10"}`}>
                 {row.ok ? <Check size={15} className="mt-0.5 shrink-0 text-ok" /> : <X size={15} className="mt-0.5 shrink-0 text-danger" />}
                 <span className="min-w-0">
                   <span className="block font-medium">{row.email}</span>
@@ -593,7 +600,7 @@ function NewRoom({ boot }: { boot: Bootstrap }) {
       </Button>
       {!boot.nodes.length ? (
         <p className="text-sm text-muted">
-          You need a node to bring. <Link href="/new?tab=node" className="text-accent">Make one first</Link>.
+          You need a node to bring. <Link href="/new?tab=node" className="link-quiet">Make one first</Link>.
         </p>
       ) : null}
     </section>
@@ -618,8 +625,8 @@ function NewPage() {
   }
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-8">
-        <h1 className="text-2xl font-semibold">Create</h1>
+      <div className={`mx-auto space-y-6 px-4 py-8 md:px-8 ${tab === "node" ? "max-w-5xl" : "max-w-3xl"}`}>
+        <h1 className="text-2xl font-semibold tracking-[-0.015em]">Create</h1>
         <Segmented
           label="What to create"
           value={tab}

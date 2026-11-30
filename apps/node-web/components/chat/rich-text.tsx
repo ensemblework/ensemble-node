@@ -1,12 +1,33 @@
 /** @jsxRuntime automatic */
 
-import { Fragment } from "react";
+import { createContext, Fragment, useContext, type CSSProperties } from "react";
+import type { Avatar } from "@/lib/types";
+import { NodeGlyph } from "../node-avatar";
 import { ENSEMBLE_APP } from "@/lib/config";
 import { formatEntityText, type EntityRef } from "@/lib/entity-text";
 import { BULLETS } from "@/lib/chat-format";
 import { blocks, boldParts } from "@/lib/markdown";
 import { linkTarget, pieces } from "@/lib/text";
+import { linkLabel } from "@/lib/link-label";
+import { Globe } from "lucide-react";
 import { CodeBlock } from "./code-block";
+
+/** Who a handle is in the open conversation, so its mentions show its face and colour (GrokBot). */
+export type MentionLook = { avatar?: Avatar; person?: boolean };
+export const MentionLooks = createContext<ReadonlyMap<string, MentionLook>>(new Map());
+
+function Mention({ text, handle }: { text: string; handle: string }) {
+  const look = useContext(MentionLooks).get(handle);
+  if (look?.avatar) {
+    return (
+      <span className="mention node-ink" data-mention={handle} style={{ "--node": look.avatar.color } as CSSProperties}>
+        <NodeGlyph avatar={look.avatar} size={16} />
+        {text.replace(/^@/, "")}
+      </span>
+    );
+  }
+  return <span className={`mention ${look?.person ? "mention-person" : "node-ink"}`} data-mention={handle}>{text}</span>;
+}
 
 function Inline({ text, handles }: { text: string; handles: ReadonlySet<string> }) {
   return (
@@ -15,23 +36,31 @@ function Inline({ text, handles }: { text: string; handles: ReadonlySet<string> 
         const inner = pieces(part.text, handles).map((piece, at) => {
           if (piece.code) {
             return (
-              <code key={at} className="rounded bg-raised px-1 py-0.5 font-mono text-[0.85em]">
+              <code key={at} className="rounded-[5px] bg-ink/[.08] px-[0.35em] py-[0.1em] font-mono text-[0.86em]">
                 {piece.text}
               </code>
             );
           }
           if (piece.link) {
             const target = linkTarget(piece.link, ENSEMBLE_APP);
+            // A bare link (its text is the address) reads as a chip: GitHub items as "owner/repo #12".
+            const chip = piece.text === piece.link && !target.here ? linkLabel(piece.link) : null;
+            if (chip) {
+              return (
+                <a key={at} href={target.href} target="_blank" rel="noopener noreferrer" className="link-chip" title={piece.link} data-link-kind={chip.kind}>
+                  {chip.kind === "github" ? <span className="link-chip-mark" style={{ maskImage: "url(/providers/github.svg)", WebkitMaskImage: "url(/providers/github.svg)" }} aria-hidden /> : <Globe size={12} className="shrink-0 opacity-70" aria-hidden />}
+                  <span className="truncate">{chip.label}</span>
+                </a>
+              );
+            }
             return (
-              <a key={at} href={target.href} {...(target.here ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="text-accent underline underline-offset-2">
+              <a key={at} href={target.href} {...(target.here ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="font-medium text-ink underline decoration-ink/30 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink">
                 {piece.text}
               </a>
             );
           }
           return piece.mention ? (
-            <span key={at} className="rounded bg-accent/15 px-1 font-medium text-accent">
-              {piece.text}
-            </span>
+            <Mention key={at} text={piece.text} handle={piece.mention} />
           ) : (
             <Fragment key={at}>{piece.text}</Fragment>
           );
@@ -74,24 +103,24 @@ export function RichText({
   // Only a node's own words are formatted; what people write shows as they wrote it.
   const shown = refs || kindLinks ? formatEntityText(text, refs ?? [], { showIds, streaming, app: ENSEMBLE_APP, kindLinks }) : text;
   return (
-    <div className={`min-w-0 max-w-full space-y-2 break-words leading-relaxed ${small ? "text-sm" : "text-[15px]"}`}>
+    <div className={`min-w-0 max-w-full space-y-2 break-words ${small ? "text-[13.5px] leading-[20px]" : "text-[15px] leading-[22px]"}`}>
       {blocks(shown).map((block, index) => {
-        if (block.kind === "heading" && labelHeadings) return <p key={index} className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{block.text}</p>;
+        if (block.kind === "heading" && labelHeadings) return <p key={index} className="pt-1 text-[11px] font-medium text-muted">{block.text}</p>;
         if (block.kind === "heading" && document) {
           const Heading = (["h1", "h2", "h3", "h4"] as const)[block.level - 1] ?? "h4";
           return <Heading key={index} className={`font-semibold ${block.level === 1 ? "text-2xl" : block.level === 2 ? "text-xl" : "text-lg"}`}><Inline text={block.text} handles={handles} /></Heading>;
         }
         if (block.kind === "heading") return <p key={index} className="font-semibold">{<Inline text={block.text} handles={handles} />}</p>;
         if (block.kind === "code") return <CodeBlock key={index} code={block.text} lang={block.lang} />;
-        if (block.kind === "quote") return <blockquote key={index} className="border-l-2 border-line pl-3 text-muted"><Inline text={block.text} handles={handles} /></blockquote>;
+        if (block.kind === "quote") return <blockquote key={index} className="rounded-lg bg-ink/[.04] px-3 py-1.5 text-muted"><Inline text={block.text} handles={handles} /></blockquote>;
         if (block.kind === "table") {
           return (
-            <div key={index} className="scroll-thin max-w-full overflow-x-auto rounded-lg border border-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" role="region" aria-label="Table" tabIndex={0}>
+            <div key={index} className="scroll-thin max-w-full overflow-x-auto rounded-lg shadow-[inset_0_0_0_1px_rgb(var(--line))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink/50" role="region" aria-label="Table" tabIndex={0}>
               <table className="w-full min-w-max border-collapse text-left text-sm">
                 <thead>
                   <tr>
                     {block.header.map((cell, column) => (
-                      <th key={column} scope="col" className="bg-raised px-3 py-2 font-semibold" style={{ textAlign: block.align[column] ?? undefined }}>
+                      <th key={column} scope="col" className="bg-ink/[.04] px-3 py-2 text-[13px] font-medium" style={{ textAlign: block.align[column] ?? undefined }}>
                         <Inline text={cell} handles={handles} />
                       </th>
                     ))}
@@ -118,7 +147,7 @@ export function RichText({
           if (flat) {
             const List = block.ordered ? "ol" : "ul";
             return (
-              <List key={index} start={block.ordered && first && first.number !== 1 ? first.number : undefined} className={`space-y-1 pl-5 ${block.ordered ? "list-decimal" : "list-disc"}`}>
+              <List key={index} start={block.ordered && first && first.number !== 1 ? first.number : undefined} className={`space-y-1 pl-5 marker:text-faint ${block.ordered ? "list-decimal" : "list-disc"}`}>
                 {block.items.map((item, at) => (
                   <li key={at}>
                     <Inline text={item.text} handles={handles} />
@@ -132,7 +161,7 @@ export function RichText({
             <ul key={index} role="list" className="space-y-1">
               {block.items.map((item, at) => (
                 <li key={at} className="flex gap-2" style={item.depth ? { paddingLeft: `${item.depth * 1.25}rem` } : undefined}>
-                  <span className={`shrink-0 text-accent ${item.ordered ? "min-w-[1.25rem] text-right tabular-nums" : "w-3 text-center"}`} aria-hidden={!item.ordered || undefined}>
+                  <span className={`shrink-0 text-faint ${item.ordered ? "min-w-[1.25rem] text-right tabular-nums" : "w-3 text-center"}`} aria-hidden={!item.ordered || undefined}>
                     {item.task !== null ? (item.task ? "☑" : "☐") : item.ordered ? `${item.number}.` : BULLETS[item.depth % BULLETS.length]}
                   </span>
                   <span className="min-w-0 flex-1 whitespace-pre-wrap">

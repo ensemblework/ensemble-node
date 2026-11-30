@@ -92,7 +92,7 @@ export default function ConnectionsPage() {
           <h1 className="text-2xl font-semibold">Connections</h1>
           <p className="text-sm text-muted">
             Your nodes read everything connected here, and write to it only after you approve. It is the same list as in Ensemble, because it is the same account.{" "}
-            <External href={ENSEMBLE_LINKS.connections} icon className="text-accent hover:underline">
+            <External href={ENSEMBLE_LINKS.connections} icon className="link-quiet">
               Open in Ensemble
             </External>
           </p>
@@ -123,7 +123,7 @@ export default function ConnectionsPage() {
         ) : (
           <>
             <section className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Connected ({connected.length + custom.length})</h2>
+              <h2 className="text-xs font-medium text-muted">Connected ({connected.length + custom.length})</h2>
               {connected.length || custom.length ? (
                 <ul className="space-y-1.5">
                   {connected.map((entry) => (
@@ -142,7 +142,7 @@ export default function ConnectionsPage() {
 
             {showAll ? (
               <section className="space-y-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Can be connected ({available.length})</h2>
+                <h2 className="text-xs font-medium text-muted">Can be connected ({available.length})</h2>
                 <ul className="space-y-1.5">
                   {available.map((entry) => (
                     <EntryRow key={entry.id} entry={entry} />
@@ -151,7 +151,7 @@ export default function ConnectionsPage() {
                 {unavailable ? <p className="text-xs text-muted">{unavailable} more are listed in Ensemble but not set up on this server yet.</p> : null}
               </section>
             ) : (
-              <button type="button" onClick={() => setShow("all")} className="text-sm text-accent hover:underline">
+              <button type="button" onClick={() => setShow("all")} className="text-sm link-quiet">
                 Show the {available.length === 1 ? "app" : `${available.length} apps`} you can connect
               </button>
             )}

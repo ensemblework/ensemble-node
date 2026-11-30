@@ -76,12 +76,12 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
         </span>
         {kept ? (
           chat ? (
-            <Link href={`/r/${chat.id}`} className="text-accent hover:underline">
+            <Link href={`/r/${chat.id}`} className="link-quiet">
               Open its chat
             </Link>
           ) : null
         ) : thread.helper ? (
-          <button type="button" onClick={() => void keep()} disabled={keeping} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-accent hover:bg-raised disabled:opacity-50">
+          <button type="button" onClick={() => void keep()} disabled={keeping} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink hover:bg-raised disabled:opacity-50">
             {keeping ? <Spinner className="h-3 w-3" /> : <UserPlus size={12} aria-hidden />} Keep as a node
           </button>
         ) : null}
@@ -128,7 +128,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
         )}
         {live.length ? (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted" aria-live="polite">
-            <Spinner className="h-3 w-3" /> {live.map((row) => author(row.nodeId)?.name ?? "A node").join(", ")} {live.some((row) => row.text) ? "writing…" : "thinking…"}
+            <span className="work-spinner" aria-hidden /> {live.map((row) => author(row.nodeId)?.name ?? "A node").join(", ")} {live.some((row) => row.text) ? "writing…" : "thinking…"}
           </p>
         ) : null}
       </div>
@@ -137,7 +137,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
           <Lock size={11} aria-hidden /> Read only.
           {thread.originPrivate ? <span className="text-private">Asked for privately: only you see it.</span> : null}
         </span>
-        <Link href={`/r/${thread.roomId}`} className="text-accent hover:underline">
+        <Link href={`/r/${thread.roomId}`} className="link-quiet">
           Open the helper&apos;s room
         </Link>
       </div>
@@ -158,7 +158,7 @@ export function HelperThreadChip({ thread }: { thread: HelperThread }) {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={id}
-        className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs text-muted transition hover:border-muted hover:text-ink ${thread.originPrivate ? "border-private/30 bg-private/5" : "border-line bg-bg"}`}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-xs text-muted transition hover:border-muted hover:text-ink ${thread.originPrivate ? "border-transparent bg-private/10" : "border-line bg-bg"}`}
       >
         {thread.helper ? <NodeAvatar node={thread.helper} size={16} thinking={working} /> : <MessagesSquare size={13} aria-hidden />}
         <span className="min-w-0 truncate">{threadLabel(thread, working)}</span>

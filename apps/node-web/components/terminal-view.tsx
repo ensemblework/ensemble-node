@@ -94,7 +94,7 @@ export function TerminalStage({ screen, computer, onInput, dimmed = false }: { s
       data-terminal-screen={screen ? `${screen.cols}x${screen.rows}` : "waiting"}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
-      className={`h-full w-full overflow-auto p-2 font-mono outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${dimmed ? "opacity-60" : ""}`}
+      className={`h-full w-full overflow-auto p-2 font-mono outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40 ${dimmed ? "opacity-60" : ""}`}
       style={{ background: TERMINAL_BG, color: TERMINAL_FG, fontSize: size }}
     >
       {screen ? (
@@ -167,7 +167,7 @@ export function TerminalKeys({ onInput, disabled, stage }: { onInput: (events: T
           aria-label="Type into the terminal"
           placeholder="Type here: it goes to the shell"
           disabled={disabled}
-          className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 font-mono text-base outline-none placeholder:font-sans focus:border-accent sm:text-sm"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 font-mono text-base outline-none placeholder:font-sans focus:border-ink/30 sm:text-sm"
         />
         <Button size="sm" tone="ghost" disabled={disabled} aria-label="Enter key" onClick={() => (onInput([{ t: "tty-key", key: "Enter" }]), set(""))}>
           <CornerDownLeft size={14} />

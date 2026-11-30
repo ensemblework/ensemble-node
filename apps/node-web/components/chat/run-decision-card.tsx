@@ -70,26 +70,26 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
       <div className="space-y-2.5">
         {data.title ? (
           <p className="flex items-start gap-2 break-words text-sm font-medium">
-            <Icon size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            <Icon size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden />
             <span className="min-w-0">{data.title}</span>
           </p>
         ) : null}
         {data.command ? (
-          <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-bg/80 px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="Command">
+          <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-ink/[.05] px-2.5 py-2 font-mono text-xs" tabIndex={0} aria-label="Command">
             {data.command}
           </pre>
         ) : null}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           {data.cwd ? (
             <span className="inline-flex min-w-0 items-center gap-1" title={data.cwd}>
-              <FolderOpen size={13} className="shrink-0 text-accent" aria-hidden />
+              <FolderOpen size={13} className="shrink-0 text-muted" aria-hidden />
               <span className="sr-only">Folder:</span>
               <span className="break-all font-mono">{shortPath(data.cwd, 48)}</span>
             </span>
           ) : null}
           {data.runTitle ? (
             runCard ? (
-              <button type="button" onClick={() => ctx.onJump(runCard.id)} className="min-w-0 break-words text-left text-accent hover:underline">
+              <button type="button" onClick={() => ctx.onJump(runCard.id)} className="min-w-0 break-words text-left link-quiet">
                 In the run “{data.runTitle}”
               </button>
             ) : (
@@ -97,7 +97,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
             )
           ) : null}
           {data.plan?.id ? (
-            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="text-accent hover:underline">
+            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="link-quiet">
               For a step of the plan
             </button>
           ) : null}

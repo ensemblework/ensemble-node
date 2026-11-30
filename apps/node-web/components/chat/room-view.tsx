@@ -3,22 +3,26 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, Lock, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
 import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, planHolders, mentionsMe, messagePreview, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
-import { useLiveRoom } from "@/lib/live";
+import { useBusyNodes, useLiveRoom } from "@/lib/live";
+import { roomWork, workCounts } from "@/lib/work-tree";
+import { cardRunSettings, engineName } from "@/lib/work-log";
+import { isWorkCard, missionView } from "@/lib/plan";
 import { isPeopleRoom, liveTabOf, sharedCopy, tabMarker, tabOf, tabUnreadOf, type RoomTab } from "@/lib/rooms";
 import { newestSessionCards } from "@/lib/session";
 import { TOOL_LABEL } from "@/lib/text";
 import { helperThread, helperThreads, looseThreads, placeThreads, threadLabel, type HelperThread } from "@/lib/threads";
 import { toast, toastError } from "@/lib/toast";
-import type { Bootstrap, Member, Message, MessageFile, NodeFull, Room } from "@/lib/types";
+import type { Bootstrap, Member, Message, MessageFile, NodeFull, NodePublic, PlanData, Room } from "@/lib/types";
 import { workBoard, workingNodeIds } from "@/lib/work";
 import { NodeCompanion } from "../node-companion";
+import { avatarTones, nodeTint } from "../node-avatar";
 import { RoomAvatar } from "../room-avatar";
 import { useAppearance } from "../appearance-provider";
 import { ToolIcon } from "../tool-icon";
@@ -28,14 +32,19 @@ import { HelperThreadView } from "./helper-thread";
 import { authorLabel, MessageItem, replyOf, type MessageContext } from "./message";
 import { PinnedBar, PinsDrawer } from "./pins";
 import { PlanCard } from "./plan-card";
-import { RichText } from "./rich-text";
+import { MentionLooks, RichText } from "./rich-text";
 import { readableBody } from "@/lib/entity-text";
 import { RoomBoardView } from "./room-board";
 import { RequestForm, TrustSheet } from "./room-people";
 import { RoomSettings } from "./room-settings";
 import { SearchPanel } from "./search";
 import { TraceView } from "./trace-view";
-import { WorkStrip } from "./work-strip";
+import { ApprovalCard } from "./approval-card";
+import { AskTray } from "./ask-tray";
+import { RunCard } from "./run-card";
+import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../work/work-store";
+import { WorkPanel } from "../work/work-panel";
+import { AgentMark, WorkTree } from "../work/work-tree";
 import { useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
 
@@ -77,7 +86,7 @@ function PeopleEmpty({ tab, title, onSuggest, disabled }: { tab: RoomTab; title:
       </p>
       <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
         {suggestions.map((text) => (
-          <button key={text} onClick={() => onSuggest(text)} disabled={disabled} className="rounded-full border border-line bg-panel px-3 py-1.5 text-sm text-muted hover:border-accent hover:text-ink disabled:opacity-50">
+          <button key={text} onClick={() => onSuggest(text)} disabled={disabled} className="rounded-full bg-raised px-3 py-1.5 text-[13px] text-muted transition-[transform,color,background-color] duration-150 ease-out hover:bg-line/70 hover:text-ink active:scale-[.96] disabled:opacity-50">
             {text}
           </button>
         ))}
@@ -432,6 +441,26 @@ export function RoomView({ roomId }: { roomId: string }) {
     }
   }, [author, client, loadingOlder, roomId]);
 
+  // The conversation's work as a tree: the chat list nests it under this chat, the work panel opens it.
+  const work = useMemo(() => roomWork(whole, meId, (id) => (id ? (nodes.get(id)?.ownerId ?? null) : null)), [whole, meId, nodes]);
+  const busyNodes = useBusyNodes();
+  const workHelpers = useMemo(() => helperRows.map((row) => ({ ...row, working: Boolean(row.thread.helper && busyNodes.has(row.thread.helper.id)) })), [helperRows, busyNodes]);
+  const focus = useWorkFocus(roomId);
+  // The questions waiting for me, oldest first, and the one shown in the tray above the composer.
+  const asks = useMemo(() => work.asks.map((id) => whole.find((row) => row.id === id)).filter((row): row is Message => Boolean(row)), [work.asks, whole]);
+  const [askId, setAskId] = useState<string | null>(null);
+  const showAsk = useCallback((messageId: string) => setAskId(messageId), []);
+  const openWork = useCallback((messageId: string | null) => focusWork({ roomId, messageId }), [roomId]);
+  const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: showAsk, helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, showAsk]);
+  useEffect(() => publishWork(published, roomId), [published, roomId]);
+  useEffect(() => () => { publishWork(null, roomId); focusWork(null); }, [roomId]);
+  const asking = useMemo(() => {
+    const ids = new Set<string>();
+    for (const plan of work.plans) if (plan.state === "needs-you") ids.add(plan.messageId);
+    for (const session of work.sessions) if (session.state === "needs-you") ids.add(session.messageId);
+    return ids;
+  }, [work]);
+
   const ctx: MessageContext | null = useMemo(() => {
     if (!boot.data || !room) return null;
     const people = new Map(room.members.flatMap((row) => (row.kind === "person" ? [[row.accountId, row] as const] : [])));
@@ -456,6 +485,11 @@ export function RoomView({ roomId }: { roomId: string }) {
         if (target) setReply(target);
       },
       inPlan,
+      onOpenWork: openWork,
+      workOpen: focus?.messageId ?? null,
+      askingOf: (message: Message) => asking.has(message.id),
+      onAsk: showAsk,
+      askOpen: askId ?? asks[0]?.id ?? null,
       ...(room.kind === "dm" || room.kind === "crew"
         ? {
             onAskSave: (message: Message, file: MessageFile) => {
@@ -494,14 +528,14 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks]);
+  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
 
   if (!boot.data || !ctx || !room) {
     return (
       <div className="flex h-full items-center justify-center text-muted">
         {boot.data && missingChecked.current && !boot.isFetching ? (
           <div className="text-center text-sm">
-            This conversation is not available. <Link href="/chat" className="text-accent">Go back</Link>
+            This conversation is not available. <Link href="/chat" className="link-quiet">Go back</Link>
           </div>
         ) : (
           <Spinner />
@@ -570,25 +604,30 @@ export function RoomView({ roomId }: { roomId: string }) {
     }
   };
 
+  const focused = focus?.messageId ? (whole.find((row) => row.id === focus.messageId) ?? null) : null;
+  const mentionLooks = new Map(room.members.map((row) => [row.handle.toLowerCase(), row.kind === "node" ? { avatar: row.node.avatar } : { person: true }] as const));
+
   const exportRoom = () => {
     setMenu(false);
     void download(`/api/node/rooms/${room.id}/export`, `${room.title.replace(/[^\w.-]+/g, "-") || "conversation"}.md`).then(() => toast("Exported as Markdown.", "ok"), toastError);
   };
 
   return (
-    <div className="chat-conversation chat-wallpaper relative isolate flex h-full flex-col">
-      <header className="chat-header flex shrink-0 items-center gap-2 border-b border-line bg-bg/95 px-3 py-2.5 md:gap-3 md:px-6">
-        <IconButton label="Open conversations" className="chat-open-conversations relative md:hidden" onClick={() => window.dispatchEvent(new Event("node:open-chats"))}><ArrowLeft size={19} /></IconButton>
+    <MentionLooks value={mentionLooks}>
+    <div className="flex h-full min-w-0" style={dmNode ? ({ "--chat-tint": dmNode.avatar.color, "--chat-tint-ink": avatarTones(dmNode.avatar.color).eyes } as React.CSSProperties) : undefined}>
+    <div className="chat-conversation chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col">
+      <header className="chat-header flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-bg px-2 md:gap-2 md:px-4">
+        <IconButton label="Open conversations" className="chat-open-conversations relative md:hidden" onClick={() => window.dispatchEvent(new Event("node:open-chats"))}><ArrowLeft /></IconButton>
         {dmNode ? (
-          <NodeCompanion key={dmNode.id} node={dmNode} size={38} thinking={workingNodes.has(dmNode.id)} workingMotion={false} lastActivity={room.lastMessageAt} visit onActivate={() => setPanel("settings")} />
+          <NodeCompanion key={dmNode.id} node={dmNode} size={40} thinking={workingNodes.has(dmNode.id)} workingMotion={false} lastActivity={room.lastMessageAt} visit onActivate={() => setPanel("settings")} />
         ) : (
-          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-raised" aria-label={`${room.title} settings`} onClick={() => setPanel("settings")}><RoomAvatar room={room} size={40} busy={workingNodes} rotate /></button>
+          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-lg transition-colors duration-100 hover:bg-raised" aria-label={`${room.title} settings`} onClick={() => setPanel("settings")}><RoomAvatar room={room} size={38} busy={workingNodes} rotate /></button>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h1 className="min-w-0 truncate font-semibold"><button type="button" className="block max-w-full truncate text-left hover:text-accent" title={dmNode ? `${dmNode.name}'s settings` : "Conversation details"} onClick={() => setPanel("settings")}>{room.title}</button></h1>
+            <h1 className="min-w-0 truncate text-[15px] font-semibold leading-5 tracking-[-0.01em]"><button type="button" className="block max-w-full truncate text-left transition-colors duration-100 hover:text-ink/75" title={dmNode ? `${dmNode.name}'s settings` : "Conversation details"} onClick={() => setPanel("settings")}>{room.title}</button></h1>
           </div>
-          <div className="flex min-w-0 items-center gap-1 text-xs text-muted">
+          <div className="flex min-w-0 items-center gap-1 text-xs leading-4 text-faint">
             {dmNode ? (
               <button type="button" className="flex min-w-0 items-center gap-1 truncate text-left hover:text-ink" onClick={() => setPanel("settings")}>
                 <span className="truncate">@{dmNode.slug} · {dmNode.role}</span>
@@ -614,28 +653,44 @@ export function RoomView({ roomId }: { roomId: string }) {
             disabled={stopping}
             aria-label="Stop this conversation's work"
             title="Stop this conversation's work"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-danger/40 px-2.5 text-xs font-medium text-danger transition hover:bg-danger/10 disabled:opacity-50"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 text-xs font-medium text-danger transition-[transform,background-color] duration-150 ease-out hover:bg-danger/[.16] enabled:active:scale-[.96] disabled:opacity-50"
           >
             {stopping ? <Spinner className="h-3.5 w-3.5" /> : <CircleStop size={16} aria-hidden />}
             <span className="hidden sm:inline">Stop</span>
           </button>
         ) : null}
-        <IconButton label="Search this conversation" onClick={() => setSearching(!searching)} className={searching ? "bg-raised text-ink" : ""}>
-          <Search size={18} />
+        {work.plans.length || work.sessions.length || work.asks.length || workHelpers.some((row) => row.working || row.messageId === null) ? (
+          <IconButton label={focus ? "Close the work panel" : `Work here${workCounts(work).asks ? `, ${workCounts(work).asks} waiting for you` : ""}`} aria-pressed={Boolean(focus)} onClick={() => (focus ? focusWork(null) : openWork(null))} className={`relative ${focus ? "bg-raised text-ink" : ""}`}>
+            <ListChecks />
+            {workCounts(work).asks ? <span className="absolute right-1 top-1 size-2 rounded-full bg-warn ring-2 ring-bg" aria-hidden /> : workCounts(work).live ? <span className="absolute right-1 top-1 size-2 rounded-full bg-accent ring-2 ring-bg" aria-hidden /> : null}
+          </IconButton>
+        ) : null}
+        <IconButton label="Search this conversation" onClick={() => setSearching(!searching)} className={`max-sm:!hidden ${searching ? "bg-raised text-ink" : ""}`}>
+          <Search />
         </IconButton>
-        {(workspace.active || workspace.shared) && workspace.mode === "chat" ? <IconButton label="Open editor" onClick={workspace.restore}><Columns2 size={18} /></IconButton> : null}
-        <IconButton label={workspace.filesOpen ? "Hide changed files" : "Show changed files"} aria-pressed={workspace.filesOpen} onClick={workspace.toggleFiles} className={workspace.filesOpen ? "bg-raised text-ink" : ""}><Files size={18} /></IconButton>
+        {(workspace.active || workspace.shared) && workspace.mode === "chat" ? <IconButton label="Open editor" onClick={workspace.restore}><Columns2 /></IconButton> : null}
+        <IconButton label={workspace.filesOpen ? "Hide changed files" : "Show changed files"} aria-pressed={workspace.filesOpen} onClick={workspace.toggleFiles} className={`max-sm:!hidden ${workspace.filesOpen ? "bg-raised text-ink" : ""}`}><Files /></IconButton>
         <div ref={menuBox} className="relative">
           <IconButton label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className={`relative ${menu ? "bg-raised text-ink" : ""}`}>
-            <Ellipsis size={18} />
+            <Ellipsis />
             {filter !== "all" ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" /> : null}
           </IconButton>
           {menu ? (
-            <div role="menu" className="absolute right-0 z-40 mt-1 w-60 rounded-2xl border border-line bg-panel p-1.5 shadow-2xl">
-              <div className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Show</div>
+            <div role="menu" className="popover-in absolute right-0 z-40 mt-1.5 w-60 rounded-xl bg-panel p-1 shadow-pop">
+              {/* On a phone the header keeps only what matters most; search and files live here. */}
+              <div className="sm:hidden">
+                <MenuItem onClick={() => (setSearching(true), setMenu(false))}>
+                  <Search size={14} /> Search this conversation
+                </MenuItem>
+                <MenuItem onClick={() => (workspace.toggleFiles(), setMenu(false))}>
+                  <Files size={14} /> {workspace.filesOpen ? "Hide changed files" : "Changed files"}
+                </MenuItem>
+                <div className="mx-1 my-1 border-t border-line" />
+              </div>
+              <div className="px-2 pb-1 pt-1.5 text-[11px] text-faint">Show</div>
               {FILTERS.map((row) => (
                 <MenuItem key={row.id} checked={filter === row.id} onClick={() => (setFilter(row.id), setMenu(false))}>
-                  <row.icon size={15} /> {row.label}
+                  <row.icon size={14} /> {row.label}
                 </MenuItem>
               ))}
               <div className="my-1 border-t border-line" />
@@ -667,7 +722,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         </div>
       </header>
       {isPeople ? (
-        <div role="tablist" aria-label="Room, My crew or Board" className="flex shrink-0 items-end gap-1 border-b border-line bg-bg/95 px-3 md:px-6">
+        <div role="tablist" aria-label="Room, My crew or Board" className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-bg px-2 md:px-4">
           {TABS.map((row) => {
             const selected = row.id === "board" ? boardOpen : !boardOpen && tab === row.id;
             const count = row.id === "board" || selected ? 0 : tabCounts[row.id];
@@ -681,16 +736,15 @@ export function RoomView({ roomId }: { roomId: string }) {
                 aria-controls={row.id === "board" ? "room-board" : "room-timeline"}
                 title={row.title}
                 onClick={() => (row.id === "board" ? openBoard() : showTab(row.id))}
-                className={`relative inline-flex items-center gap-1.5 px-3 pb-2 pt-2.5 text-sm transition ${selected ? "font-medium text-ink" : "text-muted hover:text-ink"}`}
+                className={`relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors duration-100 ${selected ? row.id === "crew" ? "bg-private/[.16] font-medium text-ink" : "bg-raised font-medium text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"}`}
               >
                 {row.id === "room" ? <Users size={14} aria-hidden /> : row.id === "crew" ? <Lock size={14} className={selected ? "text-private" : ""} aria-hidden /> : <KanbanSquare size={14} aria-hidden />}
                 {row.label}
                 {count ? (
-                  <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-4 text-accent-ink" aria-label={`${count} unread`}>
+                  <span className="min-w-[18px] rounded-full bg-accent px-1.5 text-center text-[10.5px] font-semibold leading-[18px] text-accent-ink" aria-label={`${count} unread`}>
                     {count}
                   </span>
                 ) : null}
-                {selected ? <span className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full ${row.id === "crew" ? "bg-private" : "bg-accent"}`} aria-hidden /> : null}
               </button>
             );
           })}
@@ -710,10 +764,9 @@ export function RoomView({ roomId }: { roomId: string }) {
         </div>
       ) : null}
       <PinnedBar room={room} ctx={ctx} onAll={() => setPanel("pins")} />
-      <WorkStrip items={board} helpers={helperRows} onJump={(messageId) => void jumpTo(messageId)} onCard={setCardId} onHelper={setHelper} />
       {filter !== "all" ? (
-        <div className="flex items-center justify-center gap-2 border-b border-line bg-accent/5 px-3 py-1.5 text-xs">
-          <filterInfo.icon size={13} className="text-accent" /> Showing {filterInfo.label.toLowerCase()}
+        <div className="flex items-center justify-center gap-2 border-b border-line bg-accent/10 px-3 py-1.5 text-xs">
+          <filterInfo.icon size={13} className="text-muted" /> Showing {filterInfo.label.toLowerCase()}
           <button type="button" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-muted hover:bg-raised hover:text-ink" onClick={() => setFilter("all")}>
             <X size={12} /> Show everything
           </button>
@@ -750,10 +803,10 @@ export function RoomView({ roomId }: { roomId: string }) {
         aria-relevant="additions"
         {...(isPeople ? { id: "room-timeline", role: "tabpanel", "aria-labelledby": `tab-${tab}` } : {})}
       >
-        <div ref={content} className="mx-auto w-full max-w-[840px] px-4 pb-8 pt-5 md:px-8">
+        <div ref={content} className="mx-auto w-full max-w-[800px] px-3 pb-6 pt-4 md:px-6">
           {hasOlder ? (
             <div className="flex justify-center pb-2">
-              <button type="button" onClick={() => void older()} disabled={loadingOlder} className="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted hover:text-ink disabled:opacity-60">
+              <button type="button" onClick={() => void older()} disabled={loadingOlder} className="inline-flex h-7 items-center gap-2 rounded-full bg-raised px-3 text-xs text-muted transition-colors duration-100 hover:text-ink disabled:opacity-60">
                 {loadingOlder ? <Spinner className="h-3 w-3" /> : null} Load earlier messages
               </button>
             </div>
@@ -765,7 +818,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           ) : messages.error && !loaded.length ? (
             <div className="py-10 text-center text-sm text-muted">
               {messages.error.message}{" "}
-              <button className="text-accent" onClick={() => void messages.refetch()}>
+              <button className="link-quiet" onClick={() => void messages.refetch()}>
                 Try again
               </button>
             </div>
@@ -796,7 +849,7 @@ export function RoomView({ roomId }: { roomId: string }) {
               </p>
               <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
                 {SUGGESTIONS[room.kind].map((text) => (
-                  <button key={text} onClick={() => send.mutate({ body: text, private: false, clientId: crypto.randomUUID() })} disabled={!me.verified} className="rounded-full border border-line bg-panel px-3 py-1.5 text-sm text-muted hover:border-accent hover:text-ink disabled:opacity-50">
+                  <button key={text} onClick={() => send.mutate({ body: text, private: false, clientId: crypto.randomUUID() })} disabled={!me.verified} className="rounded-full bg-raised px-3 py-1.5 text-[13px] text-muted transition-[transform,color,background-color] duration-150 ease-out hover:bg-line/70 hover:text-ink active:scale-[.96] disabled:opacity-50">
                     {text}
                   </button>
                 ))}
@@ -808,15 +861,18 @@ export function RoomView({ roomId }: { roomId: string }) {
                 <DayPill label={day.label} scroller={scroller} />
                 {day.items.map((message, index) => {
                   const previous = day.items[index - 1];
+                  const next = day.items[index + 1];
                   const divider = message.id === unreadId;
+                  // The last bubble of a sender's run carries their face (GrokBot).
+                  const tail = !(next && next.id !== unreadId && grouped(next, message));
                   return (
                     <Fragment key={message.clientId ?? message.id}>
                       {divider ? (
-                        <div id="unread-divider" className="my-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-accent" role="separator">
-                          <span className="h-px flex-1 bg-accent/40" /> New messages <span className="h-px flex-1 bg-accent/40" />
+                        <div id="unread-divider" className="my-4 flex items-center gap-3 text-[11px] font-medium text-accent" role="separator">
+                          <span className="h-px flex-1 bg-line" /> New <span className="h-px flex-1 bg-line" />
                         </div>
                       ) : null}
-                      <MessageItem message={message} ctx={ctx} grouped={!divider && grouped(message, previous)} highlighted={highlight === message.id} fresh={message.sending || message.seq > (opened.current?.last ?? lastSeq)} />
+                      <MessageItem message={message} ctx={ctx} grouped={!divider && grouped(message, previous)} tail={tail} highlighted={highlight === message.id} fresh={message.sending || message.seq > (opened.current?.last ?? lastSeq)} />
                     </Fragment>
                   );
                 })}
@@ -828,39 +884,41 @@ export function RoomView({ roomId }: { roomId: string }) {
             ? liveHere.map((row) => {
                 const node = ctx.nodes.get(row.nodeId);
                 return (
-                  <div key={row.nodeId} className="mt-4 flex gap-3" data-live-row={row.waiting ? "waiting" : "thinking"}>
-                    <NodeCompanion node={node} size={40} thinking={!row.waiting} compact />
-                    <div data-message-surface className="min-w-0 flex-1 rounded-2xl bg-bg px-3 py-2">
-                      <div className="mb-0.5 text-sm">
-                        <span className="font-semibold">{node?.name ?? "A node"}</span> {!row.waiting ? <WorkingStatus writing={Boolean(row.text)} /> : null}
+                  <div key={row.nodeId} className="mt-5 flex gap-2.5" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
+                    <div className="flex w-[42px] shrink-0 items-end"><NodeCompanion node={node} size={42} thinking={!row.waiting} compact /></div>
+                    <div className="min-w-0 max-w-[86%] flex-1 md:max-w-[78%]">
+                      <div className="mb-1 flex items-baseline gap-1.5 px-1 text-[12.5px] leading-4">
+                        <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} /></span> : null}
                       </div>
                       {/* Its call waits for the owner's answer on a card: it goes on by itself once answered. */}
                       {row.waiting ? (
-                        <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-warn" role="status">
-                          <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
+                        <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-warn" role="status">
+                          <span className="size-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
                           Waiting for your answer, then it goes on.
                           {row.waiting.cardId ? (
-                            <button type="button" onClick={() => void jumpTo(row.waiting!.cardId!)} className="font-medium text-accent hover:underline">
-                              Go to the card
+                            <button type="button" onClick={() => { const id = row.waiting!.cardId!; if (asks.some((ask) => ask.id === id)) showAsk(id); else void jumpTo(id); }} className="font-medium text-ink underline-offset-2 hover:underline">
+                              Go to the question
                             </button>
                           ) : null}
                         </p>
                       ) : null}
                       {row.tools.length ? (
-                        <div className="mb-2 flex flex-wrap gap-1.5">
+                        <div className="mb-1.5 flex flex-wrap gap-1 px-1">
                           {row.tools.slice(-2).map((tool, at) => (
-                            <span key={at} className="inline-flex items-center gap-1 rounded-lg border border-line bg-bg px-2 py-0.5 text-xs text-muted">
+                            <span key={at} className="inline-flex h-6 items-center gap-1.5 rounded-md bg-raised/70 px-2 text-xs text-muted">
                               <ToolIcon name={tool.name} />
-                              {TOOL_LABEL(tool.name)}
-                              {tool.state === "awaiting_approval" ? " · needs you" : ""}
+                              <span className="live-shine">{TOOL_LABEL(tool.name)}</span>
+                              {tool.state === "awaiting_approval" ? <span className="text-warn">· needs you</span> : null}
                             </span>
                           ))}
                         </div>
                       ) : null}
                       {row.text ? (
-                        <div>
+                        <div data-message-surface className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
                           <RichText text={row.text} handles={ctx.handles} refs={row.refs ?? []} showIds={row.showIds === true} streaming kindLinks />
                         </div>
+                      ) : !row.waiting ? (
+                        <div className="chat-bubble flex h-9 w-fit items-center gap-1 rounded-[18px] bg-bubble px-3.5" aria-hidden><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></div>
                       ) : null}
                     </div>
                   </div>
@@ -873,11 +931,12 @@ export function RoomView({ roomId }: { roomId: string }) {
 
       {isPeople && boardOpen ? null : (
       <div className="relative">
+      <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
       {dmNode?.status === "paused" ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status">
           <Pause size={13} className="shrink-0 text-warn" />
           <span className="min-w-0 flex-1">{dmNode.name} is paused. Your next message wakes it.</span>
-          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-accent hover:bg-raised" onClick={() => void resume()}>
+          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-ink hover:bg-raised" onClick={() => void resume()}>
             Resume
           </button>
         </div>
@@ -890,7 +949,7 @@ export function RoomView({ roomId }: { roomId: string }) {
             setAtBottom(true);
             scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: motion ? "smooth" : "auto" });
           }}
-          className="absolute -top-12 right-5 z-20 inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-panel px-3 text-sm shadow-xl hover:bg-raised md:right-8"
+          className="absolute -top-12 left-1/2 z-20 inline-flex h-9 min-w-9 -translate-x-1/2 items-center justify-center gap-1.5 rounded-full bg-panel px-2.5 text-sm shadow-pop transition-colors duration-100 hover:bg-raised"
           aria-label={newBelow ? `Jump to the latest: ${newBelow} new` : "Jump to the latest"}
         >
           <ArrowDown size={16} />
@@ -920,7 +979,7 @@ export function RoomView({ roomId }: { roomId: string }) {
         disabledReason={
           <span>
             <Lock size={12} className="mr-1 inline" />
-            Verify your email to talk to nodes. <Link href="/welcome" className="text-accent">Verify now</Link>
+            Verify your email to talk to nodes. <Link href="/welcome" className="link-quiet">Verify now</Link>
           </span>
         }
         reply={reply ? { id: reply.id, author: authorLabel(reply, ctx), excerpt: messagePreview(reply).slice(0, 160), private: reply.private } : null}
@@ -942,6 +1001,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       )}
       </div>
       )}
+      </div>
       <RoomSettings
         key={room.id + room.title}
         room={room}
@@ -971,7 +1031,30 @@ export function RoomView({ roomId }: { roomId: string }) {
       <Drawer open={Boolean(traceId)} onClose={() => setTraceId(null)} title="Trace">
         {traceId ? <TraceView turnId={traceId} /> : null}
       </Drawer>
+      <WorkPanel
+        open={Boolean(focus)}
+        title={focused ? workTitle(focused) : "Work here"}
+        subtitle={focused ? workSubtitle(focused, nodes) : `${room.title}${work.asks.length ? ` · ${work.asks.length} waiting for you` : ""}`}
+        icon={focused ? workIcon(focused) : <ListChecks size={16} className="text-muted" aria-hidden />}
+        onClose={() => focusWork(null)}
+        onBack={focus?.messageId ? () => openWork(null) : undefined}
+        actions={focused && timeline.some((row) => row.id === focused.id) ? <IconButton label="Show it in the chat" onClick={() => void jumpTo(focused.id)}><MessageSquareText /></IconButton> : null}
+      >
+        {focused ? (
+          <div className="work-panel-card">
+            {focused.kind === "plan" ? <PlanCard message={focused} ctx={{ ...ctx, onOpenWork: undefined }} /> : focused.kind === "run" ? <RunCard message={focused} ctx={ctx} node={focused.authorNodeId ? nodes.get(focused.authorNodeId) : undefined} /> : focused.kind === "approval" ? <ApprovalCard message={focused} ctx={ctx} node={focused.authorNodeId ? nodes.get(focused.authorNodeId) : undefined} /> : <MessageItem message={focused} ctx={ctx} grouped={false} />}
+          </div>
+        ) : focus?.messageId ? (
+          <DetachedCard planId={focus.messageId} ctx={ctx} />
+        ) : (
+          <>
+            <WorkTree published={published} boot={boot.data} selected={null} variant="panel" />
+            {!work.plans.length && !work.sessions.length && !work.asks.length ? <p className="px-2 py-10 text-center text-[13px] text-faint">Nothing is going on here right now.</p> : null}
+          </>
+        )}
+      </WorkPanel>
     </div>
+    </MentionLooks>
   );
 }
 
@@ -1002,7 +1085,7 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
       <div className="border-t border-line bg-panel/80 px-4 py-3 text-sm text-muted md:px-6">
         <Lock size={13} className="mr-1.5 inline" />
         You kept @{keptNode.slug} as a node; this room is its history.{" "}
-        {chat ? <Link href={`/r/${chat.id}`} className="text-accent">Talk to {keptNode.name}</Link> : null}
+        {chat ? <Link href={`/r/${chat.id}`} className="link-quiet">Talk to {keptNode.name}</Link> : null}
       </div>
     );
   }
@@ -1011,7 +1094,7 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
     <div className="border-t border-line bg-panel/80 px-4 py-3 text-sm text-muted md:px-6">
       <Lock size={13} className="mr-1.5 inline" />
       {parent ? <>@{parent.slug} brought in {helper ? `@${helper.slug}` : "a helper"} for one task and tells you what it finds. You read along here; to steer it, </> : "You read along here. "}
-      {dm ? <Link href={`/r/${dm.id}`} className="text-accent">talk to {parent!.name}</Link> : "talk to its node"}.
+      {dm ? <Link href={`/r/${dm.id}`} className="link-quiet">talk to {parent!.name}</Link> : "talk to its node"}.
       {" "}It goes after 3 quiet days.
     </div>
   );
@@ -1046,4 +1129,24 @@ function DayPill({ label, scroller }: { label: string; scroller: React.RefObject
       </div>
     </>
   );
+}
+
+/** What the work panel's header says about the card it shows. */
+function workTitle(message: Message): string {
+  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? "Work" : "Plan";
+  if (message.kind === "run") return message.body.trim() || "Agent run";
+  return message.data?.title ?? (message.body.split("\n")[0] || "Question");
+}
+
+function workSubtitle(message: Message, nodes: Map<string, NodePublic>): string {
+  const who = message.authorNodeId ? nodes.get(message.authorNodeId)?.name : null;
+  if (message.kind === "plan") return [who ? `By ${who}` : null, missionView((message.data as PlanData)?.status).label].filter(Boolean).join(" · ");
+  if (message.kind === "run") return [engineName(cardRunSettings(message.data).engine) ?? "Agent", "session", who ? `· ${who}` : null].filter(Boolean).join(" ");
+  return who ? `For you · from ${who}` : "For you";
+}
+
+function workIcon(message: Message) {
+  if (message.kind === "run") return <AgentMark agent={cardRunSettings(message.data).engine} size={16} />;
+  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? <Sparkles size={16} className="text-muted" aria-hidden /> : <ListChecks size={16} className="text-muted" aria-hidden />;
+  return null;
 }

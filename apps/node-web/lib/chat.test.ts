@@ -1,26 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  canDelete,
-  canPin,
-  dayLabel,
-  firstUnread,
-  highlightParts,
-  inTimeline,
-  keepOlder,
-  planHolders,
-  matchesAuthor,
-  mentionsMe,
-  messagePreview,
-  optimisticMessage,
-  plainPreview,
-  reactionRows,
-  resendInput,
-  sendBody,
-  snippet,
-  takeEmails,
-  toggleReaction,
-} from "./chat";
+import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, resendInput, sendBody, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
 
 test("view filters match what the server sends for people and nodes", () => {
   assert.equal(matchesAuthor({ authorKind: "system" }, "people"), true);
@@ -133,13 +113,15 @@ test("retrying a failed message sends the same words, files and clientId", () =>
 
 test("a message with only files previews as its files", () => {
   const file = { id: "f1", name: "plan.pdf", kind: "pdf", size: 2048 };
-  assert.equal(messagePreview({ authorKind: "human", body: "", data: { files: [file] } }), "📎 plan.pdf");
-  assert.equal(messagePreview({ authorKind: "human", body: "", data: { files: [file, { ...file, id: "f2" }] } }), "📎 2 files");
+  assert.equal(messagePreview({ authorKind: "human", body: "", data: { files: [file] } }), "plan.pdf");
+  assert.equal(previewIsFiles({ authorKind: "human", body: "", data: { files: [file] } }), true, "a files-only message shows a paperclip in the list");
+  assert.equal(previewIsFiles({ authorKind: "human", body: "Here it is", data: { files: [file] } }), false, "words come first");
+  assert.equal(messagePreview({ authorKind: "human", body: "", data: { files: [file, { ...file, id: "f2" }] } }), "2 files");
   assert.equal(messagePreview({ authorKind: "human", body: "**Look**", data: { files: [file] } }), "Look");
   assert.equal(messagePreview({ authorKind: "human", body: "", data: { files: [file], deleted: true } }), "Message deleted");
   const media = [{ evidenceId: "e1", kind: "video", name: "demo.mp4", mime: "video/mp4" }, { evidenceId: "e2", kind: "screenshot", name: "a.png", mime: "image/png" }];
-  assert.equal(messagePreview({ authorKind: "node", body: "", data: { media } }), "📎 1 picture, 1 video", "a node's media without words");
-  assert.equal(messagePreview({ authorKind: "node", body: "", data: { media: [{ evidenceId: "z", kind: "file", name: "site.zip", mime: "application/zip" }] } }), "📎 site.zip", "one file by its name");
+  assert.equal(messagePreview({ authorKind: "node", body: "", data: { media } }), "1 picture, 1 video", "a node's media without words");
+  assert.equal(messagePreview({ authorKind: "node", body: "", data: { media: [{ evidenceId: "z", kind: "file", name: "site.zip", mime: "application/zip" }] } }), "site.zip", "one file by its name");
   assert.equal(messagePreview({ authorKind: "human", body: "", data: { media } }), "", "only a node's message carries media");
 });
 

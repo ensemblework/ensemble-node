@@ -182,12 +182,12 @@ function TraceBody({ view }: { view: TurnTraceView }) {
                           <ToolIcon name={call.name} size={14} />
                           <span className="min-w-0 truncate">{call.label}</span>
                           {call.own ? (
-                            <span className={`${TAG} ${call.verdict === "refused" ? "border-danger/40 text-danger" : call.verdict === "asked you" ? "border-warn/40 text-warn" : "border-line text-muted"}`} title={`Your agent's own tool${call.verdict ? `: ${call.verdict}` : ""}`}>
+                            <span className={`${TAG} ${call.verdict === "refused" ? "border-transparent text-danger" : call.verdict === "asked you" ? "border-transparent text-warn" : "border-line text-muted"}`} title={`Your agent's own tool${call.verdict ? `: ${call.verdict}` : ""}`}>
                               own{call.verdict && call.verdict !== "allowed" ? ` · ${call.verdict}` : ""}
                             </span>
                           ) : null}
                           {call.offloaded ? (
-                            <span className={`${TAG} border-accent/40 text-accent`} title="Kept whole: the model saw its start and end, and could read the rest">
+                            <span className={`${TAG} border-transparent text-muted`} title="Kept whole: the model saw its start and end, and could read the rest">
                               kept
                             </span>
                           ) : null}
@@ -212,7 +212,7 @@ function TraceBody({ view }: { view: TurnTraceView }) {
               </table>
             ) : null}
             {calls.length > shownCalls.length ? (
-              <button type="button" onClick={() => setAllCalls(true)} className="text-xs text-accent hover:underline">
+              <button type="button" onClick={() => setAllCalls(true)} className="text-xs link-quiet">
                 Show all {calls.length}
               </button>
             ) : null}

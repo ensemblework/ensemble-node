@@ -37,7 +37,7 @@ function SessionRow({ row }: { row: SessionSummary }) {
   const files = row.files ?? [];
   const shown = expanded ? files : files.slice(0, 2);
   return <li>
-    <article aria-labelledby={titleId} className="session-card rounded-2xl border border-line bg-panel p-4 sm:p-5">
+    <article aria-labelledby={titleId} className="session-card card-frame p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-raised"><ModelLogo provider={row.agent} size={22} /></span>
         <div className="min-w-0 flex-1">
@@ -58,17 +58,17 @@ function SessionRow({ row }: { row: SessionSummary }) {
       {files.length ? <div className="mt-4">
         <ul aria-label={`Files from ${row.title}`} className="grid gap-2 sm:grid-cols-2">
           {shown.map(file => <li key={originalKey(file)} className="min-w-0">
-            <button type="button" disabled={file.deleted} onClick={() => workspace.open(file)} aria-label={`Open ${file.source.path}`} title={file.deleted ? `${file.source.path} · deleted on computer` : file.source.path} className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line px-3 py-2 text-left transition-colors hover:border-accent/50 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
-              <FileCode2 size={17} className="shrink-0 text-accent" aria-hidden />
+            <button type="button" disabled={file.deleted} onClick={() => workspace.open(file)} aria-label={`Open ${file.source.path}`} title={file.deleted ? `${file.source.path} · deleted on computer` : file.source.path} className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border border-line px-3 py-2 text-left transition-colors hover:bg-ink/[.04] hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
+              <FileCode2 size={17} className="shrink-0 text-muted" aria-hidden />
               <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{fileName(file.source.path)}</span><span className="block truncate text-[11px] text-muted">{file.deleted ? "Deleted on computer" : file.source.path}</span></span>
-              <ArrowUpRight size={13} className="shrink-0 text-muted group-hover:text-accent" aria-hidden />
+              <ArrowUpRight size={13} className="shrink-0 text-muted group-hover:text-ink" aria-hidden />
             </button>
           </li>)}
         </ul>
         {files.length > 2 ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className="mt-1 min-h-9 rounded-lg px-1 text-xs text-muted hover:text-ink">{expanded ? "Show fewer files" : `Show ${files.length - 2} more ${files.length === 3 ? "file" : "files"}`}</button> : null}
       </div> : null}
       <div className="mt-3 flex items-center justify-between gap-3 text-xs">
-        <span className={`inline-flex items-center gap-1.5 ${badge.tone === "warn" ? "text-warn" : badge.tone === "accent" ? "text-accent" : "text-muted"}`}><span aria-hidden className="size-1.5 rounded-full bg-current" />{badge.label}</span>
+        <span className={`inline-flex items-center gap-1.5 ${badge.tone === "warn" ? "text-warn" : badge.tone === "accent" ? "text-muted" : "text-muted"}`}><span aria-hidden className="size-1.5 rounded-full bg-current" />{badge.label}</span>
         {card ? <Link href={card.href} onClick={() => requestJump(card.roomId, card.messageId)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1 text-muted hover:text-ink">Open in conversation <ArrowUpRight size={13} aria-hidden /></Link> : null}
       </div>
     </article>
@@ -97,7 +97,7 @@ export function SessionsView() {
   const expanded = expandedQuery === q;
   return <div className="scroll-thin h-full overflow-y-auto">
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-8 md:py-12">
-      <header><p className="mb-2 text-xs text-muted">Your workspace</p><h1 className="text-2xl font-semibold tracking-tight">Sessions</h1><p className="mt-2 text-sm text-muted">A place for every piece of work.</p></header>
+      <header><h1 className="text-2xl font-semibold tracking-tight">Sessions</h1><p className="mt-2 text-sm text-muted">A place for every piece of work.</p></header>
       <label className="search-field flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-muted">
         <Search size={16} className="shrink-0" aria-hidden />
         <input name="session-search" autoComplete="off" spellCheck={false} aria-label="Search sessions" placeholder="Find a session, node, crew or file…" value={typed} onChange={event => setTyped(event.target.value)} className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted sm:text-sm" />

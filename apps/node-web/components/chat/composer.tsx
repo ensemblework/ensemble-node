@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, CornerUpLeft, ListChecks, Lock, Quote, Square, Users, X } from "lucide-react";
+import { ArrowUp, CornerUpLeft, ListChecks, Lock, Paperclip, Quote, Square, Users, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { leadsStatus } from "@/lib/rooms";
 import { draftMentionParts, insertMention, matchHandles, typingMention } from "@/lib/text";
@@ -167,37 +167,37 @@ export function Composer({
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[840px] shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-8 md:pb-6">
+    <div className="relative mx-auto w-full max-w-[800px] shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6 md:pb-5">
       {matches.length ? (
-        <ul className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-2xl border border-line bg-panel shadow-xl md:left-6 md:right-auto md:w-80" role="listbox">
+        <ul className="popover-in absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl bg-panel p-1 shadow-pop md:left-6 md:right-auto md:w-80" role="listbox">
           {matches.map((option, at) => (
             <li key={option.handle}>
               <button
                 type="button"
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => choose(option.handle)}
-                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${at === index ? "bg-raised" : ""}`}
+                className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] ${at === index ? "bg-raised" : ""}`}
               >
-                {option.person ? <PersonAvatar name={option.label} size={24} /> : <NodeAvatar node={option.node} avatar={option.avatar} size={24} />}
+                {option.person ? <PersonAvatar name={option.label} size={28} /> : <NodeAvatar node={option.node} avatar={option.avatar} size={28} />}
                 <span className="min-w-0">
                   <span className="block truncate font-medium">
-                    {option.label} <span className="font-mono text-xs text-muted">@{option.handle}</span>
+                    {option.label} <span className="text-xs font-normal text-faint">@{option.handle}</span>
                   </span>
-                  <span className="block truncate text-xs text-muted">{option.detail}</span>
+                  <span className="block truncate text-xs text-faint">{option.detail}</span>
                 </span>
               </button>
             </li>
           ))}
         </ul>
       ) : null}
-      {disabled && disabledReason ? <div className="mb-2 text-center text-sm text-muted">{disabledReason}</div> : null}
-      <div {...drop.bind} className={`chat-composer relative rounded-[22px] border bg-panel p-2 shadow-sm transition-colors focus-within:border-accent/50 ${privateNow ? "border-private/50" : "border-line"}`}>
+      {disabled && disabledReason ? <div className="mb-2 text-center text-[13px] text-muted">{disabledReason}</div> : null}
+      <div {...drop.bind} className={`chat-composer relative rounded-[24px] bg-panel p-1.5 ${privateNow ? "bg-private/[.08] shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}>
         {drop.over ? <DropHint /> : null}
         {reply ? (
-          <div className="mx-1 mb-1 flex items-start gap-2 rounded-2xl bg-bg/70 px-3 py-2 text-sm">
-            <CornerUpLeft size={14} className="mt-0.5 shrink-0 text-accent" />
+          <div className="mb-1 flex items-start gap-2 rounded-[18px] bg-raised/70 px-3 py-2 text-[13px]">
+            <CornerUpLeft size={14} className="mt-0.5 shrink-0 text-faint" />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-medium text-accent">
+              <span className="block text-xs font-medium text-ink">
                 Replying to {reply.author}
                 {reply.private ? (
                   <span className="ml-1.5 inline-flex items-center gap-1 text-private">
@@ -205,25 +205,75 @@ export function Composer({
                   </span>
                 ) : null}
               </span>
-              <span className="line-clamp-1 text-muted">{reply.excerpt || "📎 Files"}</span>
+              <span className="line-clamp-1 text-muted">{reply.excerpt || <span className="inline-flex items-center gap-1"><Paperclip size={11} aria-hidden /> Files</span>}</span>
             </span>
-            <button type="button" onClick={onCancelReply} className="rounded-lg p-1 text-muted hover:bg-raised hover:text-ink" aria-label="Cancel reply">
+            <button type="button" onClick={onCancelReply} className="rounded-md p-1 text-muted hover:bg-line/60 hover:text-ink" aria-label="Cancel reply">
               <X size={14} />
             </button>
           </div>
         ) : null}
         {statusAsk ? (
-          <p className="mx-1 mb-1 flex items-center gap-1.5 rounded-xl bg-bg/70 px-3 py-1.5 text-xs text-muted" role="status">
-            <ListChecks size={13} className="shrink-0 text-accent" aria-hidden /> Ensemble answers with everyone&apos;s status card. No node is woken.
+          <p className="mb-1 flex items-center gap-1.5 rounded-[18px] bg-raised/70 px-3 py-1.5 text-xs text-muted" role="status">
+            <ListChecks size={13} className="shrink-0 text-muted" aria-hidden /> Ensemble answers with everyone&apos;s status card. No node is woken.
           </p>
         ) : null}
         <AttachmentShelf attachments={attachments} />
-        {fileQuotes.length ? <div className="mx-1 mb-2 space-y-1.5" aria-label="Quoted file selections">{fileTarget ? <p className="px-1 text-xs text-accent" role="status">{fileTarget.kind === "session" ? `Direct to ${fileTarget.agentName} · ${fileTarget.nodeName}'s session · queued without interrupting` : `Ask ${fileTarget.nodeName} · last recorded editor`}</p> : null}{fileQuotes.map((quote, index) => <div key={index} className="flex items-start gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2">
-          <Quote size={14} className="mt-0.5 shrink-0 text-accent" />
+        {fileQuotes.length ? <div className="mx-1 mb-2 space-y-1.5" aria-label="Quoted file selections">{fileTarget ? <p className="px-1 text-xs text-muted" role="status">{fileTarget.kind === "session" ? `Direct to ${fileTarget.agentName} · ${fileTarget.nodeName}'s session · queued without interrupting` : `Ask ${fileTarget.nodeName} · last recorded editor`}</p> : null}{fileQuotes.map((quote, index) => <div key={index} className="flex items-start gap-2 rounded-xl border border-line bg-bg/70 px-3 py-2">
+          <Quote size={14} className="mt-0.5 shrink-0 text-muted" />
           <span className="min-w-0 flex-1" title={quote.location ?? quote.source.path}><span className="block truncate text-xs font-medium">{fileName(quote.source.path)} <span className="font-normal text-muted">· {quote.from === quote.to ? `line ${quote.from}` : `lines ${quote.from}–${quote.to}`}{quote.draft ? " · unsaved" : ""}</span></span><span className="mt-0.5 line-clamp-2 whitespace-pre-wrap font-mono text-[11px] leading-5 text-muted">{quote.text}</span></span>
           <button type="button" aria-label={`Remove quoted selection from ${fileName(quote.source.path)}`} onClick={() => setFileQuotes(current => current.filter((_, at) => at !== index))} className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink"><X size={13} /></button>
         </div>)}<p className="px-1 text-[10px] text-muted">These selected lines and their file reference will be included in your message.</p></div> : null}
-        <div className="mention-editor relative min-w-0">
+        <span id={mentionId} className="sr-only" role="status">{mentioned.length ? `Valid mentions: ${mentioned.join(", ")}` : ""}</span>
+        {privacy === "choice" || privacy === "private" || blocker ? (
+          <div className="mb-1 flex min-w-0 items-center gap-2 px-1 pt-0.5">
+            {privacy === "choice" ? (
+              <div role="radiogroup" aria-label="Who reads it" className="inline-flex shrink-0 rounded-full bg-raised/70 p-0.5 text-xs">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!privateNow}
+                  aria-label="Send to everyone"
+                  disabled={lockedPrivate}
+                  onClick={() => setPrivate(false)}
+                  title="Everyone here reads it. Only a lead you name answers, in the room."
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition disabled:cursor-not-allowed disabled:opacity-50 ${privateNow ? "text-muted hover:text-ink" : "bg-panel font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/.25)]"}`}
+                >
+                  <Users size={12} aria-hidden />
+                  <span className="sm:hidden">Everyone</span>
+                  <span className="hidden sm:inline">Send to everyone</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={privateNow}
+                  aria-label="Ask my nodes"
+                  onClick={() => setPrivate(true)}
+                  title="Only you and your nodes read it. Your lead, or the node you name, answers in My crew."
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${privateNow ? "bg-private/15 font-medium text-private" : "text-muted hover:text-ink"}`}
+                >
+                  <Lock size={12} aria-hidden />
+                  <span className="sm:hidden">My nodes</span>
+                  <span className="hidden sm:inline">Ask my nodes</span>
+                </button>
+              </div>
+            ) : privacy === "private" ? (
+              <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-private/15 px-2.5 py-1 text-xs text-private" title="Only you and your nodes read My crew">
+                <Lock size={12} className="shrink-0" aria-hidden /> <span className="truncate">Only you and your nodes</span>
+              </span>
+            ) : null}
+            {blocker ? (
+              <span id={blockerId} className="min-w-0 truncate px-1 text-xs text-warn" role="status" title={blocker}>
+                {blocker}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex items-end gap-1">
+          <div className="flex shrink-0 items-center">
+            {attachHint ? <AttachButton attachments={attachments} hint={attachHint} disabled={disabled} /> : null}
+            {extra}
+          </div>
+          <div className="mention-editor relative min-w-0 flex-1">
         <div ref={mirror} aria-hidden className="mention-copy mention-mirror pointer-events-none absolute inset-0 overflow-hidden">
           {parts.map((part, at) => part.mention ? <span key={at} className="draft-mention" data-mention={part.mention}>{part.text}</span> : <span key={at}>{part.text}</span>)}{"\n"}
         </div>
@@ -264,59 +314,13 @@ export function Composer({
           }}
           aria-label={privateNow && privatePlaceholder ? privatePlaceholder : placeholder}
           aria-describedby={mentioned.length ? mentionId : undefined}
-          className="mention-copy relative block max-h-[220px] w-full resize-none bg-transparent outline-none placeholder:text-muted disabled:opacity-60"
+          className="mention-copy relative block max-h-[220px] w-full resize-none bg-transparent outline-none placeholder:text-faint disabled:opacity-60"
         />
         </div>
-        <span id={mentionId} className="sr-only" role="status">{mentioned.length ? `Valid mentions: ${mentioned.join(", ")}` : ""}</span>
-        <div className="flex items-center justify-between gap-2 px-1">
-          <div className="flex min-w-0 items-center gap-1">
-            {attachHint ? <AttachButton attachments={attachments} hint={attachHint} disabled={disabled} /> : null}
-            {extra}
-            {privacy === "choice" ? (
-              <div role="radiogroup" aria-label="Who reads it" className="inline-flex shrink-0 rounded-full border border-line p-0.5 text-xs">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={!privateNow}
-                  aria-label="Send to everyone"
-                  disabled={lockedPrivate}
-                  onClick={() => setPrivate(false)}
-                  title="Everyone here reads it. Only a lead you name answers, in the room."
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition disabled:cursor-not-allowed disabled:opacity-50 ${privateNow ? "text-muted hover:text-ink" : "bg-raised font-medium text-ink"}`}
-                >
-                  <Users size={12} aria-hidden />
-                  <span className="sm:hidden">Everyone</span>
-                  <span className="hidden sm:inline">Send to everyone</span>
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={privateNow}
-                  aria-label="Ask my nodes"
-                  onClick={() => setPrivate(true)}
-                  title="Only you and your nodes read it. Your lead, or the node you name, answers in My crew."
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${privateNow ? "bg-private/15 font-medium text-private" : "text-muted hover:text-ink"}`}
-                >
-                  <Lock size={12} aria-hidden />
-                  <span className="sm:hidden">My nodes</span>
-                  <span className="hidden sm:inline">Ask my nodes</span>
-                </button>
-              </div>
-            ) : privacy === "private" ? (
-              <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-private/15 px-2.5 py-1 text-xs text-private" title="Only you and your nodes read My crew">
-                <Lock size={12} className="shrink-0" aria-hidden /> <span className="truncate">Only you and your nodes</span>
-              </span>
-            ) : null}
-            {blocker ? (
-              <span id={blockerId} className="min-w-0 truncate text-xs text-warn" role="status" title={blocker}>
-                {blocker}
-              </span>
-            ) : null}
-          </div>
           <div className="flex shrink-0 items-center gap-2">
-          {format.inList ? <span className="hidden text-[11px] text-muted md:inline" aria-live="polite">Enter for the next item · Ctrl/⌘+Enter to send</span> : null}
+          {format.inList ? <span className="hidden self-center whitespace-nowrap text-[11px] text-faint lg:inline" aria-live="polite">Enter for the next item · Ctrl/⌘+Enter to send</span> : null}
           {busy && !value.trim() && !attachments.items.length ? (
-            <button type="button" onClick={onStop} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-raised text-ink hover:bg-line" aria-label="Stop">
+            <button type="button" onClick={onStop} className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-bg transition-transform duration-150 ease-out active:scale-[.96]" aria-label="Stop">
               <Square size={14} fill="currentColor" />
             </button>
           ) : (
@@ -326,7 +330,7 @@ export function Composer({
               disabled={!canSend}
               title={blocker ?? undefined}
               aria-describedby={blocker ? blockerId : undefined}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink transition hover:brightness-110 disabled:opacity-40"
+              className="send-button inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[transform,opacity,filter] duration-150 ease-out hover:brightness-110 enabled:active:scale-[.96] disabled:opacity-35"
               aria-label="Send"
             >
               <ArrowUp size={18} />

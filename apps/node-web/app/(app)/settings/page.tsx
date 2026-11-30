@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { liveDevices } from "@/lib/ensemble";
 import { useBootstrap, useDevices, useOwnerSettings, useSaveOwnerSettings } from "@/lib/hooks";
-import { askBeforeBrowsing, needsInEnsemble } from "@/lib/owner-settings";
+import { askBeforeBrowsing, ensembleWeb, needsInEnsemble } from "@/lib/owner-settings";
 import { toast, toastError } from "@/lib/toast";
 import { ComputerList, DeviceList, PairComputer } from "@/components/connect-computer";
 import { AppearanceSettings } from "@/components/appearance-settings";
@@ -41,6 +41,44 @@ function BrowsingSetting() {
     <Switch
       label="Ask before a node opens a new website"
       hint={value === null ? "Your Ensemble does not offer this yet." : value ? "On: the first visit to each new website asks you in the chat, on a card." : "Off: your nodes open and read public websites without asking. Signing in to a site always asks."}
+      checked={value === true}
+      disabled={value === null || save.isPending}
+      onChange={change}
+    />
+  );
+}
+
+/**
+ * Ensemble's own web search and page reading for your nodes (Ensemble's `node.ensembleWeb`), a beta off by default:
+ * off, your nodes search and read with their agent's own web tools on your subscription.
+ */
+function EnsembleWebSetting() {
+  const settings = useOwnerSettings();
+  const save = useSaveOwnerSettings();
+  const value = ensembleWeb(settings.data);
+  if (settings.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (settings.error) return <p className="text-sm text-danger">{settings.error.message}</p>;
+  const change = (next: boolean) =>
+    save.mutate(
+      { node: { ensembleWeb: next } },
+      {
+        onSuccess: (saved) => {
+          if (ensembleWeb(saved) !== next) toastError(new Error("Ensemble did not keep this setting. Update Ensemble, then try again."));
+          else toast(next ? "Saved: your nodes also use Ensemble's web search and reading (beta)." : "Saved: your nodes search and read the web with their agent's own tools.", "ok");
+        },
+        onError: toastError,
+      },
+    );
+  return (
+    <Switch
+      label="Ensemble web search and reading (beta)"
+      hint={
+        value === null
+          ? "Your Ensemble does not offer this yet."
+          : value
+            ? "On: your nodes also search and read the web with Ensemble's own tools, in your computer's browser and Ensemble's search. In beta: a search engine may pause it for a while."
+            : "Off: your nodes search and read the web with their agent's own web tools (Claude Code, Codex, GitHub Copilot), on your subscription. A node whose agent has none says so."
+      }
       checked={value === true}
       disabled={value === null || save.isPending}
       onChange={change}
@@ -171,7 +209,10 @@ export default function SettingsPage() {
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
               <Globe size={16} className="text-muted" aria-hidden /> Browsing
             </h3>
-            <BrowsingSetting />
+            <div className="space-y-4">
+              <BrowsingSetting />
+              <EnsembleWebSetting />
+            </div>
           </div>
         </section>
 

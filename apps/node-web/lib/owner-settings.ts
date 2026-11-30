@@ -3,7 +3,8 @@
  * /api/settings`): which run profile a node's agent sessions use, and whether a node asks before it
  * opens a website for the first time (`node.askBeforeBrowsing`, off unless the owner turns it on), and
  * whether the requests your nodes' agent sessions raise also wait in Ensemble's Needs me
- * (`node.needsInEnsemble`, on unless the owner turns it off).
+ * (`node.needsInEnsemble`, on unless the owner turns it off), and whether nodes use Ensemble's own web search
+ * and page reading (`node.ensembleWeb`, a beta off unless the owner turns it on).
  */
 import { engineName } from "./work-log";
 
@@ -14,7 +15,7 @@ export type RunProfileView = { id: string; name: string; engine?: string; model?
 export type OwnerSettings = {
   runProfiles?: RunProfileView[];
   defaultRunProfileId?: string | null;
-  node?: { askBeforeBrowsing?: boolean; needsInEnsemble?: boolean } | null;
+  node?: { askBeforeBrowsing?: boolean; needsInEnsemble?: boolean; ensembleWeb?: boolean } | null;
 };
 
 /** Ensemble's built-in profile while none is saved: its own agent, its default model. */
@@ -65,4 +66,14 @@ export function needsInEnsemble(settings: OwnerSettings | null | undefined): boo
   const section = settings?.node;
   if (!section || typeof section !== "object") return null;
   return section.needsInEnsemble !== false;
+}
+
+/**
+ * Whether your nodes use Ensemble's own web search and page reading (a beta, off unless turned on; off, they use
+ * their agent's own web tools), or null when this Ensemble cannot keep the choice yet.
+ */
+export function ensembleWeb(settings: OwnerSettings | null | undefined): boolean | null {
+  const section = settings?.node;
+  if (!section || typeof section !== "object") return null;
+  return section.ensembleWeb === true;
 }

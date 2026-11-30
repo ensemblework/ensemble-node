@@ -139,7 +139,8 @@ function Sidebar({ boot, onNavigate, onSearch, waiting, compact = false, onColla
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={`flex shrink-0 items-center gap-0.5 ${compact ? "flex-col gap-1 px-2 pb-2 pt-3" : "h-12 px-2.5 pt-1"}`}>
-        {!compact ? <Link href="/chat" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-[15px] font-semibold tracking-[-0.01em]"><Mark size={20} />Chats</Link> : null}
+        {/* In the phone drawer its own header already says Chats; there the row keeps only its buttons, at the right. */}
+        {!compact && onCollapse ? <Link href="/chat" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-[15px] font-semibold tracking-[-0.01em]"><Mark size={20} />Chats</Link> : !compact ? <span className="flex-1" aria-hidden /> : null}
         {compact && onCollapse ? <IconButton label="Expand conversations" onClick={onCollapse}><PanelLeftOpen /></IconButton> : null}
         <IconButton label="Search messages" onClick={onSearch}><Search /></IconButton>
         {addNode}

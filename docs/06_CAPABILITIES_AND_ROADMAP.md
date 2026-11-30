@@ -73,7 +73,7 @@ Legend: ● has it · ◐ partly · — no. Node column = the phase that deliver
 | Per-action rules (auto / ask / never …) | ● | ● (4 behaviors) | **P1 per node, per action, 4 levels** |
 | Allow once / for this task / always | ● | ◐ | **v0 (your computer's questions: once, this mission, always for this folder; your agent's own calls: allow, for this run, once; one press each)** |
 | Independent reviewer model | ● (Auto Review) | ● (Auto-review) | P3 (guardian review) |
-| Non-overridable floors | ◐ | ● | P1 |
+| Non-overridable floors | ◐ | ● | **v0 (a hard floor no answer can lift: secrets, changes to the computer's consent, permission and security settings, and clicks that buy, book or pay)** |
 | Draft-then-send for outbound messages | ● | ● | P2 (`room.post_external` + external channels) |
 | Unattended approvals expire | ● (~10 min) | — | P2 |
 | Stop now / pause | ● | ● | P1 |
@@ -103,6 +103,7 @@ Legend: ● has it · ◐ partly · — no. Node column = the phase that deliver
 7. **Parallel engineering on one repository** with runtime-managed worktrees per node.
 8. **Transparent costs.** Per-node budgets, credits by purpose, turns recorded with model and prompt version, and each turn's trace one press away from its message.
 9. **Open seams.** Typed Ensemble API, MCP, ACP for coding agents, A2A for outside agents (planned).
+10. **A crew that reports once.** Only the lead writes to you; progress stays on the plan card; a stuck step goes back to the lead before it reaches you; one short report at the end. Ensemble's eval compares this with Grok Bot + Cursor on the same tasks ([docs/42](https://github.com/ensemblework/ensemble/blob/main/docs/42_NODE_EVALS.md)).
 
 ## 3. Ideas backlog
 

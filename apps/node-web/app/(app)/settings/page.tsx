@@ -77,7 +77,7 @@ function EnsembleWebSetting() {
           ? "Your Ensemble does not offer this yet."
           : value
             ? "On: your nodes also search and read the web with Ensemble's own tools, in your computer's browser and Ensemble's search. In beta: a search engine may pause it for a while."
-            : "Off: your nodes search and read the web with their agent's own web tools (Claude Code, Codex, GitHub Copilot), on your subscription. A node whose agent has none says so."
+            : "Off: your nodes search and read the web with their agent's own web tools (Claude Code, Codex, GitHub Copilot, Cursor, OpenCode), on your subscription; other agents keep Ensemble's search for now. A node whose agent has no web tools says so."
       }
       checked={value === true}
       disabled={value === null || save.isPending}

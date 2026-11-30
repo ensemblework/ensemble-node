@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askBeforeBrowsing, QUICK_PROFILE, runProfileFor, runProfileLine } from "./owner-settings";
+import { askBeforeBrowsing, ensembleWeb, QUICK_PROFILE, runProfileFor, runProfileLine } from "./owner-settings";
 
 const copilot = { id: "copilot", name: "Copilot", engine: "copilot-cli", model: "gpt-6.1-sol", effort: "medium", context: "long_context" };
 const claude = { id: "claude", name: "Claude", engine: "claude-code", model: "", effort: "default" };
@@ -27,4 +27,12 @@ test("asking before opening a new website is off unless set, and unknown on an E
   assert.equal(askBeforeBrowsing({ node: {} }), false);
   assert.equal(askBeforeBrowsing({ runProfiles: [] }), null);
   assert.equal(askBeforeBrowsing(null), null);
+});
+
+test("Ensemble's web search and reading is a beta, off unless turned on; null where Ensemble cannot keep it", () => {
+  assert.equal(ensembleWeb({ node: {} }), false, "off by default");
+  assert.equal(ensembleWeb({ node: { askBeforeBrowsing: true } }), false);
+  assert.equal(ensembleWeb({ node: { ensembleWeb: true } }), true);
+  assert.equal(ensembleWeb({ runProfiles: [] }), null);
+  assert.equal(ensembleWeb(null), null);
 });

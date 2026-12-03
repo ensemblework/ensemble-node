@@ -1,0 +1,86 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { ENSEMBLE_APP } from "./config";
+import { EMBED_THEME_KEY, EMBED_VALUE, guestMessage, originOf, plainClick, toHubPath, withoutEmbed, type Attention, type GuestMessage, type ThemeMode } from "./embed";
+
+/**
+ * Node inside Ensemble's Nodes tab, in the browser (rules in lib/embed.ts). `embedded` comes from
+ * `<html data-embed>`, which the pre-hydration script sets; `confirmed` once the Hub answered `init`.
+ * Until then links into Ensemble open a new tab, as on the standalone site.
+ */
+export type EmbedState = { embedded: boolean; confirmed: boolean; mode: ThemeMode | null; signedOut: boolean };
+const SERVER: EmbedState = { embedded: false, confirmed: false, mode: null, signedOut: false };
+function initial(): EmbedState {
+  if (typeof document === "undefined" || document.documentElement.dataset.embed !== EMBED_VALUE) return SERVER;
+  let mode: string | null = null;
+  try { mode = sessionStorage.getItem(EMBED_THEME_KEY); } catch { /* no saved mode: the device's until the Hub says */ }
+  return { ...SERVER, embedded: true, mode: mode === "light" || mode === "dark" ? mode : null };
+}
+let state: EmbedState = initial();
+const listeners = new Set<() => void>();
+const HUB = originOf(ENSEMBLE_APP);
+
+export function setEmbedState(next: Partial<EmbedState>) {
+  state = { ...state, ...next };
+  for (const listener of listeners) listener();
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+
+export function useEmbed(): EmbedState {
+  return useSyncExternalStore(subscribe, () => state, () => SERVER);
+}
+export const useEmbedded = () => useSyncExternalStore(subscribe, () => state.embedded, () => false);
+/** For effects and handlers: no render subscription. */
+export const embeddedNow = () => state.embedded;
+
+export function postToHost(message: GuestMessage) {
+  if (!state.embedded || !HUB) return;
+  try {
+    window.parent.postMessage(message, HUB);
+  } catch {
+    console.warn("Ensemble Node could not reach Ensemble.");
+  }
+}
+
+/** Opens a place in Ensemble: inside the Hub once it is confirmed, else in a new tab. */
+export function openInEnsemble(path: string) {
+  if (state.confirmed) postToHost(guestMessage.open(path));
+  else window.open(`${ENSEMBLE_APP}${path}`, "_blank", "noopener,noreferrer");
+}
+
+/**
+ * The one choke point for links into Ensemble. Inside the Hub, a plain click on a link to the Hub's
+ * origin switches the Hub to that place instead of opening a new tab. Third-party links, modifier
+ * clicks and other buttons keep the browser's behaviour.
+ */
+export function routeHubClick(event: Pick<MouseEvent, "defaultPrevented" | "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "preventDefault">, href: string | null | undefined): boolean {
+  if (event.defaultPrevented || !state.confirmed || !plainClick(event)) return false;
+  const path = toHubPath(href, ENSEMBLE_APP);
+  if (!path) return false;
+  event.preventDefault();
+  postToHost(guestMessage.open(path));
+  return true;
+}
+
+/** Inside the Hub a sign-in never happens in the frame: Node shows a quiet note and tells the Hub once. */
+export function reportSignedOut() {
+  if (state.signedOut) return;
+  setEmbedState({ signedOut: true });
+  postToHost(guestMessage.signedOut());
+}
+
+/** The current page as the Hub mirrors it (`/r/abc`), without the embed flag. */
+export const currentPath = () => `${window.location.pathname}${withoutEmbed(window.location.search)}`;
+
+/** The same page on the standalone site, for Open in a new window. */
+export const standaloneHere = () => `${window.location.origin}${currentPath()}`;
+
+/** The Nodes tab's badge from what the shell already knows, sent when it changes. */
+export function useHostAttention({ needsYou, working, unread }: Attention) {
+  const confirmed = useSyncExternalStore(subscribe, () => state.confirmed, () => false);
+  useEffect(() => {
+    if (confirmed) postToHost(guestMessage.attention({ needsYou, working, unread }));
+  }, [confirmed, needsYou, working, unread]);
+}

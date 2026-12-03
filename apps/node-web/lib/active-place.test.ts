@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acquirePlace, nextPlaceInput, placeAllowed, placeHeaders, placeQuery, setPlaceAllowed } from "./active-place";
+import { acquirePlace, handOffPlace, nextPlaceInput, PLACE_HANDOFF_EVENT, placeAllowed, placeHeaders, placeQuery, placeRefusal, setPlaceAllowed } from "./active-place";
 
 test("a Node lease survives reload, duplicate tabs get a new id and requests identify only Node", async () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -43,5 +43,27 @@ test("a Node lease survives reload, duplicate tabs get a new id and requests ide
     else Reflect.deleteProperty(globalThis, "window");
     if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
     else Reflect.deleteProperty(globalThis, "navigator");
+  }
+});
+
+test("Node is live in one place: another window's or a lost place shows the screen, a lapsed lease rejoins, a new account reloads", () => {
+  assert.equal(placeRefusal("PLACE_LIMIT"), "elsewhere", "another window holds the place (or, while the server still allows three, three do)");
+  assert.equal(placeRefusal("PLACE_REPLACED"), "elsewhere", "another window took it with Use here");
+  assert.equal(placeRefusal("PLACE_WRONG_SURFACE"), "elsewhere");
+  assert.equal(placeRefusal(undefined), "elsewhere");
+  assert.equal(placeRefusal("PLACE_EXPIRED"), "rejoin", "a computer that slept rejoins without asking when the place is free");
+  assert.equal(placeRefusal("PLACE_ACCOUNT_CHANGED"), "account");
+});
+
+test("Open in a new window hands this window's place to the gate to release", () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const events: string[] = [];
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { dispatchEvent: (event: Event) => { events.push(event.type); return true; } } });
+  try {
+    handOffPlace();
+    assert.deepEqual(events, [PLACE_HANDOFF_EVENT]);
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
   }
 });

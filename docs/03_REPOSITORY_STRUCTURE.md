@@ -29,6 +29,7 @@ ensemble-node/
 │   │       ├── connections/     connected apps, the same list as in Ensemble
 │   │       ├── activity/        old address redirects home
 │   │       └── settings/        account, credits, links to the pages above and to Ensemble, computers, browsing, sign out
+│   │                            (inside Ensemble: only Node's own settings)
 │   ├── components/
 │   │   ├── files/               split workspace and file list (workspace.tsx), lazy original editor,
 │   │   │                        floating selection action, on-demand shared-copy reader (shared-file.tsx),
@@ -63,6 +64,9 @@ ensemble-node/
 │   │   │                        the panel that opens a plan, session or question on the right or as a sheet
 │   │   │                        (work-panel.tsx), and which item is open (work-store.ts)
 │   │   ├── shell.tsx            recent-chat sidebar, workspace menu, phone sheet, layout, auth guard, ⌘K search
+│   │   ├── active-place-gate.tsx Node live in one place: "open in another window", Use here, Go to Today
+│   │   ├── embed-bridge.tsx     inside Ensemble's Nodes tab: the handshake, the host's messages, every other link
+│   │   │                        into Ensemble, where Node is, and the quiet "Sign in to Ensemble" note
 │   │   ├── sidebar-frame.tsx    desktop resize handle, keyboard and saved width
 │   │   ├── appearance-provider.tsx, appearance-settings.tsx
 │   │   │                        browser-local mode, suite colours, chat backgrounds and quiet mode
@@ -103,7 +107,10 @@ ensemble-node/
 │   │   ├── original-files.ts, file-buffers.ts
 │   │   │                        original references, line quotes, pane bounds and memory-only save queues (tested)
 │   │   ├── api.ts, config.ts    Ensemble API client (credentials: include), downloads, uploads to Files with
-│   │   │                        progress and cancel; URLs and links into Ensemble
+│   │   │                        progress and cancel; URLs and links into Ensemble, in the shapes the Hub reads
+│   │   ├── embed.ts, embed-client.ts
+│   │   │                        Node inside Ensemble: messages and their checks, Hub paths from links, frame-ancestors,
+│   │   │                        the Nodes tab's badge (tested); the browser's embedded state and the one link choke point
 │   │   ├── work-tree.ts         a conversation's work from the loaded messages: questions, plans, sessions, helpers (tested)
 │   │   ├── link-label.ts        a bare link's chip label, GitHub pull requests and issues as owner/repo #N (tested)
 │   │   ├── environment.ts       testing or production; refuses a build that mixes them (tested)
@@ -183,7 +190,7 @@ ensemble-node/
                                  actions/vercel-deploy (publish main on Vercel)
 ```
 
-`e2e/live-session.mjs` covers a node's live terminal and browser. `e2e/chat-ui.mjs` is the isolated local browser fixture for chat navigation, live arrivals and responsive interaction; `e2e/runtime-cards.mjs` is the same for plan, session and work cards, evidence, helper threads and stopping work; `e2e/routines.mjs` for Routines; `e2e/rooms-v2.mjs` for rooms with other people; `e2e/rooms-v3.mjs` for the work of a room with other people; `e2e/files.mjs` for files in the chat (every kind a node sends, the owner's own files and the composer's refusals); `e2e/chat-cards.mjs` for the cards in the chat (a computer's question, a command as administrator, checkpoints, a node for a crew, the "needs you" marks, file previews and tall screenshots); `e2e/sessions.mjs` for Sessions; `e2e/captures.mjs` for held captures, a run's live view, posters and what a computer can capture. Usage is in [05](05_UI_AND_UX.md#browser-regression).
+`e2e/live-session.mjs` covers a node's live terminal and browser. `e2e/embed.mjs` frames the site in a stub Hub and covers Node inside Ensemble. `e2e/chat-ui.mjs` is the isolated local browser fixture for chat navigation, live arrivals and responsive interaction; `e2e/runtime-cards.mjs` is the same for plan, session and work cards, evidence, helper threads and stopping work; `e2e/routines.mjs` for Routines; `e2e/rooms-v2.mjs` for rooms with other people; `e2e/rooms-v3.mjs` for the work of a room with other people; `e2e/files.mjs` for files in the chat (every kind a node sends, the owner's own files and the composer's refusals); `e2e/chat-cards.mjs` for the cards in the chat (a computer's question, a command as administrator, checkpoints, a node for a crew, the "needs you" marks, file previews and tall screenshots); `e2e/sessions.mjs` for Sessions; `e2e/captures.mjs` for held captures, a run's live view, posters and what a computer can capture. Usage is in [05](05_UI_AND_UX.md#browser-regression).
 
 ## Where a change belongs
 
@@ -195,5 +202,6 @@ ensemble-node/
 | A new Hub tool nodes should have | Ensemble's assistant registry: every Hub tool is a node tool too |
 | The CLI's Node tab | Ensemble: `apps/cli/src/tui/node.ts`, `app.tsx` |
 | Sign-in behaviour | Ensemble: `routes/auth*.ts` (Node only calls them) |
-| Open Node windows and the three-place chooser | `components/active-place-gate.tsx`, `lib/active-place.ts`, `lib/api.ts`; admission, expiry and independent pools in Ensemble's `lib/active-places.ts` |
+| Open Node windows and the one live place (Use here, Go to Today) | `components/active-place-gate.tsx`, `lib/active-place.ts`, `lib/api.ts`; admission, expiry and independent pools in Ensemble's `lib/active-places.ts` |
+| Node inside Ensemble's Nodes tab (the bridge, embedded chrome, links into the Hub, framing) | `lib/embed.ts` (rules, tested), `lib/embed-client.ts`, `components/embed-bridge.tsx`, the `embed:` Tailwind variant, `next.config.ts`; the Hub's side is Ensemble's `apps/hub-web` |
 | Hosting, environments, deploys, CI | `.github/workflows/`, `.github/actions/vercel-deploy/`, `apps/node-web/lib/environment.ts`, the Vercel projects ([04](04_DEPLOYMENT_AND_DNS.md)) |

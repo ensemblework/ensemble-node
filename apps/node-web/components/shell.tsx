@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Ellipsis, Inbox, Lock, Menu, Palette, PanelLeftClose, PanelLeftOpen, Paperclip, Plug, Plus, Repeat, Search, Settings, SquareTerminal } from "lucide-react";
+import { Ellipsis, Inbox, Lock, Menu, Palette, PanelLeftClose, PanelLeftOpen, Paperclip, Plug, Plus, Repeat, Search, Settings, SquareArrowOutUpRight, SquareTerminal } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { requestJump } from "@/lib/jump";
@@ -13,6 +13,9 @@ import { keys, useActivity, useBootstrap, useMe, useNodeEvents } from "@/lib/hoo
 import { messagePreview, previewIsFiles } from "@/lib/chat";
 import { recentConversations, roomKindName, waitingRooms, type ConversationFilter } from "@/lib/conversations";
 import { toastError } from "@/lib/toast";
+import { attentionCounts } from "@/lib/embed";
+import { embeddedNow, reportSignedOut, standaloneHere, useEmbedded, useHostAttention } from "@/lib/embed-client";
+import { handOffPlace } from "@/lib/active-place";
 import { ago } from "@/lib/text";
 import { nodeIsResting } from "@/lib/node-life";
 import type { Bootstrap, Room, Run } from "@/lib/types";
@@ -92,6 +95,8 @@ function NavLink({ href, icon: Icon, label, badge, active, compact, onNavigate }
 
 function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootstrap; compact: boolean; waiting: number; onNavigate?: () => void }) {
   const pathname = usePathname();
+  // Inside Ensemble the account is Ensemble's: the menu keeps Node's own places and offers its own window.
+  const embedded = useEmbedded();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -105,7 +110,7 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
   return (
     <div ref={ref} className="relative shrink-0 p-2" onKeyDown={event => { if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
       {open ? <nav id={id} aria-label="Workspace" className={`popover-in scroll-thin absolute bottom-full left-2 z-40 mb-1.5 max-h-[65dvh] overflow-y-auto overscroll-contain rounded-xl bg-panel p-1 shadow-pop ${compact ? "w-56" : "right-2"}`}>
-        <div className="truncate px-2 pb-1 pt-1.5 text-[11px] text-faint">{boot.me.email}</div>
+        {embedded ? null : <div className="truncate px-2 pb-1 pt-1.5 text-[11px] text-faint">{boot.me.email}</div>}
         <NavLink href="/routines" icon={Repeat} label="Routines" active={pathname === "/routines"} onNavigate={navigate} />
         <NavLink href="/sessions" icon={SquareTerminal} label="Sessions" active={pathname === "/sessions"} onNavigate={navigate} />
         <NavLink href="/requests" icon={Inbox} label="Invites" badge={boot.invites?.length ?? 0} active={pathname === "/requests"} onNavigate={navigate} />
@@ -113,10 +118,18 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
         <div className="mx-1 my-1 border-t border-line" />
         <NavLink href="/settings#appearance" icon={Palette} label="Appearance" active={false} onNavigate={navigate} />
         <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
+        {embedded ? <>
+          <div className="mx-1 my-1 border-t border-line" />
+          {/* Node moves to its own window: this frame gives up its place first, so the new window opens straight in. */}
+          <a href={standaloneHere()} target="_blank" rel="noopener" onClick={() => { handOffPlace(); setOpen(false); }} className="flex min-h-8 items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
+            <SquareArrowOutUpRight size={15} className="shrink-0" aria-hidden />
+            <span className="flex-1 truncate">Open in a new window</span>
+          </a>
+        </> : null}
       </nav> : null}
-      <button ref={trigger} type="button" aria-label="Workspace menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)} className={`relative flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg transition-colors duration-100 hover:bg-raised/70 ${open ? "bg-raised/70" : ""} ${compact ? "justify-center" : "px-2"}`}>
-        <PersonAvatar name={boot.me.name || boot.me.email} size={28} />
-        {!compact ? <><span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{boot.me.name || boot.me.email}</span><Ellipsis size={16} className="shrink-0 text-faint" aria-hidden /></> : null}
+      <button ref={trigger} type="button" aria-label={embedded ? "Node settings menu" : "Workspace menu"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)} className={`relative flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg transition-colors duration-100 hover:bg-raised/70 ${open ? "bg-raised/70" : ""} ${compact ? "justify-center" : "px-2"}`}>
+        {embedded ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised text-muted" aria-hidden><Settings size={15} /></span> : <PersonAvatar name={boot.me.name || boot.me.email} size={28} />}
+        {!compact ? <><span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{embedded ? "Node settings" : boot.me.name || boot.me.email}</span><Ellipsis size={16} className="shrink-0 text-faint" aria-hidden /></> : null}
         {boot.invites?.length || waiting ? <span className="absolute left-7 top-1.5 size-2 rounded-full bg-accent ring-2 ring-sidebar" aria-hidden /> : null}
       </button>
     </div>
@@ -140,7 +153,7 @@ function Sidebar({ boot, onNavigate, onSearch, waiting, compact = false, onColla
     <div className="flex h-full min-h-0 flex-col">
       <div className={`flex shrink-0 items-center gap-0.5 ${compact ? "flex-col gap-1 px-2 pb-2 pt-3" : "h-12 px-2.5 pt-1"}`}>
         {/* In the phone drawer its own header already says Chats; there the row keeps only its buttons, at the right. */}
-        {!compact && onCollapse ? <Link href="/chat" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-[15px] font-semibold tracking-[-0.01em]"><Mark size={20} />Chats</Link> : !compact ? <span className="flex-1" aria-hidden /> : null}
+        {!compact && onCollapse ? <Link href="/chat" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-[15px] font-semibold tracking-[-0.01em]"><Mark size={20} className="embed:hidden" />Chats</Link> : !compact ? <span className="flex-1" aria-hidden /> : null}
         {compact && onCollapse ? <IconButton label="Expand conversations" onClick={onCollapse}><PanelLeftOpen /></IconButton> : null}
         <IconButton label="Search messages" onClick={onSearch}><Search /></IconButton>
         {addNode}
@@ -217,7 +230,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [ready]);
 
   // Not signed in: sign in, then come back here (a card's link opened on a phone, with its hash).
+  // Inside Ensemble the frame never goes to a sign-in page: Ensemble signs in.
   const toLogin = () => {
+    if (embeddedNow()) { reportSignedOut(); return; }
     const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     rememberNext(here);
     router.replace(loginPath(here));
@@ -296,7 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Menu size={18} />
             {waitingIn.size ? <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-warn" /> : boot.data.invites?.length ? <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" /> : null}
           </IconButton>
-          <Link href="/chat" className="flex items-center gap-2 text-[15px] font-semibold">
+          <Link href="/chat" className="flex items-center gap-2 text-[15px] font-semibold embed:hidden">
             <Mark size={20} /> Node
           </Link>
           <span className="flex items-center">
@@ -321,10 +336,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       </Drawer>
       <Toaster />
+      <HostAttention rooms={boot.data.rooms} waiting={waitingIn} runs={activity.data?.runs} />
     </div>
     </FileWorkspaceProvider>
     </NodeLifeProvider>
   );
+}
+
+/** The Nodes tab's badge in Ensemble, from what the shell already shows (nothing outside the Hub). */
+function HostAttention({ rooms, waiting, runs }: { rooms: readonly Room[]; waiting: ReadonlyMap<string, { count: number }>; runs?: readonly Run[] }) {
+  const busy = useBusyNodes();
+  useHostAttention(attentionCounts({ waiting, busy, runs, rooms }));
+  return null;
 }
 
 export function PrivateBadge() {

@@ -5,6 +5,7 @@ import "@ensemble-node/brand/motion.css";
 import { Providers } from "./providers";
 import { PRODUCT_NAME, TESTING } from "@/lib/config";
 import { APPEARANCE_SCRIPT, APPEARANCE_STYLES } from "@/lib/appearance";
+import { EMBED_SCRIPT } from "@/lib/embed";
 
 // Geist for the interface and SF Mono (Geist Mono where it is missing) for code, as in Ensemble's Agents tab.
 const sans = Geist({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
@@ -35,6 +36,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <style dangerouslySetInnerHTML={{ __html: APPEARANCE_STYLES }} />
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
+        {/* Inside Ensemble's Nodes tab (lib/embed.ts): after the appearance, so the host's mode wins. */}
+        <script dangerouslySetInnerHTML={{ __html: EMBED_SCRIPT }} />
       </head>
       <body className="font-sans">
         <Providers>{children}</Providers>

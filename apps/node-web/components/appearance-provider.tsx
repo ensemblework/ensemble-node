@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type RefObject } from "react";
 import { APPEARANCE_KEY, DEFAULT_APPEARANCE, PALETTES, normaliseAppearance, type Appearance } from "@/lib/appearance";
 import { toastError } from "@/lib/toast";
+import { useEmbed } from "@/lib/embed-client";
 
 const AppearanceContext = createContext({ appearance: DEFAULT_APPEARANCE, update: (_patch: Partial<Appearance>) => {}, motion: false });
 
@@ -28,15 +29,17 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", storage);
     return () => { light.removeEventListener("change", sync); reduced.removeEventListener("change", sync); window.removeEventListener("storage", storage); };
   }, []);
+  // Inside Ensemble, light or dark follows the Hub; it is never saved as this browser's choice.
+  const hostMode = useEmbed().mode;
   useEffect(() => {
     if (!ready) return;
-    const theme = appearance.mode === "system" ? (systemLight ? "light" : "dark") : appearance.mode;
+    const theme = hostMode ?? (appearance.mode === "system" ? (systemLight ? "light" : "dark") : appearance.mode);
     const root = document.documentElement;
     for (const [key, value] of Object.entries(appearance)) root.dataset[key] = value;
     root.dataset.theme = theme;
     const palette = PALETTES.find(row => row.id === appearance.palette) ?? PALETTES[0]!;
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute("content", `rgb(${palette[theme].bg})`);
-  }, [appearance, ready, systemLight]);
+  }, [appearance, ready, systemLight, hostMode]);
   const update = useCallback((patch: Partial<Appearance>) => {
     const next = normaliseAppearance({ ...appearance, ...patch });
     setAppearance(next);

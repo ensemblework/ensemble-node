@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { focusManager, useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { ENSEMBLE_APP } from "@/lib/config";
+import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, readHostMessage } from "@/lib/embed";
+import { currentPath, postToHost, routeHubClick, setEmbedState, useEmbed } from "@/lib/embed-client";
+import { keys } from "@/lib/hooks";
+import type { Bootstrap } from "@/lib/types";
+import { NodeAvatar } from "./node-avatar";
+import { Button } from "./ui";
+
+function useHostTitle(pathname: string): string | undefined {
+  // Reads the cached bootstrap only; the shell fetches it.
+  const boot = useQuery({ queryKey: keys.bootstrap, queryFn: () => api<Bootstrap>("/api/node/bootstrap"), enabled: false });
+  return pageTitle(pathname, {
+    room: (id) => boot.data?.rooms.find((room) => room.id === id)?.title,
+    node: (id) => boot.data?.nodes.find((node) => node.id === id)?.name,
+  });
+}
+
+/** The handshake, the host's messages, every other link into Ensemble, and where Node is. */
+function Bridge() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { confirmed } = useEmbed();
+  const title = useHostTitle(pathname);
+
+  useEffect(() => {
+    const parent = window.parent;
+    const onMessage = (event: MessageEvent) => {
+      const message = readHostMessage(event, { app: ENSEMBLE_APP, parent });
+      if (!message) return;
+      if (message.type === "init" || message.type === "theme") {
+        setEmbedState({ mode: message.mode, ...(message.type === "init" ? { confirmed: true } : {}) });
+        try { sessionStorage.setItem(EMBED_THEME_KEY, message.mode); } catch { /* the mode still applies until a reload */ }
+      } else if (message.type === "navigate") {
+        if (isNodeAppPath(message.path)) router.push(message.path);
+      } else {
+        // Hidden in the Hub: polls that only matter on screen pause; the live stream, heartbeats and work go on.
+        focusManager.setFocused(message.visible ? undefined : false);
+      }
+    };
+    // Links that External and rich text do not draw (Markdown tables, cards' own anchors).
+    const onClick = (event: MouseEvent) => {
+      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (anchor instanceof HTMLAnchorElement && !anchor.hasAttribute("download")) routeHubClick(event, anchor.href);
+    };
+    window.addEventListener("message", onMessage);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [router]);
+
+  // Say hello until the Hub answers: its listener may attach after the frame's first paint.
+  useEffect(() => {
+    if (confirmed) return;
+    let tries = 0;
+    const hello = () => postToHost(guestMessage.hello(currentPath()));
+    hello();
+    const timer = setInterval(() => {
+      tries += 1;
+      if (tries > 6) clearInterval(timer);
+      else hello();
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [confirmed]);
+
+  useEffect(() => {
+    if (confirmed) postToHost(guestMessage.navigated(currentPath(), title));
+  }, [confirmed, pathname, title]);
+
+  return null;
+}
+
+function SignedOut() {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (document.hasFocus()) panel.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto overscroll-contain bg-bg p-6">
+      <section ref={panel} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="signed-out-title" aria-describedby="signed-out-line" className="flex w-full max-w-sm flex-col items-center text-center outline-none">
+        <NodeAvatar avatar={{ shape: "orb", color: "#D7B56F", eyes: "line" }} size={56} resting />
+        <h1 id="signed-out-title" className="mt-5 text-balance text-xl font-semibold tracking-[-0.01em]">Sign in to Ensemble</h1>
+        <p id="signed-out-line" className="mt-2 text-sm text-muted">Your nodes come back here once you are signed in.</p>
+        <Button tone="ghost" className="mt-6 min-h-11" onClick={() => window.location.reload()}>Check again</Button>
+      </section>
+    </div>
+  );
+}
+
+/** Mounted once at the root: the bridge to the Hub when embedded, and the signed-out note. */
+export function EmbedLayer() {
+  const { embedded, signedOut } = useEmbed();
+  if (!embedded) return null;
+  return <>
+    <Bridge />
+    {signedOut ? <SignedOut /> : null}
+  </>;
+}

@@ -11,6 +11,7 @@ import { api, oauthStartUrl } from "@/lib/api";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { keys, useAuthStatus, useMe } from "@/lib/hooks";
 import { rememberNext, safeNext, takeNext } from "@/lib/next-path";
+import { useEmbedded } from "@/lib/embed-client";
 
 const PROVIDER_LABEL: Record<string, string> = { google: "Google", microsoft: "Microsoft", github: "GitHub" };
 
@@ -66,6 +67,11 @@ function LoginForm() {
   useEffect(() => {
     if (signedIn && !sent.current) router.replace(takeNext() ?? next ?? "/chat");
   }, [signedIn, next, router]);
+  // Inside Ensemble's Nodes tab Ensemble signs in, never this frame: on to the chats, which wait for it.
+  const embedded = useEmbedded();
+  useEffect(() => {
+    if (embedded) router.replace("/chat");
+  }, [embedded, router]);
   const siteKey = status.data?.turnstileSiteKey ?? null;
   const signupOpen = status.data ? status.data.signup !== "closed" && status.data.emailSignupAvailable : true;
 
@@ -94,8 +100,9 @@ function LoginForm() {
     }
   };
 
+  if (embedded) return null;
   return (
-    <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center px-4 py-10 embed:hidden">
       <div className="glow pointer-events-none absolute inset-x-0 top-0 h-80" />
       <div className="relative w-full max-w-sm space-y-6">
         <div className="flex justify-center">

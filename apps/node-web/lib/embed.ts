@@ -1,0 +1,175 @@
+/**
+ * Node inside Ensemble (contract v1, Ensemble's private/node-in-ensemble/BRIDGE.md). The Hub (the host)
+ * shows this site in an iframe at `<path>?embed=ensemble`; the two talk only through `postMessage`,
+ * each checking the exact origin of every message. Pure rules here, tested; the browser side is
+ * `components/embed-bridge.tsx`.
+ */
+
+export const EMBED_PARAM = "embed";
+export const EMBED_VALUE = "ensemble";
+/** This tab was opened by the Hub: internal navigations keep the flag. */
+export const EMBED_KEY = "node.embed";
+/** The host's last light/dark, for this tab only, so a reload inside the Hub paints it at once. */
+export const EMBED_THEME_KEY = "node.embed.theme";
+export const GUEST_SOURCE = "ensemble-node";
+export const HOST_SOURCE = "ensemble-hub";
+export const BRIDGE_VERSION = 1;
+
+export type ThemeMode = "light" | "dark";
+export type Attention = { needsYou: number; working: number; unread: number };
+
+type Guest<T extends string, P = object> = { source: typeof GUEST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
+export type GuestMessage =
+  | Guest<"hello", { path: string }>
+  | Guest<"navigated", { path: string; title?: string }>
+  | Guest<"open", { path: string }>
+  | Guest<"attention", Attention>
+  | Guest<"signed-out">;
+
+type Host<T extends string, P = object> = { source: typeof HOST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
+export type HostMessage =
+  | Host<"init", { mode: ThemeMode }>
+  | Host<"theme", { mode: ThemeMode }>
+  | Host<"navigate", { path: string }>
+  | Host<"visible", { visible: boolean }>;
+
+const head = { source: GUEST_SOURCE, v: BRIDGE_VERSION } as const;
+const count = (value: number) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
+
+/** What Node says to the Hub. */
+export const guestMessage = {
+  hello: (path: string): GuestMessage => ({ ...head, type: "hello", path }),
+  navigated: (path: string, title?: string): GuestMessage => ({ ...head, type: "navigated", path, ...(title ? { title } : {}) }),
+  open: (path: string): GuestMessage => ({ ...head, type: "open", path }),
+  attention: (value: Attention): GuestMessage => ({ ...head, type: "attention", needsYou: count(value.needsYou), working: count(value.working), unread: count(value.unread) }),
+  signedOut: (): GuestMessage => ({ ...head, type: "signed-out" }),
+};
+
+/** An address's origin (`https://app.ensemblework.com`), or null when it is not an http(s) URL. */
+export function originOf(value: string | null | undefined): string | null {
+  try {
+    const url = new URL(String(value ?? "").trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+const isLocal = (origin: string) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+export const LOCAL_HUB = "http://localhost:3000";
+
+/**
+ * Who may show Node in a frame (`Content-Security-Policy: frame-ancestors`): Node itself and its own
+ * Ensemble, plus Ensemble's local dev server when this build links to a local Ensemble. Nothing else.
+ */
+export function frameAncestors(app: string | undefined): string {
+  const hub = originOf(app || LOCAL_HUB) ?? LOCAL_HUB;
+  const sources = ["'self'", hub];
+  if (isLocal(hub) && hub !== LOCAL_HUB) sources.push(LOCAL_HUB);
+  return `frame-ancestors ${sources.join(" ")}`;
+}
+
+/** A place in the Hub to open instead of this link: any URL on Ensemble's own origin, as a Hub-relative path. Else null. */
+export function toHubPath(href: string | null | undefined, app: string): string | null {
+  const hub = originOf(app);
+  if (!hub || !href) return null;
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (url.origin !== hub || url.pathname.startsWith("//")) return null;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+const NODE_SECTIONS = new Set(["chat", "r", "c", "n", "new", "requests", "search", "computers", "routines", "sessions", "connections", "activity", "settings", "welcome"]);
+
+/** A path the Hub may move Node to (`/chat`, `/r/<id>`, `/settings#appearance`): this site's own pages, never sign-in. */
+export function isNodeAppPath(path: unknown): path is string {
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.length > 2000 || /[\u0000-\u001f\\]/.test(path)) return false;
+  let url: URL;
+  try {
+    url = new URL(path, "https://node.invalid");
+  } catch {
+    return false;
+  }
+  return url.origin === "https://node.invalid" && NODE_SECTIONS.has(url.pathname.split("/")[1] ?? "");
+}
+
+/** A query string without the embed flag (`?a=1&embed=ensemble` → `?a=1`). */
+export function withoutEmbed(search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete(EMBED_PARAM);
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
+
+/** Whether this address asks for embedded mode. */
+export const embedAsked = (search: string): boolean => new URLSearchParams(search).get(EMBED_PARAM) === EMBED_VALUE;
+
+/** Embedded: the Hub opened this tab and it really is in a frame. */
+export const isEmbedded = (flag: string | null | undefined, framed: boolean): boolean => flag === EMBED_VALUE && framed;
+
+/** Checks a message from the host's own window and origin, and returns it when it is one of the contract's. */
+export function readHostMessage(event: { origin: string; source: unknown; data: unknown }, expected: { app: string; parent: unknown }): HostMessage | null {
+  const hub = originOf(expected.app);
+  if (!hub || event.origin !== hub || event.source !== expected.parent || event.source == null) return null;
+  const data = event.data;
+  if (!data || typeof data !== "object") return null;
+  const row = data as Record<string, unknown>;
+  if (row.source !== HOST_SOURCE || row.v !== BRIDGE_VERSION) return null;
+  const message = { source: HOST_SOURCE, v: BRIDGE_VERSION } as const;
+  switch (row.type) {
+    case "init":
+    case "theme":
+      return row.mode === "light" || row.mode === "dark" ? { ...message, type: row.type, mode: row.mode } : null;
+    case "navigate":
+      return typeof row.path === "string" ? { ...message, type: "navigate", path: row.path } : null;
+    case "visible":
+      return typeof row.visible === "boolean" ? { ...message, type: "visible", visible: row.visible } : null;
+    default:
+      return null;
+  }
+}
+
+/** A plain left click: modifier keys and other buttons keep the browser's own new tab or window. */
+export const plainClick = (event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/** The page's name for the Hub's title (`<title> · Nodes`), where it costs nothing: a chat's or node's name, a section. */
+export function pageTitle(pathname: string, names: { room: (id: string) => string | undefined; node: (id: string) => string | undefined }): string | undefined {
+  const [, section = "", id = ""] = pathname.split("/");
+  const decoded = (() => {
+    try {
+      return decodeURIComponent(id);
+    } catch {
+      return id;
+    }
+  })();
+  if (section === "r" && decoded) return names.room(decoded);
+  if (section === "n" && decoded) return names.node(decoded);
+  return ({ new: "Create", requests: "Invites", search: "Search", routines: "Routines", sessions: "Sessions", connections: "Connections", settings: "Settings", computers: "Settings", welcome: "Welcome" } as Record<string, string>)[section];
+}
+
+/**
+ * The Nodes tab's badge: things that wait for me (my open cards and runs waiting on my answer, one
+ * question counted once), nodes at work (a live turn or a running run) and unread messages.
+ */
+export function attentionCounts(input: {
+  waiting: ReadonlyMap<string, { count: number }>;
+  busy: ReadonlySet<string>;
+  runs?: readonly { status: string; nodeId: string }[];
+  rooms: readonly { kind: string; unread?: number }[];
+}): Attention {
+  const working = new Set(input.busy);
+  for (const run of input.runs ?? []) if (run.status === "running" || run.status === "claimed") working.add(run.nodeId);
+  let needsYou = 0;
+  for (const row of input.waiting.values()) needsYou += row.count;
+  let unread = 0;
+  for (const room of input.rooms) if (room.kind !== "task") unread += room.unread ?? 0;
+  return { needsYou, working: working.size, unread };
+}
+
+/** The pre-hydration script: remembers the flag for this tab, marks `<html data-embed>` and paints the host's last mode. */
+export const EMBED_SCRIPT = `(()=>{try{let framed=true;try{framed=window.self!==window.top}catch{}let flag=null;try{if(new URLSearchParams(location.search).get(${JSON.stringify(EMBED_PARAM)})===${JSON.stringify(EMBED_VALUE)})sessionStorage.setItem(${JSON.stringify(EMBED_KEY)},${JSON.stringify(EMBED_VALUE)});flag=sessionStorage.getItem(${JSON.stringify(EMBED_KEY)})}catch{flag=new URLSearchParams(location.search).get(${JSON.stringify(EMBED_PARAM)})}if(flag!==${JSON.stringify(EMBED_VALUE)}||!framed)return;const root=document.documentElement;root.dataset.embed=${JSON.stringify(EMBED_VALUE)};let mode=null;try{mode=sessionStorage.getItem(${JSON.stringify(EMBED_THEME_KEY)})}catch{}if(mode==="light"||mode==="dark")root.dataset.theme=mode}catch{}})()`;

@@ -75,7 +75,28 @@ The cost is coupling: Node's backend ships with Ensemble's releases and must fol
 - **Later on Ensemble or the CLI:** same account and session. The Hub may ask a Node‑made account to finish its profile once. The CLI's `ensemble login` approves in the browser as the same account and pairs the computer.
 - Signing out on Node signs out of Ensemble in that browser (one cookie).
 
-**Open windows.** `components/active-place-gate.tsx` admits each signed-in app or welcome window before mounting its content. Node may be open in three places per account, independently of Ensemble's three web/desktop places. The fourth shows the three Node windows and asks which to sign out, or offers Continue here to replace Node's least recently heard place. This is simultaneous use, not a lifetime or consecutive sign-in limit. `lib/active-place.ts` keeps a tab id and rising sequence in session storage, distinguishes duplicate tabs with Web Locks, heartbeats every 10 seconds and releases on pagehide/navigation. Sixty seconds without a heartbeat frees its slot. Replacement stops only that Node place, not Ensemble or the shared account cookie.
+**Open windows.** `components/active-place-gate.tsx` admits each signed-in app or welcome window before mounting its content. Node is live in **one** place per account at a time, standalone or inside Ensemble's Nodes tab: Ensemble's `node` pool holds one place, independently of Ensemble's own three web/desktop places. A window that cannot get the place (a second window, or one another window took over) shows one centred screen: "Ensemble Node is open in another window", a line saying the nodes keep working, **Use here** (primary: `POST /api/auth/places/continue {replace:"oldest"}`) and **Go to Today** (inside Ensemble the Hub switches to Today; standalone, this tab goes to Ensemble's Today). The app stays mounted and inert behind it, so drafts and open files come back on Use here. Taking over never stops node turns, plans, runs or sessions: they belong to the server and the computer. While Ensemble still allows three Node places, the same screen shows in a fourth window and Use here replaces the least recently heard one.
+
+`lib/active-place.ts` keeps a tab id and rising sequence in session storage (a reload keeps the place), distinguishes duplicate tabs with Web Locks, heartbeats every 10 seconds and releases on pagehide/navigation. Sixty seconds without a heartbeat frees the place. A window still waiting for the place joins by itself when the place comes free; a window that was replaced waits for Use here. A lease that lapsed while the computer slept (`PLACE_EXPIRED`) rejoins without asking when the place is free. Replacement stops only that Node place, not Ensemble or the shared account cookie. Inside Ensemble, **Open in a new window** gives the frame's place to the new window first, so it opens straight in and the frame shows the screen.
+
+**Inside Ensemble.** The Hub loads `<path>?embed=ensemble` in a frame and the two talk only through `postMessage` (contract v1, rules in `lib/embed.ts`, the browser side in `lib/embed-client.ts` and `components/embed-bridge.tsx`). Node remembers the flag for the tab in `sessionStorage['node.embed']` and is embedded when it is set and the page is framed; a pre-hydration script marks `<html data-embed>` so Ensemble's chrome never flashes. Every message names its source and version and goes only to `NEXT_PUBLIC_ENSEMBLE_APP`'s exact origin; Node reads only messages from that origin and from its parent window.
+
+| Node → Ensemble | When |
+| --- | --- |
+| `hello {path}` | on load, again every 1.5 seconds until `init` (up to seven times) |
+| `navigated {path, title?}` | each route change once confirmed, with the chat's, node's or section's name when it is loaded |
+| `open {path}` | a plain click on a link to Ensemble's origin, as a Hub-relative path |
+| `attention {needsYou, working, unread}` | when the counts the chat list shows change |
+| `signed-out {}` | once, on a 401 |
+
+| Ensemble → Node | Node does |
+| --- | --- |
+| `init {mode}` | confirms embedded mode, applies light or dark |
+| `theme {mode}` | applies it, never saving it in `node.appearance.v1` (only the tab's `node.embed.theme`, for reloads) |
+| `navigate {path}` | goes there when it is one of Node's own pages (never `/login`) |
+| `visible {visible}` | hidden, polls that only matter on screen pause (TanStack Query's focus); the live stream, heartbeats and work go on |
+
+Inside Ensemble the frame never navigates to `/login`, a provider's sign-in or Turnstile: a 401 shows a quiet "Sign in to Ensemble" note and tells the Hub, which signs in. `next.config.ts` sends `Content-Security-Policy: frame-ancestors 'self' <NEXT_PUBLIC_ENSEMBLE_APP>` (plus `http://localhost:3000` when that is a local address) instead of `X-Frame-Options: DENY`, so nothing else may frame Node.
 
 `lib/api.ts` sends `x-ensemble-place`, `x-ensemble-place-account` and `x-ensemble-place-surface: node` on JSON, uploads, bytes and takeover streams. EventSource uses `place` and `placeAccount` query fields; stopped windows close the stream and refuse writes. Unsent chat and file buffers remain mounted and inert until readmitted. A network failure leaves an admitted window's offline drafts editable with a visible retry notice. An account switch reloads before stale buffers can write under another account. Sign-in and landing pages take no slot; a closed or quiet place does not hold one.
 

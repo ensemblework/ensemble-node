@@ -1,9 +1,10 @@
 /** @jsxRuntime automatic */
 
-import { createContext, Fragment, useContext, type CSSProperties } from "react";
+import { createContext, Fragment, useContext, type CSSProperties, type MouseEvent } from "react";
 import type { Avatar } from "@/lib/types";
 import { NodeGlyph } from "../node-avatar";
 import { ENSEMBLE_APP } from "@/lib/config";
+import { routeHubClick } from "@/lib/embed-client";
 import { formatEntityText, type EntityRef } from "@/lib/entity-text";
 import { BULLETS } from "@/lib/chat-format";
 import { blocks, boldParts } from "@/lib/markdown";
@@ -47,14 +48,14 @@ function Inline({ text, handles }: { text: string; handles: ReadonlySet<string> 
             const chip = piece.text === piece.link && !target.here ? linkLabel(piece.link) : null;
             if (chip) {
               return (
-                <a key={at} href={target.href} target="_blank" rel="noopener noreferrer" className="link-chip" title={piece.link} data-link-kind={chip.kind}>
+                <a key={at} href={target.href} target="_blank" rel="noopener noreferrer" onClick={event => routeHubClick(event, target.href)} className="link-chip" title={piece.link} data-link-kind={chip.kind}>
                   {chip.kind === "github" ? <span className="link-chip-mark" style={{ maskImage: "url(/providers/github.svg)", WebkitMaskImage: "url(/providers/github.svg)" }} aria-hidden /> : <Globe size={12} className="shrink-0 opacity-70" aria-hidden />}
                   <span className="truncate">{chip.label}</span>
                 </a>
               );
             }
             return (
-              <a key={at} href={target.href} {...(target.here ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="font-medium text-ink underline decoration-ink/30 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink">
+              <a key={at} href={target.href} {...(target.here ? {} : { target: "_blank", rel: "noopener noreferrer", onClick: (event: MouseEvent<HTMLAnchorElement>) => routeHubClick(event, target.href) })} className="font-medium text-ink underline decoration-ink/30 underline-offset-[3px] transition-colors duration-100 hover:decoration-ink">
                 {piece.text}
               </a>
             );

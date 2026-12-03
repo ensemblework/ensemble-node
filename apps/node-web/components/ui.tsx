@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type RefObject, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { dismissToast, TOAST_MS, toastError, useToasts, type Toast } from "@/lib/toast";
 import { BrandMotion } from "./brand-motion";
+import { routeHubClick } from "@/lib/embed-client";
 
 type Tone = "primary" | "ghost" | "danger" | "quiet";
 
@@ -123,10 +124,13 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={`w-full rounded-lg border border-line bg-raised/50 px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint focus:border-ink/30 focus:shadow-[0_0_0_3px_rgb(var(--ink)/.06)] ${props.className ?? ""}`} />;
 }
 
-/** A link that leaves Node (Ensemble, ensemblework.com, vendors): it opens in a new tab. */
-export function External({ href, children, icon = false, className = "", ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; icon?: boolean }) {
+/**
+ * A link that leaves Node (Ensemble, ensemblework.com, vendors): it opens in a new tab. Inside
+ * Ensemble's Nodes tab, a link into Ensemble switches the Hub to that place instead (lib/embed-client.ts).
+ */
+export function External({ href, children, icon = false, className = "", onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; icon?: boolean }) {
   return (
-    <a {...rest} href={href} target="_blank" rel="noopener noreferrer" className={className}>
+    <a {...rest} href={href} target="_blank" rel="noopener noreferrer" className={className} onClick={event => { onClick?.(event); routeHubClick(event, href); }}>
       {children}
       {icon ? <ExternalLink size={12} className="ml-1 inline shrink-0 align-[-1px]" aria-hidden /> : null}
     </a>

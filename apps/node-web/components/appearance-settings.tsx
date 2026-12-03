@@ -3,10 +3,12 @@
 import { Check, Moon, Monitor, Sun } from "lucide-react";
 import { ACCENTS, DOODLES, PALETTES, type Appearance } from "@/lib/appearance";
 import { useAppearance } from "./appearance-provider";
+import { useEmbedded } from "@/lib/embed-client";
 import { Switch } from "./ui";
 
 export function AppearanceSettings() {
   const { appearance, update } = useAppearance();
+  const embedded = useEmbedded();
   const choice = <K extends keyof Appearance>(key: K, id: Appearance[K]) => ({
     "aria-pressed": appearance[key] === id,
     onClick: () => update({ [key]: id }),
@@ -17,10 +19,10 @@ export function AppearanceSettings() {
         <h2 id="appearance-heading" className="font-semibold">Appearance</h2>
         <p className="mt-1 text-sm text-muted">Ensemble colours, a quieter canvas. Saved in this browser.</p>
       </div>
-      <div role="group" aria-label="Mode" className="grid grid-cols-3 gap-2">
+      {embedded ? <p className="flex items-center gap-2 text-sm text-muted"><Monitor size={16} className="shrink-0" aria-hidden />Light or dark follows Ensemble.</p> : <div role="group" aria-label="Mode" className="grid grid-cols-3 gap-2">
         {([{ id: "system", name: "System", icon: Monitor }, { id: "light", name: "Light", icon: Sun }, { id: "dark", name: "Dark", icon: Moon }] as const).map(({ id, name, icon: Icon }) =>
           <button type="button" key={id} {...choice("mode", id)} className="appearance-choice flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-2 text-sm"><Icon size={16} aria-hidden />{name}</button>)}
-      </div>
+      </div>}
       <div>
         <h3 className="mb-2 text-sm font-medium">Colour theme</h3>
         <div role="group" aria-label="Colour theme" className="grid grid-cols-3 gap-2">

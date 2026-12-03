@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { environmentProblems } from "./lib/environment";
+import { frameAncestors } from "./lib/embed";
 
 // The production website talks only to production Ensemble, the testing website only to testing.
 const problems = environmentProblems(process.env);
@@ -26,7 +27,8 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
+          // Only Node itself and its own Ensemble (the Hub's Nodes tab) may show Node in a frame.
+          { key: "Content-Security-Policy", value: frameAncestors(process.env.NEXT_PUBLIC_ENSEMBLE_APP) },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },

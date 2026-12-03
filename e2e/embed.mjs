@@ -1,0 +1,317 @@
+/**
+ * Node inside Ensemble's Nodes tab (contract v1, lib/embed.ts). A tiny stub Hub on a local port frames
+ * the local Node dev server, plays the host's side of the bridge and records what Node tells it. Never
+ * points at a hosted account or calls a model.
+ *
+ * Start the dev server with NEXT_PUBLIC_ENSEMBLE_APP set to the stub host's origin (NODE_EMBED_HOST,
+ * default http://localhost:3391), then run this with NODE_WEB, CHROME_PATH and, when Playwright is
+ * supplied externally, PLAYWRIGHT_MODULE. NODE_EMBED_SHOTS saves screenshots outside the repository.
+ */
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright-core");
+const WEB = process.env.NODE_WEB ?? "http://localhost:3393";
+const HOST = process.env.NODE_EMBED_HOST ?? "http://localhost:3391";
+// Any other origin: Node's frame-ancestors must refuse it (not the host, not Ensemble's dev server on :3000).
+const STRANGER = process.env.NODE_EMBED_STRANGER ?? "http://localhost:3389";
+for (const url of [WEB, HOST, STRANGER]) assert.ok(["localhost", "127.0.0.1"].includes(new URL(url).hostname), "Use isolated local servers.");
+assert.notEqual(new URL(STRANGER).port, "3000");
+const shots = process.env.NODE_EMBED_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const stamp = value => new Date(Date.UTC(2026, 11, 2, 12, value)).toISOString();
+
+/** The stub Hub: a rail like the Hub's folded sidebar, and Node's frame beside it. `?path=` and `?mode=` pick its start. */
+function hostPage(origin) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stub Hub</title>
+<style>html,body{margin:0;height:100%}body{display:flex;font-family:system-ui;background:var(--bg)}body[data-mode=dark]{--bg:#141414;--rail:#1b1b1b;--dot:#2d2d2d}body[data-mode=light]{--bg:#fff;--rail:#fafafa;--dot:#e5e5e5}
+nav{width:56px;flex:none;background:var(--rail);box-shadow:1px 0 0 var(--dot);display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:14px}nav span{width:28px;height:28px;border-radius:8px;background:var(--dot)}
+iframe{flex:1;border:0;min-width:0;height:100%;display:block}@media (max-width:640px){nav{display:none}}</style></head>
+<body><nav aria-label="Stub Hub"><span></span><span></span><span></span><span></span></nav><iframe id="node" title="Ensemble Node"></iframe>
+<script>
+const params = new URLSearchParams(location.search);
+const NODE = ${JSON.stringify(WEB)};
+window.__guest = [];
+window.__mode = params.get("mode") === "light" ? "light" : "dark";
+document.body.dataset.mode = window.__mode;
+const frame = document.getElementById("node");
+frame.src = NODE + (params.get("path") || "/chat") + "?embed=ensemble";
+addEventListener("message", event => {
+  if (event.origin !== NODE || event.source !== frame.contentWindow) return;
+  const message = event.data;
+  if (!message || message.source !== "ensemble-node" || message.v !== 1) return;
+  window.__guest.push(message);
+  if (message.type === "hello") frame.contentWindow.postMessage({ source: "ensemble-hub", v: 1, type: "init", mode: window.__mode }, NODE);
+});
+window.hub = (type, payload) => {
+  if (type === "theme") document.body.dataset.mode = window.__mode = payload.mode;
+  frame.contentWindow.postMessage({ source: "ensemble-hub", v: 1, type, ...payload }, NODE);
+};
+</script></body></html>`;
+}
+
+const servers = [];
+for (const origin of [HOST, STRANGER]) {
+  const server = createServer((request, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(hostPage(origin));
+  });
+  await new Promise(resolve => server.listen(Number(new URL(origin).port), "localhost", resolve));
+  servers.push(server);
+}
+
+function fixture() {
+  const avatar = (color, shape = "orb") => ({ shape, color, eyes: "dot" });
+  const nodes = [
+    { id: "scout", slug: "scout", name: "Scout", role: "Research", avatar: avatar("#D7B56F") },
+    { id: "builder", slug: "builder", name: "Builder", role: "Code", avatar: avatar("#7FB3D5", "square") },
+  ].map(node => ({ ...node, ownerId: "me", model: "gpt-5-mini", provider: "ensemble", status: "active", charter: "", autonomy: {}, runProfileId: null, templateId: null, createdAt: stamp(0) }));
+  const person = { id: "person", kind: "person", handle: "mira", accountId: "me", name: "Mira", role: "owner", responsibility: null, me: true };
+  const member = node => ({ id: node.id, kind: "node", handle: node.slug, accountId: "me", lead: true, representative: true, node });
+  const room = (id, title, kind, members, at) => ({ id, title, kind, members: [person, ...members], createdBy: "me", lastSeq: 0, lastMessageAt: stamp(at), pinned: [], invites: [], leadNodeIds: [nodes[0].id], readSeq: 0, unread: 0 });
+  const rooms = [room("dm", "Scout", "dm", [member(nodes[0])], 3), room("crew", "Launch crew", "crew", nodes.map(member), 2)];
+  const message = (roomId, seq, body, extra = {}) => ({ id: `${roomId}-${seq}`, roomId, seq, body, kind: "text", authorKind: "node", authorAccountId: "me", authorNodeId: "scout", data: {}, private: false, mentions: [], rootMessageId: null, clientId: null, createdAt: stamp(seq), ...extra });
+  const messages = {
+    dm: [
+      message("dm", 1, "Here is the brief for the launch.", { authorKind: "human", authorNodeId: null, data: { files: [{ id: "f-brief", name: "brief.pdf", kind: "pdf", size: 240_000 }] } }),
+      message("dm", 2, "I read it. The first step is [Draft brief](/tasks/brief); the review notes are at [Review](https://example.com/review)."),
+    ],
+    crew: [message("crew", 1, "Builder is on the landing page.")],
+  };
+  for (const row of rooms) {
+    row.lastSeq = messages[row.id].length;
+    row.readSeq = row.lastSeq;
+    row.last = messages[row.id].at(-1);
+  }
+  rooms[1].unread = 1;
+  rooms[1].readSeq -= 1;
+  const boot = { me: { id: "me", name: "Mira Chen", email: "mira@fieldnote.example", verified: true }, nodes, rooms, computers: [], credits: { used: 1200, limit: 20000 }, invites: [], templates: { nodes: [], crews: [] },
+    limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍"], declineBlockDays: 30 },
+    models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
+  // Node is live in one place: the first window to ask holds it until another takes it with Use here.
+  return { boot, messages, places: { holder: null }, signedOut: false };
+}
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
+const failures = [];
+try {
+  const state = fixture();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light", reducedMotion: "reduce" });
+  await context.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      constructor() { super(); setTimeout(() => this.onopen?.(new Event("open")), 0); }
+      close() {}
+    };
+  });
+  const cors = { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true" };
+  const unexpected = [];
+  await context.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const json = (data, status = 200) => route.fulfill({ status, json: data, headers: cors });
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, PATCH, DELETE", "access-control-allow-headers": "content-type, accept, x-ensemble-place, x-ensemble-place-account, x-ensemble-place-surface" } });
+    if (state.signedOut && path.startsWith("/api/")) return json({ error: "Sign in to Ensemble first." }, 401);
+    if (path === "/api/auth/me") return json({ user: state.boot.me });
+    if (path === "/api/auth/places" || path === "/api/auth/places/continue") {
+      const body = request.postDataJSON();
+      if (path.endsWith("/continue") || !state.places.holder || state.places.holder === body.id) {
+        state.places.holder = body.id;
+        return json({ allowed: true, places: [] });
+      }
+      return json({ allowed: false, code: "PLACE_LIMIT", places: [{ windowId: state.places.holder, surface: "node", label: "Chrome on Mac", lastSeen: stamp(5) }] });
+    }
+    if (path === "/api/auth/places/release") {
+      const body = JSON.parse(request.postData() ?? "{}");
+      if (state.places.holder === body.id) state.places.holder = null;
+      return json({});
+    }
+    // Every other Node request is checked against the one live place, as Ensemble's API does.
+    const place = request.headers()["x-ensemble-place"];
+    if (place && place !== state.places.holder) return json({ error: "Choose an open place to continue here.", code: "PLACE_REPLACED", places: [] }, 409);
+    if (path === "/api/node/bootstrap") return json(state.boot);
+    if (path === "/api/node/activity") return json({ approvals: [], runs: [], turns: [], computers: [], credits: null });
+    if (path === "/api/node/evidence") return json({ evidence: [] });
+    if (path === "/api/devices") return json({ devices: [] });
+    if (path === "/api/settings") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false, needsInEnsemble: true } }, connectors: [] });
+    if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25_000_000 } });
+    if (path === "/api/node/routines") return json({ routines: [] });
+    if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+    if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return json({ requests: [] });
+    const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
+    if (messages && request.method() === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
+    unexpected.push(path);
+    return json({ error: `Unmocked API: ${path}` }, 404);
+  });
+
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const node = () => page.frameLocator("#node");
+  const guest = () => page.evaluate(() => window.__guest);
+  const waitFor = async (predicate, what) => {
+    await page.waitForFunction(predicate, null, { timeout: 15_000 }).catch(async () => {
+      throw new Error(`${what}: Node said ${JSON.stringify(await guest())}`);
+    });
+  };
+  const lastOfType = async type => (await guest()).filter(message => message.type === type).at(-1);
+  // After colour transitions and the menu's entrance settle.
+  const shot = async name => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${name}.png` }); } };
+
+  // The handshake: hello with where Node is, init from the Hub, then where Node is again.
+  await page.goto(`${HOST}/?path=/r/dm&mode=dark`);
+  await node().getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+  await waitFor(() => window.__guest.some(message => message.type === "navigated"), "navigated after init");
+  const said = await guest();
+  assert.deepEqual(said[0], { source: "ensemble-node", v: 1, type: "hello", path: "/r/dm" }, "hello names Node's path without the embed flag");
+  assert.equal(said.findIndex(message => message.type === "navigated") > said.findIndex(message => message.type === "hello"), true);
+  await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.title === "Scout"), "the chat's title");
+  await waitFor(() => window.__guest.some(message => message.type === "attention"), "attention");
+  assert.deepEqual(await lastOfType("attention"), { source: "ensemble-node", v: 1, type: "attention", needsYou: 0, working: 0, unread: 1 });
+
+  // The theme follows the Hub, and is never saved as this browser's choice.
+  const theme = () => node().locator("html").getAttribute("data-theme");
+  assert.equal(await theme(), "dark", "init's mode, though the device prefers light");
+  assert.equal(await node().locator("html").getAttribute("data-embed"), "ensemble");
+
+  // Embedded chrome: no Node mark or account in the list, its own menu with Open in a new window.
+  await shot("embedded-chat-dark-1280");
+  const sidebar = node().getByRole("complementary", { name: "Chat sidebar", exact: true });
+  assert.equal(await sidebar.locator('img[src*="woven"]').evaluateAll(images => images.filter(image => image.getClientRects().length > 0).length), 0, "no brand mark beside Chats");
+  assert.equal(await sidebar.getByText("Mira Chen", { exact: true }).count(), 0, "the account is Ensemble's");
+  await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();
+  const menu = sidebar.getByRole("navigation", { name: "Workspace", exact: true });
+  assert.equal(await menu.getByText("mira@fieldnote.example", { exact: true }).count(), 0, "no account header");
+  const newWindow = menu.getByRole("link", { name: "Open in a new window", exact: true });
+  assert.equal(await newWindow.getAttribute("href"), `${WEB}/r/dm`);
+  assert.equal(await newWindow.getAttribute("target"), "_blank");
+  await shot("embedded-menu-dark-1280");
+  await page.keyboard.press("Escape");
+  await node().locator(".chat-timeline").click({ position: { x: 20, y: 400 } });
+
+  await page.evaluate(() => window.hub("theme", { mode: "light" }));
+  await node().locator('html[data-theme="light"]').waitFor({ state: "attached" });
+  const saved = await node().locator("html").evaluate(() => localStorage.getItem("node.appearance.v1"));
+  assert.ok(saved === null || JSON.parse(saved).mode !== "light", "the Hub's mode is not written into node.appearance.v1");
+  await shot("embedded-chat-light-1280");
+
+  // Links into Ensemble switch the Hub there; a third-party link keeps its new tab.
+  const timeline = node().locator(".chat-timeline");
+  const opened = async () => (await guest()).filter(message => message.type === "open").map(message => message.path);
+  await timeline.getByRole("link", { name: /brief\.pdf/ }).click();
+  await waitFor(() => window.__guest.some(message => message.type === "open" && message.path === "/files/f-brief"), "open for a file chip");
+  await timeline.getByRole("link", { name: "Draft brief", exact: true }).click();
+  await waitFor(() => window.__guest.some(message => message.type === "open" && message.path === "/tasks/brief"), "open for a task link");
+  assert.deepEqual(await opened(), ["/files/f-brief", "/tasks/brief"], "one open per click");
+  assert.equal(context.pages().length, 1, "no new tab for links into Ensemble");
+  const review = timeline.getByRole("link", { name: "Review", exact: true });
+  assert.equal(await review.getAttribute("target"), "_blank");
+  assert.equal(await review.evaluate(anchor => { const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }); anchor.addEventListener("click", e => e.preventDefault(), { once: true }); anchor.dispatchEvent(event); return true; }), true);
+  assert.deepEqual(await opened(), ["/files/f-brief", "/tasks/brief"], "a third-party link is not routed into the Hub");
+
+  // navigated mirrors Node's routes, and the Hub can move Node.
+  await sidebar.locator('[data-conversation="crew"]').click();
+  await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/r/crew" && message.title === "Launch crew"), "navigated to the crew");
+  await page.evaluate(() => window.hub("navigate", { path: "/settings" }));
+  await node().getByRole("heading", { name: "Settings", exact: true }).waitFor();
+  await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/settings" && message.title === "Settings"), "navigated to Settings");
+  await page.evaluate(() => window.hub("navigate", { path: "/login" }));
+  await page.waitForTimeout(300);
+  assert.equal(new URL(page.frames().find(frame => frame.parentFrame())?.url() ?? WEB).pathname, "/settings", "the Hub cannot send Node to a sign-in page");
+  // Settings inside Ensemble: Node's own settings only.
+  const settings = node().getByRole("main");
+  for (const gone of ["Sign out", "Credits", "In Ensemble", "mira@fieldnote.example"]) assert.equal(await settings.getByText(gone, { exact: true }).count(), 0, `${gone} is Ensemble's`);
+  await settings.getByText("Light or dark follows Ensemble.", { exact: true }).waitFor();
+  await settings.getByRole("switch", { name: "Show my nodes' requests in Ensemble" }).waitFor();
+  await shot("embedded-settings-light-1280");
+
+  // Back to the chat with a draft, then another window takes the place.
+  await page.evaluate(() => window.hub("navigate", { path: "/r/dm" }));
+  const composer = node().getByRole("textbox", { name: "Message Scout", exact: true });
+  await composer.fill("A draft that must survive");
+  const standalone = await context.newPage();
+  await standalone.goto(`${WEB}/r/dm`);
+  const standaloneScreen = standalone.getByRole("dialog", { name: "Ensemble Node is open in another window" });
+  await standaloneScreen.waitFor();
+  await standaloneScreen.getByText("Your nodes keep working there while you switch.", { exact: true }).waitFor();
+  assert.equal(await standalone.getByText(/three/i).count(), 0, "no three-places copy");
+  assert.deepEqual(await standaloneScreen.getByRole("button").allTextContents(), ["Use here", "Go to Today"]);
+  if (shots) { await standalone.waitForTimeout(400); await standalone.screenshot({ path: `${shots}/use-here-standalone-1280.png` }); }
+  await standaloneScreen.getByRole("button", { name: "Use here", exact: true }).click();
+  await standalone.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+
+  // The frame hears it from its next heartbeat and shows the same screen, the app inert behind it.
+  const frameScreen = node().getByRole("dialog", { name: "Ensemble Node is open in another window" });
+  await frameScreen.waitFor({ timeout: 15_000 });
+  assert.equal(await node().locator("[inert]").count() > 0, true, "the app stays mounted and inert");
+  await shot("use-here-embedded-light-1280");
+  await frameScreen.getByRole("button", { name: "Go to Today", exact: true }).click();
+  await waitFor(() => window.__guest.some(message => message.type === "open" && message.path === "/today"), "Go to Today opens Today in the Hub");
+  await frameScreen.getByRole("button", { name: "Use here", exact: true }).click();
+  await composer.waitFor();
+  assert.equal(await composer.inputValue(), "A draft that must survive", "the draft comes back");
+  await standalone.getByRole("dialog", { name: "Ensemble Node is open in another window" }).waitFor({ timeout: 15_000 });
+  await standalone.close();
+
+  // Open in a new window: the frame gives the place to the new window, which opens straight in.
+  await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();
+  const [popup] = await Promise.all([context.waitForEvent("page"), menu.getByRole("link", { name: "Open in a new window", exact: true }).click()]);
+  await popup.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+  assert.equal(await popup.getByRole("dialog", { name: "Ensemble Node is open in another window" }).count(), 0, "the new window has the place");
+  await frameScreen.waitFor();
+  await page.waitForTimeout(11_000);
+  assert.equal(await popup.getByRole("dialog", { name: "Ensemble Node is open in another window" }).count(), 0, "the frame does not take it back by itself");
+  await popup.close();
+  await frameScreen.getByRole("button", { name: "Use here", exact: true }).click();
+  await composer.waitFor();
+
+  // A phone-width Hub.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.hub("theme", { mode: "dark" }));
+  await node().locator('html[data-theme="dark"]').waitFor({ state: "attached" });
+  await page.evaluate(() => window.hub("navigate", { path: "/chat" }));
+  await waitFor(() => window.__guest.at(-1)?.type === "navigated" && window.__guest.at(-1)?.path === "/chat", "navigated home");
+  await node().getByRole("button", { name: "Menu", exact: true }).waitFor();
+  assert.equal(await node().locator('main img[src*="woven"], .md\\:hidden img[src*="woven"]').evaluateAll(images => images.filter(image => image.getClientRects().length > 0).length), 0, "no Node wordmark in the phone bar");
+  assert.equal(await node().locator("body").evaluate(body => body.scrollWidth <= body.clientWidth + 2), true, "390 px fits");
+  await shot("embedded-home-dark-390");
+  await page.evaluate(() => window.hub("navigate", { path: "/r/dm" }));
+  await composer.waitFor();
+  await shot("embedded-chat-dark-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Signed out inside Ensemble: a quiet note, the Hub told, never the sign-in page in the frame.
+  state.signedOut = true;
+  await page.reload();
+  await node().getByRole("alertdialog", { name: "Sign in to Ensemble" }).waitFor();
+  await waitFor(() => window.__guest.some(message => message.type === "signed-out"), "signed-out");
+  assert.notEqual(new URL(page.frames().find(frame => frame.parentFrame())?.url() ?? WEB).pathname, "/login");
+  await shot("embedded-signed-out-1280");
+  state.signedOut = false;
+
+  // Nothing else may frame Node.
+  const stranger = await context.newPage();
+  const refused = [];
+  stranger.on("console", message => { if (/frame-ancestors|Refused to frame/i.test(message.text())) refused.push(message.text()); });
+  await stranger.goto(`${STRANGER}/?path=/chat`);
+  await stranger.waitForTimeout(2500);
+  assert.deepEqual(await stranger.evaluate(() => window.__guest), [], "no hello from a refused frame");
+  const strangerFrame = stranger.frames().find(frame => frame.parentFrame());
+  assert.ok(strangerFrame?.url().startsWith("chrome-error:") || refused.length > 0, `framing from ${STRANGER} is refused (${strangerFrame?.url()})`);
+  await stranger.close();
+
+  const response = await page.request.get(`${WEB}/chat`);
+  assert.equal(response.headers()["x-frame-options"], undefined, "X-Frame-Options is gone");
+  assert.equal(response.headers()["content-security-policy"], `frame-ancestors 'self' ${HOST} http://localhost:3000`);
+  assert.equal(response.headers()["x-content-type-options"], "nosniff", "the other headers stay");
+
+  assert.deepEqual(unexpected.filter(path => !path.startsWith("/api/node/rooms/")), [], "every request mocked");
+  assert.deepEqual(errors, []);
+  console.log("embed: handshake, open, navigated, theme, chrome, one live place, signed out, framing and headers all pass");
+} catch (error) {
+  failures.push(error);
+  console.error(error);
+} finally {
+  await browser.close();
+  for (const server of servers) server.close();
+}
+if (failures.length) process.exit(1);

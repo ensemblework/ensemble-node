@@ -46,3 +46,43 @@ test("JSON and byte requests carry Node leases, refusals keep their chooser data
     else Reflect.deleteProperty(globalThis, "window");
   }
 });
+
+test("a window without the place can still take it: Use here reaches the server with its lease, and nothing else does", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const events: Event[] = [];
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    sessionStorage: { getItem: () => null, setItem() {} },
+    dispatchEvent: (event: Event) => { events.push(event); return true; },
+  } });
+  const stop = await acquirePlace("owner");
+  const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
+  globalThis.fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    sent.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
+    if (path === "/api/auth/places") return Response.json({ allowed: false, code: "PLACE_LIMIT", places: [{ windowId: "other", surface: "node", label: "Chrome on Mac", lastSeen: "2026-12-03T10:00:00Z" }] });
+    if (path === "/api/auth/places/continue") return Response.json({ allowed: true, places: [] });
+    return Response.json({ code: "PLACE_REPLACED", places: [] }, { status: 409 });
+  };
+  try {
+    const refused = await api<{ allowed: boolean; code: string }>("/api/auth/places", { body: nextPlaceInput() });
+    assert.equal(refused.allowed, false);
+    assert.equal(refused.code, "PLACE_LIMIT");
+    setPlaceAllowed(false);
+    await assert.rejects(api("/api/node/bootstrap"), (error: unknown) => error instanceof ApiError && error.code === "PLACE_BLOCKED", "the inert app sends nothing");
+    const taken = await api<{ allowed: boolean }>("/api/auth/places/continue", { body: { ...nextPlaceInput(), replace: "oldest" } });
+    assert.equal(taken.allowed, true);
+    assert.deepEqual(sent.map(row => row.path), ["/api/auth/places", "/api/auth/places/continue"]);
+    assert.equal(sent[1]!.body.replace, "oldest");
+    assert.equal(sent[1]!.body.surface, "node");
+    assert.ok(Number(sent[1]!.body.seq) > Number(sent[0]!.body.seq), "each heartbeat counts up");
+    setPlaceAllowed(true);
+    await assert.rejects(api("/api/node/bootstrap"), (error: unknown) => error instanceof ApiError && error.code === "PLACE_REPLACED");
+    assert.equal(events.at(-1)?.type, PLACE_BLOCKED_EVENT, "a window that lost the place hears it from its next request");
+  } finally {
+    stop();
+    globalThis.fetch = originalFetch;
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});

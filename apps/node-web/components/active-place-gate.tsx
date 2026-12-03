@@ -2,51 +2,63 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
-import { ENSEMBLE_API } from "@/lib/config";
-import { acquirePlace, nextPlaceInput, PLACE_BLOCKED_EVENT, setPlaceAllowed, type OpenPlace, type PlaceAnswer } from "@/lib/active-place";
+import { ENSEMBLE_API, ENSEMBLE_APP } from "@/lib/config";
+import { acquirePlace, nextPlaceInput, PLACE_BLOCKED_EVENT, PLACE_HANDOFF_EVENT, placeRefusal, setPlaceAllowed, type PlaceAnswer } from "@/lib/active-place";
+import { embeddedNow, openInEnsemble, reportSignedOut } from "@/lib/embed-client";
 import { loginPath } from "@/lib/next-path";
 import type { Me } from "@/lib/types";
-import { Button, InfoTip, Notice, Spinner } from "./ui";
+import { NodeAvatar } from "./node-avatar";
+import { Button, Notice, Spinner } from "./ui";
 
 const Access = createContext(true);
 export const usePlaceAccess = () => useContext(Access);
 
+/** A resting face: Node is live somewhere else, and this window waits. */
+const RESTING = { shape: "orb", color: "#D7B56F", eyes: "dot" } as const;
+
+/**
+ * Node is live in one place per account at a time: a tab, a window or Ensemble's Nodes tab. Another
+ * window shows "open in another window" with Use here (takes the place) and Go to Today. The app
+ * stays mounted and inert behind it, so drafts and open files come back. Taking the place never stops
+ * a node's work: that belongs to the server and the computer.
+ */
 export function ActivePlaceGate({ children }: { children: ReactNode }) {
   const [entered, setEntered] = useState(false);
   const [allowed, setAllowed] = useState(false);
-  const [places, setPlaces] = useState<OpenPlace[]>([]);
-  const [choosing, setChoosing] = useState(false);
+  const [elsewhere, setElsewhere] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [taking, setTaking] = useState(false);
   const join = useRef<(replace?: string) => Promise<void>>(async () => {});
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (allowed || !choosing) return;
-    panel.current?.focus({ preventScroll: true });
-  }, [allowed, choosing]);
+    if (allowed || !elsewhere) return;
+    // Never pull focus out of the page someone is using (Ensemble around a hidden Nodes tab).
+    if (document.hasFocus()) panel.current?.focus({ preventScroll: true });
+  }, [allowed, elsewhere]);
 
   useEffect(() => {
     let live = true;
     let stop: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
-    let joining = false;
+    let inflight: Promise<void> | null = null;
+    // After handing the place to a new window, only Use here brings it back.
+    let handedOff = false;
     const signIn = () => {
       setPlaceAllowed(false);
+      if (embeddedNow()) { reportSignedOut(); return; }
       window.location.href = loginPath(`${window.location.pathname}${window.location.search}${window.location.hash}`);
     };
     const block = (answer: PlaceAnswer) => {
       if (!live) return;
       setPlaceAllowed(false);
-      if (answer.code === "PLACE_ACCOUNT_CHANGED") { window.location.reload(); return; }
+      if (placeRefusal(answer.code) === "account") { window.location.reload(); return; }
       setAllowed(false);
-      setChoosing(true);
-      setPlaces(answer.places ?? []);
+      setElsewhere(true);
       setError(null);
     };
-    const heartbeat = async (replace?: string) => {
-      if (!live || joining) return;
-      joining = true;
+    const check = async (replace?: string) => {
       setBusy(true);
       try {
         const answer = await api<PlaceAnswer>(replace ? "/api/auth/places/continue" : "/api/auth/places", {
@@ -54,21 +66,31 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         });
         if (!live) return;
         if (!answer.allowed) { block(answer); return; }
+        handedOff = false;
         setPlaceAllowed(true);
         setEntered(true);
         setAllowed(true);
-        setChoosing(false);
-        setPlaces([]);
+        setElsewhere(false);
         setError(null);
       } catch (cause) {
         if (!live) return;
         if (cause instanceof ApiError && cause.status === 401) signIn();
         else if (cause instanceof ApiError && cause.code?.startsWith("PLACE_")) block(cause.data as PlaceAnswer);
-        else setError(cause instanceof Error ? cause.message : "Could not check your open Node places.");
+        else setError(cause instanceof Error ? cause.message : "Could not open Ensemble Node.");
       } finally {
-        joining = false;
         if (live) setBusy(false);
       }
+    };
+    // One request at a time; Use here waits for a heartbeat already on its way, then takes the place.
+    const heartbeat = async (replace?: string) => {
+      if (!live) return;
+      if (!replace && handedOff) return;
+      while (inflight) {
+        await inflight;
+        if (!replace) return;
+      }
+      inflight = check(replace).finally(() => { inflight = null; });
+      await inflight;
     };
     const release = () => {
       if (!stop) return;
@@ -77,7 +99,17 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         console.warn("This Node place could not be released. Its lease will expire.");
       });
     };
-    const onBlock = (event: Event) => block((event as CustomEvent<PlaceAnswer>).detail);
+    const onBlock = (event: Event) => {
+      const answer = (event as CustomEvent<PlaceAnswer>).detail;
+      // A lease that lapsed while the computer slept: rejoin if the place is free.
+      if (placeRefusal(answer?.code) === "rejoin") { setPlaceAllowed(false); void heartbeat(); }
+      else block(answer);
+    };
+    const onHandOff = () => {
+      handedOff = true;
+      release();
+      block({ allowed: false, places: [] });
+    };
     const onReturn = () => { void heartbeat(); };
     const start = async () => {
       try {
@@ -90,6 +122,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         window.addEventListener("pagehide", release);
         window.addEventListener("pageshow", onReturn);
         window.addEventListener(PLACE_BLOCKED_EVENT, onBlock);
+        window.addEventListener(PLACE_HANDOFF_EVENT, onHandOff);
         await heartbeat();
         if (live) timer = setInterval(() => void heartbeat(), 10_000);
       } catch (cause) {
@@ -108,34 +141,46 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
       window.removeEventListener("pagehide", release);
       window.removeEventListener("pageshow", onReturn);
       window.removeEventListener(PLACE_BLOCKED_EVENT, onBlock);
+      window.removeEventListener(PLACE_HANDOFF_EVENT, onHandOff);
       release();
       stop?.();
     };
   }, []);
 
+  const takePlace = async () => {
+    setTaking(true);
+    try { await join.current("oldest"); } finally { setTaking(false); }
+  };
+  // Inside Ensemble the Hub switches to Today; on the standalone site this tab goes there.
+  const today = () => {
+    if (embeddedNow()) openInEnsemble("/today");
+    else window.location.assign(`${ENSEMBLE_APP}/today`);
+  };
+
   return <Access.Provider value={allowed}>
     {entered ? <div className="contents" inert={!allowed} aria-hidden={!allowed || undefined}>{children}</div> : null}
     {allowed && error ? <div role="status" className="fixed bottom-4 left-1/2 z-[70] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm text-muted shadow-xl">{error}<Button tone="ghost" busy={busy} onClick={() => void join.current()}>Retry</Button></div> : null}
-    {!allowed ? <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-bg p-4">
-      <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Open Node places" className="w-full max-w-lg card-frame p-6 shadow-xl" onKeyDown={event => {
+    {!allowed ? <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-bg p-6">
+      {elsewhere ? <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="place-title" aria-describedby="place-line" className="flex w-full max-w-sm flex-col items-center text-center outline-none" onKeyDown={event => {
         if (event.key !== "Tab") return;
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
         const first = buttons[0], last = buttons.at(-1);
         if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === panel.current)) { event.preventDefault(); first?.focus(); }
       }}>
-        {choosing ? <>
-          <h1 className="flex items-center gap-2 text-xl font-semibold">Choose where to continue <InfoTip text="Ensemble Node can be open in three places. Ensemble has its own separate three-place limit. Closing a Node place or one minute without a heartbeat frees its slot. Continue here replaces the least recently heard Node place. Ensemble and the CLI stay signed in." /></h1>
-          <p className="mt-2 text-sm text-muted">{places.length ? "Continue here by signing out one Node place." : "Continue here to reopen this Node place."}</p>
-          <ul className="mt-4 divide-y divide-line">{places.map(place => <li key={place.windowId} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <span className="min-w-0"><span className="block text-sm font-medium">Ensemble Node</span><span className="block text-sm text-muted">{place.label}</span></span>
-            <Button tone="ghost" className="min-h-11" disabled={busy} onClick={() => void join.current(place.windowId)}>Sign out this place</Button>
-          </li>)}</ul>
-          <Button className="mt-4 min-h-11" busy={busy} onClick={() => void join.current("oldest")}>Continue here</Button>
-        </> : error ? <h1 className="text-xl font-semibold">Could not open Ensemble Node</h1> : <div className="flex items-center gap-3 text-sm text-muted"><Spinner />Checking open places…</div>}
-        {error ? <div className="mt-3"><Notice tone="error">{error}</Notice></div> : null}
-        {error || choosing ? <Button tone="quiet" className="mt-3 min-h-11" disabled={busy} onClick={() => void join.current()}>Check again</Button> : null}
-      </section>
+        <NodeAvatar avatar={RESTING} size={56} resting />
+        <h1 id="place-title" className="mt-5 text-balance text-xl font-semibold tracking-[-0.01em]">Ensemble Node is open in another window</h1>
+        <p id="place-line" className="mt-2 text-balance text-sm text-muted">Your nodes keep working there while you switch.</p>
+        <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center">
+          <Button className="min-h-11 sm:min-w-32" busy={taking} onClick={() => void takePlace()}>Use here</Button>
+          <Button tone="ghost" className="min-h-11 sm:min-w-32" disabled={taking} onClick={today}>Go to Today</Button>
+        </div>
+        {error ? <div className="mt-4 w-full text-left"><Notice tone="error">{error}</Notice></div> : null}
+      </section> : error ? <section role="alert" className="flex w-full max-w-sm flex-col items-center text-center">
+        <h1 className="text-xl font-semibold tracking-[-0.01em]">Could not open Ensemble Node</h1>
+        <div className="mt-3 w-full text-left"><Notice tone="error">{error}</Notice></div>
+        <Button tone="ghost" className="mt-4 min-h-11" busy={busy} onClick={() => void join.current()}>Try again</Button>
+      </section> : <div role="status" className="flex items-center gap-3 text-sm text-muted"><Spinner /><span>Opening Ensemble Node…</span></div>}
     </div> : null}
   </Access.Provider>;
 }

@@ -1,4 +1,6 @@
 export const PLACE_BLOCKED_EVENT = "node:place-blocked";
+/** This window hands Ensemble Node to a new window it is opening (Open in a new window, inside Ensemble). */
+export const PLACE_HANDOFF_EVENT = "node:place-handoff";
 const KEY = "node.active-place";
 type Lease = { id: string; seq: number; accountId: string };
 let lease: Lease | null = null;
@@ -16,6 +18,22 @@ export function placeQuery(): string {
 }
 
 export function placeAllowed(): boolean { return allowed; }
+
+/** Gives this window's place to the window it is about to open; components/active-place-gate.tsx releases it. */
+export function handOffPlace() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(PLACE_HANDOFF_EVENT));
+}
+
+/**
+ * What a refusal means for this window. Node is live in one place per account: a refusal because
+ * another window holds the place (or took it) shows "open in another window"; an expired lease
+ * (a computer that slept) only needs a fresh heartbeat; a changed account reloads.
+ */
+export function placeRefusal(code: string | undefined): "elsewhere" | "rejoin" | "account" {
+  if (code === "PLACE_ACCOUNT_CHANGED") return "account";
+  if (code === "PLACE_EXPIRED") return "rejoin";
+  return "elsewhere";
+}
 export function setPlaceAllowed(value: boolean) {
   allowed = value;
 }

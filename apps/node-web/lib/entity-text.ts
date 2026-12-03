@@ -62,10 +62,11 @@ export function refHref(ref: Pick<EntityRef, "kind" | "id" | "label">, app: stri
       return `${app}/tasks/${id}`;
     case "project":
       return `${app}/projects/${id}`;
+    // The Hub opens a person by id in its side peek; the name searches as well.
     case "people":
-      return `${app}/context?tab=people&search=${label}`;
+      return `${app}/context?tab=people&person=${id}${ref.label ? `&search=${label}` : ""}`;
     case "repo":
-      return `${app}/context?tab=repos&search=${label}`;
+      return `${app}/context?tab=repos&repo=${id}`;
     case "skill":
       return `${app}/skills?skill=${id}`;
     case "diagram":
@@ -80,6 +81,7 @@ export function refHref(ref: Pick<EntityRef, "kind" | "id" | "label">, app: stri
       return `${app}/today?deliverable=${id}`;
     case "page":
       return `${app}/pages/${id}`;
+    // A meeting ref may name a live meeting or its notes: the Hub tries `session`, then the note.
     case "meeting":
       return `${app}/meetings?session=${id}`;
     case "board":

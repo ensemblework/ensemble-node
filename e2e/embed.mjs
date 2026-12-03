@@ -4,8 +4,9 @@
  * points at a hosted account or calls a model.
  *
  * Start the dev server with NEXT_PUBLIC_ENSEMBLE_APP set to the stub host's origin (NODE_EMBED_HOST,
- * default http://localhost:3391), then run this with NODE_WEB, CHROME_PATH and, when Playwright is
- * supplied externally, PLAYWRIGHT_MODULE. NODE_EMBED_SHOTS saves screenshots outside the repository.
+ * default http://localhost:3391) and NEXT_PUBLIC_ENSEMBLE_API to the mock API's (NODE_EMBED_API, default
+ * http://localhost:3399), then run this with NODE_WEB, CHROME_PATH and, when Playwright is supplied
+ * externally, PLAYWRIGHT_MODULE. NODE_EMBED_SHOTS saves screenshots outside the repository.
  */
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -15,7 +16,9 @@ const WEB = process.env.NODE_WEB ?? "http://localhost:3393";
 const HOST = process.env.NODE_EMBED_HOST ?? "http://localhost:3391";
 // Any other origin: Node's frame-ancestors must refuse it (not the host, not Ensemble's dev server on :3000).
 const STRANGER = process.env.NODE_EMBED_STRANGER ?? "http://localhost:3389";
-for (const url of [WEB, HOST, STRANGER]) assert.ok(["localhost", "127.0.0.1"].includes(new URL(url).hostname), "Use isolated local servers.");
+// The API origin the dev server was built with (NEXT_PUBLIC_ENSEMBLE_API): the mock API listens there.
+const API = process.env.NODE_EMBED_API ?? "http://localhost:3399";
+for (const url of [WEB, HOST, STRANGER, API]) assert.ok(["localhost", "127.0.0.1"].includes(new URL(url).hostname), "Use isolated local servers.");
 assert.notEqual(new URL(STRANGER).port, "3000");
 const shots = process.env.NODE_EMBED_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -97,13 +100,68 @@ function fixture() {
     limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍"], declineBlockDays: 30 },
     models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
   // Node is live in one place: the first window to ask holds it until another takes it with Use here.
-  return { boot, messages, places: { holder: null }, signedOut: false, placeCalls: [], reads: [] };
+  return { boot, messages, places: { holder: null }, signedOut: false, placeCalls: [], reads: [], released: [] };
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
 const failures = [];
 try {
   const state = fixture();
+  const unexpected = [];
+  // The mock API, answered from Node's API origin by a real local server rather than Playwright routes: once a route is set,
+  // Playwright holds every request, and one a page sends as it goes away (the release on pagehide) would never leave.
+  const answer = ({ method, path, headers, body }) => {
+    if (state.signedOut) return [401, { error: "Sign in to Ensemble first." }];
+    if (path === "/api/auth/me") return [200, { user: state.boot.me }];
+    if (path === "/api/auth/places" || path === "/api/auth/places/continue") {
+      state.placeCalls.push({ id: body.id, replace: body.replace ?? null });
+      if (path.endsWith("/continue") || !state.places.holder || state.places.holder === body.id) {
+        state.places.holder = body.id;
+        return [200, { allowed: true, places: [] }];
+      }
+      return [200, { allowed: false, code: "PLACE_LIMIT", places: [{ windowId: state.places.holder, surface: "node", label: "Chrome on Mac", lastSeen: stamp(5) }] }];
+    }
+    if (path === "/api/auth/places/release") {
+      state.released.push(body.id);
+      if (state.places.holder === body.id) state.places.holder = null;
+      return [204, null];
+    }
+    // Every other Node request is checked against the one live place, as Ensemble's API does.
+    const place = headers["x-ensemble-place"];
+    if (place && place !== state.places.holder) return [409, { error: "Choose an open place to continue here.", code: "PLACE_REPLACED", places: [] }];
+    if (path === "/api/node/bootstrap") return [200, state.boot];
+    if (path === "/api/node/activity") return [200, { approvals: [], runs: [], turns: [], computers: [], credits: null }];
+    if (path === "/api/node/evidence") return [200, { evidence: [] }];
+    if (path === "/api/devices") return [200, { devices: [] }];
+    if (path === "/api/settings") return [200, { settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false, needsInEnsemble: true } }, connectors: [] }];
+    if (path === "/api/documents") return [200, { files: [], usage: { maxFileBytes: 25_000_000 } }];
+    if (path === "/api/node/routines") return [200, { routines: [] }];
+    const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
+    if (read) { state.reads.push({ room: read[1], seq: body.seq }); return [200, {}]; }
+    if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return [200, { requests: [] }];
+    const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
+    if (messages && method === "GET") return [200, { messages: state.messages[messages[1]] ?? [] }];
+    unexpected.push(path);
+    return [404, { error: `Unmocked API: ${path}` }];
+  };
+  const api = createServer((request, response) => {
+    const cors = { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true", vary: "Origin" };
+    let raw = "";
+    request.on("data", chunk => { raw += chunk; });
+    request.on("end", () => {
+      if (request.method === "OPTIONS") {
+        response.writeHead(204, { ...cors, "access-control-allow-methods": "GET, POST, PATCH, DELETE", "access-control-allow-headers": "content-type, accept, x-ensemble-place, x-ensemble-place-account, x-ensemble-place-surface" }).end();
+        return;
+      }
+      let body = {};
+      try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+      const [status, data] = answer({ method: request.method, path: new URL(request.url, API).pathname, headers: request.headers, body });
+      if (data === null) response.writeHead(status, cors).end();
+      else response.writeHead(status, { ...cors, "content-type": "application/json" }).end(JSON.stringify(data));
+    });
+  });
+  await new Promise(resolve => api.listen(Number(new URL(API).port), "localhost", resolve));
+  servers.push(api);
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light", reducedMotion: "reduce" });
   await context.addInitScript(() => {
     window.__nodeEvents = [];
@@ -111,47 +169,6 @@ try {
       constructor() { super(); window.__nodeEvents.push(this); setTimeout(() => this.onopen?.(new Event("open")), 0); }
       close() { window.__nodeEvents = window.__nodeEvents.filter(item => item !== this); }
     };
-  });
-  const cors = { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true" };
-  const unexpected = [];
-  await context.route("**/api/**", async route => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const json = (data, status = 200) => route.fulfill({ status, json: data, headers: cors });
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, PATCH, DELETE", "access-control-allow-headers": "content-type, accept, x-ensemble-place, x-ensemble-place-account, x-ensemble-place-surface" } });
-    if (state.signedOut && path.startsWith("/api/")) return json({ error: "Sign in to Ensemble first." }, 401);
-    if (path === "/api/auth/me") return json({ user: state.boot.me });
-    if (path === "/api/auth/places" || path === "/api/auth/places/continue") {
-      const body = request.postDataJSON();
-      state.placeCalls.push({ id: body.id, replace: body.replace ?? null });
-      if (path.endsWith("/continue") || !state.places.holder || state.places.holder === body.id) {
-        state.places.holder = body.id;
-        return json({ allowed: true, places: [] });
-      }
-      return json({ allowed: false, code: "PLACE_LIMIT", places: [{ windowId: state.places.holder, surface: "node", label: "Chrome on Mac", lastSeen: stamp(5) }] });
-    }
-    if (path === "/api/auth/places/release") {
-      const body = JSON.parse(request.postData() ?? "{}");
-      if (state.places.holder === body.id) state.places.holder = null;
-      return json({});
-    }
-    // Every other Node request is checked against the one live place, as Ensemble's API does.
-    const place = request.headers()["x-ensemble-place"];
-    if (place && place !== state.places.holder) return json({ error: "Choose an open place to continue here.", code: "PLACE_REPLACED", places: [] }, 409);
-    if (path === "/api/node/bootstrap") return json(state.boot);
-    if (path === "/api/node/activity") return json({ approvals: [], runs: [], turns: [], computers: [], credits: null });
-    if (path === "/api/node/evidence") return json({ evidence: [] });
-    if (path === "/api/devices") return json({ devices: [] });
-    if (path === "/api/settings") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false, needsInEnsemble: true } }, connectors: [] });
-    if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25_000_000 } });
-    if (path === "/api/node/routines") return json({ routines: [] });
-    const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
-    if (read) { state.reads.push({ room: read[1], seq: request.postDataJSON().seq }); return json({}); }
-    if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return json({ requests: [] });
-    const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
-    if (messages && request.method() === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
-    unexpected.push(path);
-    return json({ error: `Unmocked API: ${path}` }, 404);
   });
 
   const page = await context.newPage();
@@ -169,13 +186,16 @@ try {
   const shot = async name => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${name}.png` }); } };
 
   const frameOf = target => target.frames().find(frame => frame.parentFrame());
-  // A closed window's place: released on pagehide, else free once its lease lapses (a minute on the server; the fixture does not wait).
+  // A window going away (a navigation, a close) releases its place on pagehide, within a moment.
+  const freedWithin = async (id, ms) => {
+    for (let waited = 0; waited < ms && state.places.holder === id; waited += 100) await page.waitForTimeout(100);
+    return state.places.holder !== id;
+  };
   const closeWindow = async target => {
     const id = state.places.holder;
     await target.goto("about:blank");
+    assert.ok(await freedWithin(id, 3000), "the place is released when its window goes away");
     await target.close();
-    await page.waitForTimeout(300);
-    if (state.places.holder === id) state.places.holder = null;
   };
   const emit = async (type, data) => frameOf(page).evaluate(({ type, data }) => { for (const source of window.__nodeEvents) source.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) })); }, { type, data });
 
@@ -247,10 +267,17 @@ try {
   // navigated mirrors Node's routes, and the Hub can move Node.
   await sidebar.locator('[data-conversation="crew"]').click();
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/r/crew" && message.title === "Launch crew"), "navigated to the crew");
+  // The Hub's navigate replaces Node's history entry: the Hub has already added one for the move.
+  const frameHistory = () => frameOf(page).evaluate(() => history.length);
+  const historyBefore = await frameHistory();
   await page.evaluate(() => window.hub("navigate", { path: "/r/crew?probe=1" }));
   await waitFor(() => window.__guest.at(-1)?.type === "navigated" && window.__guest.at(-1)?.path === "/r/crew?probe=1", "a query-only move is mirrored");
-  await page.evaluate(() => window.hub("navigate", { path: "/settings" }));
+  assert.equal(await frameHistory(), historyBefore, "no second history entry for the Hub's navigate");
+  // While the Hub hides the tab, a navigate still applies.
+  await page.evaluate(() => { window.hub("visible", { visible: false }); window.hub("navigate", { path: "/settings" }); });
   await node().getByRole("heading", { name: "Settings", exact: true }).waitFor();
+  assert.equal(await frameHistory(), historyBefore, "still no second history entry");
+  await page.evaluate(() => window.hub("visible", { visible: true }));
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/settings" && message.title === "Settings"), "navigated to Settings");
   await page.evaluate(() => window.hub("navigate", { path: "/login" }));
   await page.waitForTimeout(300);
@@ -295,8 +322,18 @@ try {
   assert.equal(frameCalls(), quietBefore, "the waiting frame asked nothing on its timer");
   await frameScreen.waitFor();
 
+  // The live tab navigates away: its place is free at once, and a new standalone window opens straight in.
+  const leaving = state.places.holder;
+  await standalone.goto("about:blank");
+  assert.ok(await freedWithin(leaving, 3000), "a navigation away releases the place");
+  const fresh = await context.newPage();
+  await fresh.goto(`${WEB}/r/dm`);
+  await fresh.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor({ timeout: 8000 });
+  assert.equal(await fresh.getByRole("dialog", { name: "Ensemble Node is open in another window" }).count(), 0, "the new window gets the place");
+  await standalone.close();
+
   // The live window closes; the Hub shows its Nodes tab again: the frame takes the free place, its draft back.
-  await closeWindow(standalone);
+  await closeWindow(fresh);
   await page.evaluate(() => { window.hub("visible", { visible: false }); window.hub("visible", { visible: true }); });
   await composer.waitFor();
   assert.equal(await composer.inputValue(), "A draft that must survive", "the draft comes back");

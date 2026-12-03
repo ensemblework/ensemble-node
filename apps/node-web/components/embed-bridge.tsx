@@ -39,7 +39,9 @@ function Bridge() {
         setEmbedState({ mode: message.mode, ...(message.type === "init" ? { confirmed: true } : {}) });
         try { sessionStorage.setItem(EMBED_THEME_KEY, message.mode); } catch { /* the mode still applies until a reload */ }
       } else if (message.type === "navigate") {
-        if (isNodeAppPath(message.path)) router.push(message.path);
+        // The Hub already added a history entry for this move: replace, never push a second one.
+        // Applied even while hidden (the Hub does not send it then).
+        if (isNodeAppPath(message.path)) router.replace(message.path);
       } else {
         // Hidden in the Hub: polls that only matter on screen pause and chats are not marked read; the
         // live stream, heartbeats and work go on. Shown again, a window waiting for Node may rejoin.

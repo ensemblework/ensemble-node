@@ -95,15 +95,19 @@ export async function acquirePlace(accountId: string): Promise<() => void> {
   const id = typeof saved?.id === "string" && /^[a-f0-9-]{36}$/.test(saved.id) ? saved.id : crypto.randomUUID();
   const seq = typeof saved?.seq === "number" && Number.isSafeInteger(saved.seq) && saved.seq >= 0 ? saved.seq : 0;
   if (!navigator.locks) {
-    lease = { id: crypto.randomUUID(), seq: 0, accountId };
-    return () => { lease = null; allowed = true; };
+    const mine: Lease = { id: crypto.randomUUID(), seq: 0, accountId };
+    lease = mine;
+    return () => { if (lease === mine) { lease = null; allowed = true; } };
   }
   return new Promise((resolve, reject) => {
     const lock = (wanted: string, serial: number) => {
       void navigator.locks.request(`node.place:${wanted}`, { ifAvailable: true }, async held => {
         if (!held) { lock(crypto.randomUUID(), 0); return; }
-        lease = { id: wanted, seq: serial, accountId };
-        await new Promise<void>(release => resolve(() => { lease = null; allowed = true; release(); }));
+        const mine: Lease = { id: wanted, seq: serial, accountId };
+        lease = mine;
+        // Clears only its own lease: a gate mounted again meanwhile (React's dev double effects, a route
+        // change between layouts) keeps the lease it took, so its heartbeats and release still work.
+        await new Promise<void>(release => resolve(() => { if (lease === mine) { lease = null; allowed = true; } release(); }));
       }).catch(reject);
     };
     lock(id, seq);

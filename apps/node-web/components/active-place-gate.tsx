@@ -102,12 +102,18 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
       inflight = check(plan.replace).finally(() => { inflight = null; });
       await inflight;
     };
+    // On pagehide (a close, a reload or a navigation away) and on unmount. A keepalive fetch outlives
+    // the page, preflight included, so the next window gets the place at once instead of in a minute.
     const release = () => {
       if (!stop) return;
-      const body = new Blob([JSON.stringify(nextPlaceInput())], { type: "application/json" });
-      void fetch(`${ENSEMBLE_API}/api/auth/places/release`, { method: "POST", credentials: "include", body, keepalive: true }).catch(() => {
+      try {
+        const body = new Blob([JSON.stringify(nextPlaceInput())], { type: "application/json" });
+        void fetch(`${ENSEMBLE_API}/api/auth/places/release`, { method: "POST", credentials: "include", body, keepalive: true }).catch(() => {
+          console.warn("This Node place could not be released. Its lease will expire.");
+        });
+      } catch {
         console.warn("This Node place could not be released. Its lease will expire.");
-      });
+      }
     };
     const onBlock = (event: Event) => {
       const answer = (event as CustomEvent<PlaceAnswer>).detail;

@@ -109,3 +109,36 @@ test("an answer already on its way cannot undo a hand-off, a sign-out or a repla
   assert.equal(joinStillCounts({ epoch: 3, replace: "oldest" }, { epoch: 4, status: "signed-out" }), false);
   assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 3, status: "handed-off" }), false);
 });
+
+test("a gate mounted again keeps its own lease when the earlier mount lets go of its lock", async () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const held = new Set<string>();
+  const locks = {
+    request: async (name: string, _options: object, callback: (lock: object | null) => Promise<void>) => {
+      if (held.has(name)) return callback(null);
+      held.add(name);
+      try { await callback({}); } finally { held.delete(name); }
+    },
+  };
+  let saved = JSON.stringify({ id: "08857d82-5895-4e84-a8fc-c26512294764", seq: 3, accountId: "account" });
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { sessionStorage: { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; } } } });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { locks } });
+  try {
+    // React's dev double effect: the first mount holds the tab's lock while the second asks, so the second takes a new id.
+    const first = await acquirePlace("account");
+    const second = await acquirePlace("account");
+    const mine = placeHeaders()["x-ensemble-place"];
+    assert.ok(mine);
+    first();
+    assert.equal(placeHeaders()["x-ensemble-place"], mine, "the earlier mount's clean-up leaves the live lease alone");
+    assert.equal(nextPlaceInput().id, mine, "so its heartbeats and its release on pagehide still work");
+    second();
+    assert.deepEqual(placeHeaders(), {});
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+    if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
+    else Reflect.deleteProperty(globalThis, "navigator");
+  }
+});

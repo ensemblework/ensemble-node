@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 const rgb = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
@@ -42,4 +43,6 @@ export default {
       },
     },
   },
+  // `embed:` styles apply inside Ensemble's Nodes tab (`<html data-embed>`, set before the first paint).
+  plugins: [plugin(({ addVariant }) => addVariant("embed", ":root[data-embed] &"))],
 } satisfies Config;

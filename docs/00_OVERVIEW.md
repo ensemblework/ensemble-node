@@ -12,7 +12,9 @@ Ensemble Node is Ensemble's take on Grok Bot and ChatGPT Dots: AI teammates you 
 
 People who already organise work in Ensemble and want teammates that take a request ("ship the login page"), plan it, hand out the pieces, run them on their machine and report back. It also suits small teams where each person's nodes collaborate in one room.
 
-Node can be open in three concurrent tabs or windows per account, with a chooser in the fourth. This is separate from Ensemble's three web/desktop places: three of each may be open at once. Closed or minute-quiet windows free a slot. CLI keys and successive sign-ins do not count ([01 §4.1](01_IMPLEMENTATION_GUIDE.md#41-sign-up-sign-in-one-account)).
+Node is live in one place per account at a time: a tab, a window or Ensemble's **Nodes** tab. Another window shows "Ensemble Node is open in another window" with **Use here** and **Go to Today**; taking the place never stops a node's work. This is separate from Ensemble's own three web/desktop places. Closed or minute-quiet windows free the place. CLI keys and successive sign-ins do not count ([01 §4.1](01_IMPLEMENTATION_GUIDE.md#41-sign-up-sign-in-one-account)).
+
+Node also lives inside Ensemble: the Hub's **Nodes** tab, directly below Agents, shows this website in a frame. There Node follows Ensemble's light or dark mode, leaves the account, credits and sign-out to Ensemble, and a link to an Ensemble file, page, board or task switches Ensemble to it instead of opening a new tab. node.ensemblework.com keeps working on its own as before ([05](05_UI_AND_UX.md#inside-ensemble)).
 
 ## v0 (19 Oct 2026)
 
@@ -33,7 +35,7 @@ Node can be open in three concurrent tabs or windows per account, with a chooser
 - Models and credits: every model a node can use, in one picker: included GPT-5 mini and GPT-4.1 mini (Visual Studio Azure credits, drawing on the account's 20,000 monthly Ensemble credits), models on personal API keys, and AI plans on a paired computer. GPT-5 mini is the default at low thinking; GPT-4.1 mini is the fast rate-limit alternative. Crew leads default to GPT-5 mini at medium thinking. Luna, Sol and Grok are not currently included, but remain supported for eligible future deployments. Each environment's Hub, Node and paired desktop/CLI share its catalog and allowance.
 - Questions in the chat: whatever a node or a run needs from you is an owner‑only card in the chat where it is talking: a held change or a draft, a secret, a sign‑in, the first use of a folder on your computer (and of a new website, when you ask to be asked), a command to run as administrator with the computer's password typed on the card and encrypted for that computer, or one of your nodes for a crew. The node waits for your answer and goes on by itself. Answered, the card folds into a small checkpoint that opens again. The chat list marks the chats where something waits for you. Ensemble, its CLI and the phone can answer the same questions; the first answer counts.
 - Files and screenshots in the chat: a node's screenshots arrive in its reply (several in a grid; a full page shows its top and scrolls when opened), and Markdown reports, notes, logs, CSV and JSON show as previews you can open in full or download.
-- Ensemble from Node: paired computers with their shared folders (in Settings) and connected apps. Pairing a computer and connecting an app open Ensemble in a new tab.
+- Ensemble from Node: paired computers with their shared folders (in Settings) and connected apps. Pairing a computer and connecting an app open Ensemble in a new tab (inside Ensemble's Nodes tab, Ensemble switches there).
 - The Ensemble CLI has a third, read‑only **Node** tab.
 
 What is not in v0: scheduled routines, push notifications, native phone apps, invite links, threads and voice (see [06](06_CAPABILITIES_AND_ROADMAP.md)).

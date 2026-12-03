@@ -11,6 +11,7 @@ import { useBootstrap, useDevices, useOwnerSettings, useSaveOwnerSettings } from
 import { askBeforeBrowsing, ensembleWeb, needsInEnsemble } from "@/lib/owner-settings";
 import { toast, toastError } from "@/lib/toast";
 import { ComputerList, DeviceList, PairComputer } from "@/components/connect-computer";
+import { useEmbedded } from "@/lib/embed-client";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { CreditsMeter } from "@/components/credits";
 import { PersonAvatar } from "@/components/node-avatar";
@@ -125,6 +126,8 @@ export default function SettingsPage() {
   const devices = useDevices();
   const client = useQueryClient();
   const router = useRouter();
+  // Inside Ensemble, its own Settings has the account, credits and sign-out: Node keeps only its own settings.
+  const embedded = useEmbedded();
   if (!boot.data) {
     return (
       <div className="flex h-full items-center justify-center text-muted">
@@ -151,7 +154,7 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:px-8">
         <h1 className="text-2xl font-semibold">Settings</h1>
 
-        <section className="space-y-3 card-frame p-5">
+        {embedded ? null : <section className="space-y-3 card-frame p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <PersonAvatar name={me.name || me.email} size={44} />
@@ -165,17 +168,17 @@ export default function SettingsPage() {
             </External>
           </div>
           <div className="flex items-center gap-1 text-xs text-muted">One account across Ensemble <InfoTip text="Your connections, computers, run profiles and credits are shared. Manage your name, password and sign-in methods in Ensemble." /></div>
-        </section>
+        </section>}
 
         <AppearanceSettings />
 
-        <section className="space-y-3 card-frame p-5">
+        {embedded ? null : <section className="space-y-3 card-frame p-5">
           <h2 className="font-semibold">Credits</h2>
           <CreditsMeter credits={credits} />
           <External href={ENSEMBLE_LINKS.metrics} icon className="text-sm link-quiet">
             Usage by model and purpose
           </External>
-        </section>
+        </section>}
 
         <nav className="overflow-hidden card-frame" aria-label="More settings">
           {places.map(([href, label, Icon, hint]) => (
@@ -216,7 +219,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="space-y-2 card-frame p-5 text-sm">
+        {embedded ? <section className="card-frame p-5" aria-label="Requests"><NeedsSetting /></section> : <section className="space-y-2 card-frame p-5 text-sm">
           <h2 className="font-semibold">In Ensemble</h2>
           <p className="text-muted">Your nodes use the same workspace, write policy, run profiles and connected apps as the Ensemble assistant.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -236,12 +239,14 @@ export default function SettingsPage() {
           <div className="border-t border-line pt-3">
             <NeedsSetting />
           </div>
-        </section>
+        </section>}
 
-        <Button tone="ghost" onClick={() => void signOut()}>
-          <LogOut size={16} /> Sign out
-        </Button>
-        <p className="text-xs text-muted">Signing out here signs you out of Ensemble in this browser too: it is one account.</p>
+        {embedded ? null : <>
+          <Button tone="ghost" onClick={() => void signOut()}>
+            <LogOut size={16} /> Sign out
+          </Button>
+          <p className="text-xs text-muted">Signing out here signs you out of Ensemble in this browser too: it is one account.</p>
+        </>}
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import { api, ApiError } from "@/lib/api";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { handleForName, uniqueName } from "@/lib/crew";
 import { keys, useMe } from "@/lib/hooks";
+import { embeddedNow, reportSignedOut } from "@/lib/embed-client";
 import type { Bootstrap, NodeFull, Room } from "@/lib/types";
 
 type Step = "verify" | "account" | "node" | "computer";
@@ -38,7 +39,9 @@ export default function Welcome() {
   const [created, setCreated] = useState<string | null>(null);
 
   useEffect(() => {
-    if (me.error instanceof ApiError && me.error.status === 401) router.replace("/login?mode=signup");
+    if (!(me.error instanceof ApiError && me.error.status === 401)) return;
+    if (embeddedNow()) reportSignedOut();
+    else router.replace("/login?mode=signup");
   }, [me.error, router]);
   useEffect(() => {
     if (step || !me.data || !boot.data) return;
@@ -106,7 +109,7 @@ export default function Welcome() {
       <div className="glow pointer-events-none absolute inset-x-0 top-0 h-80" />
       <div className="relative mx-auto max-w-3xl space-y-8">
         <div className="flex items-center justify-between">
-          <Wordmark />
+          <span className="embed:invisible"><Wordmark /></span>
           <ol className="flex items-center gap-2 text-xs text-muted">
             {steps.map((row, index) => (
               <li key={row} className={`flex items-center gap-1 ${row === step ? "text-accent" : ""}`}>

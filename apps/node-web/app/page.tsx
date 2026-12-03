@@ -10,6 +10,7 @@ import { External } from "@/components/ui";
 import { useMe } from "@/lib/hooks";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { takeNext } from "@/lib/next-path";
+import { embeddedNow } from "@/lib/embed-client";
 import type { Avatar } from "@/lib/types";
 
 const CAST: Array<{ avatar: Avatar; name: string; x: string; y: string; size: number; delay: string }> = [
@@ -31,12 +32,16 @@ export default function Landing() {
   const me = useMe();
   const router = useRouter();
   useEffect(() => {
+    // Inside Ensemble there is no landing page: the chats (which ask Ensemble to sign in when needed).
+    if (embeddedNow()) router.replace("/chat");
+  }, [router]);
+  useEffect(() => {
     // Back from a provider's sign-in: to the page that asked for it (a card's link), else the chats.
     if (me.data) router.replace(takeNext() ?? "/chat");
   }, [me.data, router]);
 
   return (
-    <main className="relative min-h-screen overflow-hidden">
+    <main className="relative min-h-screen overflow-hidden embed:hidden">
       <div className="glow pointer-events-none absolute inset-x-0 top-0 h-[520px]" />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Wordmark />

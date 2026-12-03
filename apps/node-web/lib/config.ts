@@ -14,15 +14,18 @@ export const PRODUCT_NAME = TESTING ? "Ensemble Node Testing" : "Ensemble Node";
 /** The CLI of this environment: testing computers pair with the separate ensemble-test (Ensemble docs/36). */
 export const CLI_COMMAND = TESTING ? "ensemble-test" : "ensemble";
 
-/** Places in Ensemble that Node links to. They open in a new tab. */
+/**
+ * Places in Ensemble that Node links to, in the shapes Ensemble's Hub reads today (its settings
+ * `url-state.ts` and `navigation.ts`). They open in a new tab, or inside Ensemble's Nodes tab switch the Hub there.
+ */
 export const ENSEMBLE_LINKS = {
   app: ENSEMBLE_APP,
-  pairComputer: `${ENSEMBLE_APP}/settings?tab=account#this-mac`,
+  pairComputer: `${ENSEMBLE_APP}/settings?tab=connections#devices`,
   // The testing environment pairs computers with the separate ensemble-test CLI (Ensemble docs/36).
   download: TESTING ? "https://github.com/ensemblework/ensemble/releases/tag/cli-testing-latest" : "https://ensemblework.com/download",
   connections: `${ENSEMBLE_APP}/settings?tab=connections#connections`,
   connector: (id: string) => `${ENSEMBLE_APP}/settings?tab=connections&connector=${encodeURIComponent(id)}`,
-  runProfiles: `${ENSEMBLE_APP}/settings?tab=assistant#run-profiles`,
+  runProfiles: `${ENSEMBLE_APP}/settings?tab=agents#run-profiles`,
   models: `${ENSEMBLE_APP}/settings?tab=assistant#models`,
   assistant: `${ENSEMBLE_APP}/settings?tab=assistant#assistant`,
   account: `${ENSEMBLE_APP}/settings?tab=account#account`,

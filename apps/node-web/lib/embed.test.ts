@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ENSEMBLE_LINKS } from "./config";
-import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, toHubPath, withoutEmbed } from "./embed";
+import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, themeAsked, toHubPath, withoutEmbed } from "./embed";
 import { refHref } from "./entity-text";
 import { linkTarget } from "./text";
 
@@ -17,6 +17,10 @@ test("the embed flag is the Hub's own query and only counts inside a frame", () 
   assert.equal(isEmbedded(null, true), false, "framed without the flag (Node framing itself) is not embedded");
   assert.equal(withoutEmbed("?embed=ensemble"), "");
   assert.equal(withoutEmbed("?m=1&embed=ensemble&x=2"), "?m=1&x=2");
+  assert.equal(withoutEmbed("?embed=ensemble&theme=dark"), "", "Open in a new window and the Hub's mirror never carry the Hub's parameters");
+  assert.equal(withoutEmbed("?settings=1&theme=light&embed=ensemble"), "?settings=1");
+  assert.equal(themeAsked("?embed=ensemble&theme=light"), "light");
+  assert.equal(themeAsked("?theme=sepia"), null);
   assert.match(EMBED_SCRIPT, /node\.embed/);
   assert.match(EMBED_SCRIPT, /window\.self!==window\.top/);
 });
@@ -80,15 +84,60 @@ test("only a plain left click is routed; modifier keys and other buttons keep a 
   assert.equal(plainClick({ ...click, button: 1 }), false);
 });
 
-test("only Node and its own Ensemble may frame Node; local builds also allow Ensemble's dev server", () => {
+test("only Node and its own Ensemble may frame Node; Ensemble's dev server only when the build names a local Ensemble", () => {
   assert.equal(frameAncestors("https://app.ensemblework.com"), "frame-ancestors 'self' https://app.ensemblework.com");
   assert.equal(frameAncestors("https://test.ensemblework.com/"), "frame-ancestors 'self' https://test.ensemblework.com");
   assert.equal(frameAncestors("http://localhost:3000"), "frame-ancestors 'self' http://localhost:3000");
   assert.equal(frameAncestors("http://localhost:3391"), "frame-ancestors 'self' http://localhost:3391 http://localhost:3000");
   assert.equal(frameAncestors("http://127.0.0.1:3000"), "frame-ancestors 'self' http://127.0.0.1:3000 http://localhost:3000");
-  assert.equal(frameAncestors(undefined), "frame-ancestors 'self' http://localhost:3000", "the same default as lib/config.ts");
+  // A build whose setting is missing or broken fails closed: nothing but Node itself.
+  assert.equal(frameAncestors(undefined), "frame-ancestors 'self'");
+  assert.equal(frameAncestors("  "), "frame-ancestors 'self'");
+  assert.equal(frameAncestors("not a url"), "frame-ancestors 'self'");
+  assert.equal(frameAncestors("not a url", { development: true }), "frame-ancestors 'self'", "a broken value is never widened");
+  assert.equal(frameAncestors(undefined, { development: true }), "frame-ancestors 'self' http://localhost:3000", "next dev links to the local Hub by default");
+  assert.equal(frameAncestors("https://app.ensemblework.com", { development: true }), "frame-ancestors 'self' https://app.ensemblework.com");
   assert.doesNotMatch(frameAncestors("https://app.ensemblework.com"), /\*|localhost/);
   assert.equal(originOf("ftp://x.dev"), null);
+});
+
+test("the pre-hydration script marks an embedded page and paints the Hub's theme from the address, then from the tab", () => {
+  const run = (search: string, { framed = true, saved = {} as Record<string, string> } = {}) => {
+    const store = new Map(Object.entries(saved));
+    const dataset: Record<string, string> = { theme: "dark" };
+    const self = {};
+    const names = ["location", "window", "sessionStorage", "document"] as const;
+    const before = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+    const fake = {
+      location: { search },
+      window: { self, top: framed ? {} : self },
+      sessionStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } },
+      document: { documentElement: { dataset } },
+    };
+    for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, value: fake[name] });
+    try {
+      new Function(EMBED_SCRIPT)();
+    } finally {
+      names.forEach((name, index) => {
+        const descriptor = before[index];
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else Reflect.deleteProperty(globalThis, name);
+      });
+    }
+    return { dataset, store };
+  };
+  const first = run("?embed=ensemble&theme=light");
+  assert.equal(first.dataset.embed, "ensemble");
+  assert.equal(first.dataset.theme, "light", "the first load paints the Hub's mode, no flash");
+  assert.equal(first.store.get("node.embed"), "ensemble");
+  assert.equal(first.store.get("node.embed.theme"), "light");
+  const later = run("", { saved: { "node.embed": "ensemble", "node.embed.theme": "light" } });
+  assert.equal(later.dataset.theme, "light", "an internal navigation or reload keeps it");
+  assert.equal(run("?embed=ensemble&theme=sepia").dataset.theme, "dark", "an unknown mode changes nothing");
+  const standalone = run("?embed=ensemble&theme=light", { framed: false });
+  assert.equal(standalone.dataset.embed, undefined, "not framed: the standalone site");
+  assert.equal(standalone.dataset.theme, "dark");
+  assert.equal(standalone.store.get("node.embed.theme"), undefined);
 });
 
 test("the Hub's title names the chat or node where it costs nothing", () => {

@@ -3,8 +3,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
 import { ENSEMBLE_API, ENSEMBLE_APP } from "@/lib/config";
-import { acquirePlace, nextPlaceInput, PLACE_BLOCKED_EVENT, PLACE_HANDOFF_EVENT, placeRefusal, setPlaceAllowed, type PlaceAnswer } from "@/lib/active-place";
-import { embeddedNow, openInEnsemble, reportSignedOut } from "@/lib/embed-client";
+import { acquirePlace, nextPlaceInput, PLACE_BLOCKED_EVENT, PLACE_HANDOFF_EVENT, placeAsk, placeRefusal, setPlaceAllowed, type PlaceAnswer, type PlaceStatus, type PlaceTrigger } from "@/lib/active-place";
+import { embeddedNow, HOST_SHOWN_EVENT, openInEnsemble, pageSeen, reportSignedOut } from "@/lib/embed-client";
 import { loginPath } from "@/lib/next-path";
 import type { Me } from "@/lib/types";
 import { NodeAvatar } from "./node-avatar";
@@ -29,7 +29,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [taking, setTaking] = useState(false);
-  const join = useRef<(replace?: string) => Promise<void>>(async () => {});
+  const join = useRef<(trigger: PlaceTrigger) => Promise<void>>(async () => {});
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -43,9 +43,11 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     let stop: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let inflight: Promise<void> | null = null;
-    // After handing the place to a new window, only Use here brings it back.
-    let handedOff = false;
+    // Which requests this window may make now: lib/active-place.ts `placeAsk`.
+    let status: PlaceStatus = "joining";
     const signIn = () => {
+      status = "signed-out";
+      clearInterval(timer);
       setPlaceAllowed(false);
       if (embeddedNow()) { reportSignedOut(); return; }
       window.location.href = loginPath(`${window.location.pathname}${window.location.search}${window.location.hash}`);
@@ -53,7 +55,8 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     const block = (answer: PlaceAnswer) => {
       if (!live) return;
       setPlaceAllowed(false);
-      if (placeRefusal(answer.code) === "account") { window.location.reload(); return; }
+      if (placeRefusal(answer?.code) === "account") { window.location.reload(); return; }
+      if (status !== "handed-off" && status !== "signed-out") status = "waiting";
       setAllowed(false);
       setElsewhere(true);
       setError(null);
@@ -66,7 +69,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         });
         if (!live) return;
         if (!answer.allowed) { block(answer); return; }
-        handedOff = false;
+        status = "live";
         setPlaceAllowed(true);
         setEntered(true);
         setAllowed(true);
@@ -81,15 +84,16 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         if (live) setBusy(false);
       }
     };
-    // One request at a time; Use here waits for a heartbeat already on its way, then takes the place.
-    const heartbeat = async (replace?: string) => {
+    // One request at a time; Use here waits for one already on its way, then takes the place.
+    const ask = async (trigger: PlaceTrigger) => {
       if (!live) return;
-      if (!replace && handedOff) return;
+      const plan = placeAsk(status, trigger);
+      if (!plan) return;
       while (inflight) {
         await inflight;
-        if (!replace) return;
+        if (!plan.replace) return;
       }
-      inflight = check(replace).finally(() => { inflight = null; });
+      inflight = check(plan.replace).finally(() => { inflight = null; });
       await inflight;
     };
     const release = () => {
@@ -102,15 +106,16 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     const onBlock = (event: Event) => {
       const answer = (event as CustomEvent<PlaceAnswer>).detail;
       // A lease that lapsed while the computer slept: rejoin if the place is free.
-      if (placeRefusal(answer?.code) === "rejoin") { setPlaceAllowed(false); void heartbeat(); }
+      if (status === "live" && placeRefusal(answer?.code) === "rejoin") { setPlaceAllowed(false); void ask("lapsed"); }
       else block(answer);
     };
     const onHandOff = () => {
-      handedOff = true;
+      status = "handed-off";
       release();
       block({ allowed: false, places: [] });
     };
-    const onReturn = () => { void heartbeat(); };
+    // Someone looks at this window again: a waiting window takes the place only if it is free.
+    const onSeen = () => { if (pageSeen()) void ask("seen"); };
     const start = async () => {
       try {
         const me = await api<Me>("/api/auth/me");
@@ -118,13 +123,16 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         const unlock = await acquirePlace(me.user.id);
         if (!live) { unlock(); return; }
         stop = unlock;
-        join.current = heartbeat;
+        join.current = ask;
         window.addEventListener("pagehide", release);
-        window.addEventListener("pageshow", onReturn);
+        window.addEventListener("pageshow", onSeen);
+        window.addEventListener("focus", onSeen);
+        document.addEventListener("visibilitychange", onSeen);
+        window.addEventListener(HOST_SHOWN_EVENT, onSeen);
         window.addEventListener(PLACE_BLOCKED_EVENT, onBlock);
         window.addEventListener(PLACE_HANDOFF_EVENT, onHandOff);
-        await heartbeat();
-        if (live) timer = setInterval(() => void heartbeat(), 10_000);
+        await ask("start");
+        if (live && status !== "signed-out") timer = setInterval(() => void ask("timer"), 10_000);
       } catch (cause) {
         if (!live) return;
         if (cause instanceof ApiError && cause.status === 401) signIn();
@@ -139,7 +147,10 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
       live = false;
       clearInterval(timer);
       window.removeEventListener("pagehide", release);
-      window.removeEventListener("pageshow", onReturn);
+      window.removeEventListener("pageshow", onSeen);
+      window.removeEventListener("focus", onSeen);
+      document.removeEventListener("visibilitychange", onSeen);
+      window.removeEventListener(HOST_SHOWN_EVENT, onSeen);
       window.removeEventListener(PLACE_BLOCKED_EVENT, onBlock);
       window.removeEventListener(PLACE_HANDOFF_EVENT, onHandOff);
       release();
@@ -149,7 +160,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
 
   const takePlace = async () => {
     setTaking(true);
-    try { await join.current("oldest"); } finally { setTaking(false); }
+    try { await join.current("use-here"); } finally { setTaking(false); }
   };
   // Inside Ensemble the Hub switches to Today; on the standalone site this tab goes there.
   const today = () => {
@@ -159,7 +170,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
 
   return <Access.Provider value={allowed}>
     {entered ? <div className="contents" inert={!allowed} aria-hidden={!allowed || undefined}>{children}</div> : null}
-    {allowed && error ? <div role="status" className="fixed bottom-4 left-1/2 z-[70] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm text-muted shadow-xl">{error}<Button tone="ghost" busy={busy} onClick={() => void join.current()}>Retry</Button></div> : null}
+    {allowed && error ? <div role="status" className="fixed bottom-4 left-1/2 z-[70] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm text-muted shadow-xl">{error}<Button tone="ghost" busy={busy} onClick={() => void join.current("seen")}>Retry</Button></div> : null}
     {!allowed ? <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-bg p-6">
       {elsewhere ? <section ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="place-title" aria-describedby="place-line" className="flex w-full max-w-sm flex-col items-center text-center outline-none" onKeyDown={event => {
         if (event.key !== "Tab") return;
@@ -179,7 +190,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
       </section> : error ? <section role="alert" className="flex w-full max-w-sm flex-col items-center text-center">
         <h1 className="text-xl font-semibold tracking-[-0.01em]">Could not open Ensemble Node</h1>
         <div className="mt-3 w-full text-left"><Notice tone="error">{error}</Notice></div>
-        <Button tone="ghost" className="mt-4 min-h-11" busy={busy} onClick={() => void join.current()}>Try again</Button>
+        <Button tone="ghost" className="mt-4 min-h-11" busy={busy} onClick={() => void join.current("seen")}>Try again</Button>
       </section> : <div role="status" className="flex items-center gap-3 text-sm text-muted"><Spinner /><span>Opening Ensemble Node…</span></div>}
     </div> : null}
   </Access.Provider>;

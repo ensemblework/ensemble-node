@@ -21,7 +21,10 @@ const shots = process.env.NODE_EMBED_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const stamp = value => new Date(Date.UTC(2026, 11, 2, 12, value)).toISOString();
 
-/** The stub Hub: a rail like the Hub's folded sidebar, and Node's frame beside it. `?path=` and `?mode=` pick its start. */
+/**
+ * The stub Hub: a rail like the Hub's folded sidebar, and Node's frame beside it at `<path>?embed=ensemble&theme=<mode>`.
+ * `?path=` and `?mode=` pick its start; `?delay=` holds back `init` (ms) to show the first paint needs no `init`.
+ */
 function hostPage(origin) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stub Hub</title>
 <style>html,body{margin:0;height:100%}body{display:flex;font-family:system-ui;background:var(--bg)}body[data-mode=dark]{--bg:#141414;--rail:#1b1b1b;--dot:#2d2d2d}body[data-mode=light]{--bg:#fff;--rail:#fafafa;--dot:#e5e5e5}
@@ -35,13 +38,18 @@ window.__guest = [];
 window.__mode = params.get("mode") === "light" ? "light" : "dark";
 document.body.dataset.mode = window.__mode;
 const frame = document.getElementById("node");
-frame.src = NODE + (params.get("path") || "/chat") + "?embed=ensemble";
+frame.src = NODE + (params.get("path") || "/chat") + "?embed=ensemble&theme=" + window.__mode;
+window.__initSent = 0;
+const delay = Number(params.get("delay") || 0);
 addEventListener("message", event => {
   if (event.origin !== NODE || event.source !== frame.contentWindow) return;
   const message = event.data;
   if (!message || message.source !== "ensemble-node" || message.v !== 1) return;
   window.__guest.push(message);
-  if (message.type === "hello") frame.contentWindow.postMessage({ source: "ensemble-hub", v: 1, type: "init", mode: window.__mode }, NODE);
+  if (message.type === "hello") setTimeout(() => {
+    window.__initSent += 1;
+    frame.contentWindow.postMessage({ source: "ensemble-hub", v: 1, type: "init", mode: window.__mode }, NODE);
+  }, delay);
 });
 window.hub = (type, payload) => {
   if (type === "theme") document.body.dataset.mode = window.__mode = payload.mode;
@@ -89,7 +97,7 @@ function fixture() {
     limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍"], declineBlockDays: 30 },
     models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
   // Node is live in one place: the first window to ask holds it until another takes it with Use here.
-  return { boot, messages, places: { holder: null }, signedOut: false };
+  return { boot, messages, places: { holder: null }, signedOut: false, placeCalls: [], reads: [] };
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
@@ -98,9 +106,10 @@ try {
   const state = fixture();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light", reducedMotion: "reduce" });
   await context.addInitScript(() => {
+    window.__nodeEvents = [];
     window.EventSource = class extends EventTarget {
-      constructor() { super(); setTimeout(() => this.onopen?.(new Event("open")), 0); }
-      close() {}
+      constructor() { super(); window.__nodeEvents.push(this); setTimeout(() => this.onopen?.(new Event("open")), 0); }
+      close() { window.__nodeEvents = window.__nodeEvents.filter(item => item !== this); }
     };
   });
   const cors = { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true" };
@@ -114,6 +123,7 @@ try {
     if (path === "/api/auth/me") return json({ user: state.boot.me });
     if (path === "/api/auth/places" || path === "/api/auth/places/continue") {
       const body = request.postDataJSON();
+      state.placeCalls.push({ id: body.id, replace: body.replace ?? null });
       if (path.endsWith("/continue") || !state.places.holder || state.places.holder === body.id) {
         state.places.holder = body.id;
         return json({ allowed: true, places: [] });
@@ -135,7 +145,8 @@ try {
     if (path === "/api/settings") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false, needsInEnsemble: true } }, connectors: [] });
     if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25_000_000 } });
     if (path === "/api/node/routines") return json({ routines: [] });
-    if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+    const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
+    if (read) { state.reads.push({ room: read[1], seq: request.postDataJSON().seq }); return json({}); }
     if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return json({ requests: [] });
     const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
     if (messages && request.method() === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
@@ -157,9 +168,23 @@ try {
   // After colour transitions and the menu's entrance settle.
   const shot = async name => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${name}.png` }); } };
 
-  // The handshake: hello with where Node is, init from the Hub, then where Node is again.
-  await page.goto(`${HOST}/?path=/r/dm&mode=dark`);
+  const frameOf = target => target.frames().find(frame => frame.parentFrame());
+  // A closed window's place: released on pagehide, else free once its lease lapses (a minute on the server; the fixture does not wait).
+  const closeWindow = async target => {
+    const id = state.places.holder;
+    await target.goto("about:blank");
+    await target.close();
+    await page.waitForTimeout(300);
+    if (state.places.holder === id) state.places.holder = null;
+  };
+  const emit = async (type, data) => frameOf(page).evaluate(({ type, data }) => { for (const source of window.__nodeEvents) source.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) })); }, { type, data });
+
+  // The first paint already has the Hub's mode from the address (`theme=dark`, the device prefers light), before `init`.
+  await page.goto(`${HOST}/?path=/r/dm&mode=dark&delay=2500`);
   await node().getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.__initSent), 0, "init has not come yet");
+  assert.equal(await node().locator("html").getAttribute("data-theme"), "dark", "no flash of the device's light mode");
+  // The handshake: hello with where Node is, init from the Hub, then where Node is again.
   await waitFor(() => window.__guest.some(message => message.type === "navigated"), "navigated after init");
   const said = await guest();
   assert.deepEqual(said[0], { source: "ensemble-node", v: 1, type: "hello", path: "/r/dm" }, "hello names Node's path without the embed flag");
@@ -181,9 +206,8 @@ try {
   await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();
   const menu = sidebar.getByRole("navigation", { name: "Workspace", exact: true });
   assert.equal(await menu.getByText("mira@fieldnote.example", { exact: true }).count(), 0, "no account header");
-  const newWindow = menu.getByRole("link", { name: "Open in a new window", exact: true });
-  assert.equal(await newWindow.getAttribute("href"), `${WEB}/r/dm`);
-  assert.equal(await newWindow.getAttribute("target"), "_blank");
+  await menu.getByRole("button", { name: "Open in a new window", exact: true }).waitFor();
+  assert.equal(await menu.getByRole("link", { name: "Open in a new window" }).count(), 0, "a button: no middle click or Open in new tab can skip the hand-off");
   await shot("embedded-menu-dark-1280");
   await page.keyboard.press("Escape");
   await node().locator(".chat-timeline").click({ position: { x: 20, y: 400 } });
@@ -197,6 +221,8 @@ try {
   // Links into Ensemble switch the Hub there; a third-party link keeps its new tab.
   const timeline = node().locator(".chat-timeline");
   const opened = async () => (await guest()).filter(message => message.type === "open").map(message => message.path);
+  assert.equal(await timeline.getByRole("link", { name: /brief\.pdf/ }).locator("[data-link-mark]").getAttribute("data-link-mark"), "hub", "the file chip shows an in-app mark, not a new-tab one");
+  assert.equal(await timeline.locator('[data-link-mark="tab"]').count(), 0);
   await timeline.getByRole("link", { name: /brief\.pdf/ }).click();
   await waitFor(() => window.__guest.some(message => message.type === "open" && message.path === "/files/f-brief"), "open for a file chip");
   await timeline.getByRole("link", { name: "Draft brief", exact: true }).click();
@@ -211,6 +237,8 @@ try {
   // navigated mirrors Node's routes, and the Hub can move Node.
   await sidebar.locator('[data-conversation="crew"]').click();
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/r/crew" && message.title === "Launch crew"), "navigated to the crew");
+  await page.evaluate(() => window.hub("navigate", { path: "/r/crew?probe=1" }));
+  await waitFor(() => window.__guest.at(-1)?.type === "navigated" && window.__guest.at(-1)?.path === "/r/crew?probe=1", "a query-only move is mirrored");
   await page.evaluate(() => window.hub("navigate", { path: "/settings" }));
   await node().getByRole("heading", { name: "Settings", exact: true }).waitFor();
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/settings" && message.title === "Settings"), "navigated to Settings");
@@ -246,21 +274,51 @@ try {
   await shot("use-here-embedded-light-1280");
   await frameScreen.getByRole("button", { name: "Go to Today", exact: true }).click();
   await waitFor(() => window.__guest.some(message => message.type === "open" && message.path === "/today"), "Go to Today opens Today in the Hub");
-  await frameScreen.getByRole("button", { name: "Use here", exact: true }).click();
+
+  // The live window reloads: its place is free for a moment, and the waiting frame's timer must not take it.
+  const frameCalls = () => state.placeCalls.filter(call => call.id !== state.places.holder).length;
+  const quietBefore = frameCalls();
+  await standalone.reload();
+  await standalone.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+  await standalone.waitForTimeout(11_000);
+  assert.equal(await standalone.getByRole("dialog", { name: "Ensemble Node is open in another window" }).count(), 0, "a reload keeps the place");
+  assert.equal(frameCalls(), quietBefore, "the waiting frame asked nothing on its timer");
+  await frameScreen.waitFor();
+
+  // The live window closes; the Hub shows its Nodes tab again: the frame takes the free place, its draft back.
+  await closeWindow(standalone);
+  await page.evaluate(() => { window.hub("visible", { visible: false }); window.hub("visible", { visible: true }); });
   await composer.waitFor();
   assert.equal(await composer.inputValue(), "A draft that must survive", "the draft comes back");
-  await standalone.getByRole("dialog", { name: "Ensemble Node is open in another window" }).waitFor({ timeout: 15_000 });
-  await standalone.close();
+  assert.equal(state.placeCalls.at(-1)?.replace, null, "a plain join, not a takeover");
+
+  // Hidden in the Hub, a new message is not marked read; shown again, it is.
+  await page.evaluate(() => window.hub("visible", { visible: false }));
+  const dm = state.boot.rooms.find(room => room.id === "dm");
+  const incoming = { ...state.messages.dm[1], id: "dm-3", seq: 3, body: "One more thing.", createdAt: stamp(9) };
+  state.messages.dm.push(incoming); dm.lastSeq = 3; dm.last = incoming; dm.unread = 1;
+  const readsBefore = state.reads.filter(read => read.room === "dm" && read.seq >= 3).length;
+  await emit("node.message", incoming);
+  await timeline.getByText("One more thing.", { exact: true }).waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(state.reads.filter(read => read.room === "dm" && read.seq >= 3).length, readsBefore, "not read while the Hub hides the Nodes tab");
+  await page.evaluate(() => window.hub("visible", { visible: true }));
+  for (let wait = 0; wait < 30 && !state.reads.some(read => read.room === "dm" && read.seq >= 3); wait += 1) await page.waitForTimeout(100);
+  assert.ok(state.reads.some(read => read.room === "dm" && read.seq >= 3), "read once the Nodes tab is shown");
 
   // Open in a new window: the frame gives the place to the new window, which opens straight in.
   await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();
-  const [popup] = await Promise.all([context.waitForEvent("page"), menu.getByRole("link", { name: "Open in a new window", exact: true }).click()]);
+  const [popup] = await Promise.all([context.waitForEvent("page"), menu.getByRole("button", { name: "Open in a new window", exact: true }).click()]);
   await popup.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+  assert.equal(new URL(popup.url()).search, "", "the standalone address carries neither embed nor theme");
+  assert.equal(new URL(popup.url()).pathname, "/r/dm");
   assert.equal(await popup.getByRole("dialog", { name: "Ensemble Node is open in another window" }).count(), 0, "the new window has the place");
   await frameScreen.waitFor();
-  await page.waitForTimeout(11_000);
-  assert.equal(await popup.getByRole("dialog", { name: "Ensemble Node is open in another window" }).count(), 0, "the frame does not take it back by itself");
-  await popup.close();
+  await closeWindow(popup);
+  await page.evaluate(() => { window.hub("visible", { visible: false }); window.hub("visible", { visible: true }); });
+  await page.waitForTimeout(1500);
+  await frameScreen.waitFor();
+  assert.equal(state.places.holder, null, "a frame that handed Node on waits for Use here, even with the place free");
   await frameScreen.getByRole("button", { name: "Use here", exact: true }).click();
   await composer.waitFor();
 
@@ -279,12 +337,22 @@ try {
   await shot("embedded-chat-dark-390");
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Signed out inside Ensemble: a quiet note, the Hub told, never the sign-in page in the frame.
+  // Signed out inside Ensemble: a quiet note, the Hub told, never the sign-in page in the frame, no more heartbeats.
   state.signedOut = true;
-  await page.reload();
-  await node().getByRole("alertdialog", { name: "Sign in to Ensemble" }).waitFor();
+  let unauthorised = 0;
+  const countPlaces = request => { if (new URL(request.url()).pathname === "/api/auth/places") unauthorised += 1; };
+  page.on("request", countPlaces);
+  await node().getByRole("alertdialog", { name: "Sign in to Ensemble" }).waitFor({ timeout: 15_000 });
   await waitFor(() => window.__guest.some(message => message.type === "signed-out"), "signed-out");
-  assert.notEqual(new URL(page.frames().find(frame => frame.parentFrame())?.url() ?? WEB).pathname, "/login");
+  assert.notEqual(new URL(frameOf(page)?.url() ?? WEB).pathname, "/login");
+  // Once a heartbeat has met the 401 (other requests may meet it first), no further heartbeat goes out.
+  for (let wait = 0; wait < 120 && unauthorised < 1; wait += 1) await page.waitForTimeout(100);
+  assert.ok(unauthorised >= 1, "a heartbeat met the 401");
+  await page.waitForTimeout(500);
+  const afterSignOut = unauthorised;
+  await page.waitForTimeout(11_000);
+  assert.equal(unauthorised, afterSignOut, "the gate stops its heartbeats after a 401");
+  page.off("request", countPlaces);
   await shot("embedded-signed-out-1280");
   state.signedOut = false;
 

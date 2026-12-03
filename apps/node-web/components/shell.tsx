@@ -104,7 +104,7 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, ref);
   useEffect(() => {
-    if (open) ref.current?.querySelector<HTMLAnchorElement>("nav a")?.focus();
+    if (open) ref.current?.querySelector<HTMLElement>("nav a, nav button")?.focus();
   }, [open]);
   const navigate = () => { setOpen(false); onNavigate?.(); };
   return (
@@ -120,11 +120,12 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
         <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
         {embedded ? <>
           <div className="mx-1 my-1 border-t border-line" />
-          {/* Node moves to its own window: this frame gives up its place first, so the new window opens straight in. */}
-          <a href={standaloneHere()} target="_blank" rel="noopener" onClick={() => { handOffPlace(); setOpen(false); }} className="flex min-h-8 items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
+          {/* Node moves to its own window: this frame gives up its place first, so the new window opens straight in.
+              A button, not a link: a middle click or "Open in new tab" would skip the hand-off. */}
+          <button type="button" onClick={() => { handOffPlace(); setOpen(false); window.open(standaloneHere(), "_blank", "noopener"); }} className="flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
             <SquareArrowOutUpRight size={15} className="shrink-0" aria-hidden />
             <span className="flex-1 truncate">Open in a new window</span>
-          </a>
+          </button>
         </> : null}
       </nav> : null}
       <button ref={trigger} type="button" aria-label={embedded ? "Node settings menu" : "Workspace menu"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)} className={`relative flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg transition-colors duration-100 hover:bg-raised/70 ${open ? "bg-raised/70" : ""} ${compact ? "justify-center" : "px-2"}`}>

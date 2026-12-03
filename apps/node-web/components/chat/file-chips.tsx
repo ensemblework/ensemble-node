@@ -1,11 +1,12 @@
 "use client";
 
-import { ExternalLink, HardDriveDownload, Lock } from "lucide-react";
+import { HardDriveDownload, Lock } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { fileOriginal } from "@/lib/api";
 import { fileChipView, kindLabel, messageFiles, sizeLabel } from "@/lib/attachments";
 import type { Message, MessageFile } from "@/lib/types";
-import { External } from "../ui";
+import { External, LinkMark } from "../ui";
+import { useOpensInHub } from "@/lib/embed-client";
 import { FileKindIcon } from "./attachments";
 
 /** A picture from my own Files, read once its chip is near the screen; null until then, or when it cannot be read. */
@@ -56,6 +57,7 @@ function FileChip({ file, message, meId, sender, onSave }: { file: MessageFile; 
   const ref = useRef<HTMLLIElement>(null);
   const thumbnail = useThumbnail(file.id, view.thumbnail, ref);
   const [broken, setBroken] = useState(false);
+  const inHub = useOpensInHub(view.href);
   const content = (
     <>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-raised text-muted">
@@ -67,7 +69,7 @@ function FileChip({ file, message, meId, sender, onSave }: { file: MessageFile; 
           {kindLabel(file.kind)} · {sizeLabel(file.size)}
         </span>
       </span>
-      {view.href ? <ExternalLink size={12} className="shrink-0 text-muted" aria-hidden /> : <Lock size={11} className="shrink-0 text-muted" aria-hidden />}
+      {view.href ? <LinkMark inHub={inHub} className="text-muted" /> : <Lock size={11} className="shrink-0 text-muted" aria-hidden />}
     </>
   );
   const style = "flex w-60 max-w-full items-center gap-2.5 rounded-xl border border-line bg-bg/70 p-1.5 pr-2.5 text-left";

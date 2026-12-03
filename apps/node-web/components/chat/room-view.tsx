@@ -47,6 +47,7 @@ import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
+import { pageSeen, useHostVisible } from "@/lib/embed-client";
 
 const SUGGESTIONS: Record<Room["kind"], string[]> = {
   dm: ["What's on my plate today?", "Add a task to review the onboarding flow next Monday", "Make a page with notes from what I tell you next", "Fix the failing tests in my repo on my laptop"],
@@ -403,14 +404,16 @@ export function RoomView({ roomId }: { roomId: string }) {
     return () => observer.disconnect();
   }, [messages.isLoading, roomId, Boolean(room), boardOpen]);
 
+  // Read only when someone can see it: inside Ensemble, not while the Hub hides the Nodes tab.
+  const hostVisible = useHostVisible();
   useEffect(() => {
-    if (lastSeq && stuck.current && document.visibilityState === "visible") markSeen();
-  }, [lastSeq, tabNewest, markSeen, workspace.mode, workspace.filesOpen]);
+    if (lastSeq && stuck.current && hostVisible && pageSeen()) markSeen();
+  }, [lastSeq, tabNewest, markSeen, workspace.mode, workspace.filesOpen, hostVisible]);
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting && stuck.current && document.visibilityState === "visible") markSeen();
+      if (entry?.isIntersecting && stuck.current && pageSeen()) markSeen();
     });
     observer.observe(element);
     return () => observer.disconnect();

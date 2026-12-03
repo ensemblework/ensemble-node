@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, ExternalLink, Handshake, Lock, MessageSquareShare, Paperclip, Pin, PinOff, Reply, Send, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
+import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, Handshake, Lock, MessageSquareShare, Paperclip, Pin, PinOff, Reply, Send, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canDelete, canPin, canReact, isDeleted, messagePreview, reactionRows, reactionsOf } from "@/lib/chat";
 import { ENSEMBLE_APP, ENSEMBLE_LINKS } from "@/lib/config";
@@ -18,7 +18,8 @@ import { toolChipSummary } from "@/lib/work-log";
 import { nodeTint, PersonAvatar } from "../node-avatar";
 import { NodeCompanion } from "../node-companion";
 import { ToolIcon } from "../tool-icon";
-import { External } from "../ui";
+import { External, LinkMark } from "../ui";
+import { useOpensInHub } from "@/lib/embed-client";
 import { EvidenceGallery } from "./evidence";
 import { MessageFiles } from "./file-chips";
 import { ApprovalCard } from "./approval-card";
@@ -98,6 +99,7 @@ const appLink = (href: string | null | undefined) => (href ? (href.startsWith("h
 
 function ToolRow({ tool }: { tool: ToolChip }) {
   const link = appLink(tool.href);
+  const inHub = useOpensInHub(link);
   const failed = tool.state === "failed";
   // Receipts name records by title; an older one may still carry an id beside its title.
   const summary = tool.summary ? formatEntityText(tool.summary, tool.refs, { plain: true }) : null;
@@ -107,7 +109,7 @@ function ToolRow({ tool }: { tool: ToolChip }) {
       <ToolIcon name={tool.name} size={14} />
       <span className="shrink-0 font-medium">{TOOL_LABEL(tool.name)}</span>
       {summary ? <span className="min-w-0 truncate text-muted">· {summary}</span> : null}
-      {link ? <ExternalLink size={11} className="shrink-0 text-muted" aria-hidden /> : null}
+      {link ? <LinkMark inHub={inHub} size={11} className="text-muted" /> : null}
     </>
   );
   const style = `inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md px-2 py-0.5 text-xs transition-colors duration-100 ${failed ? "bg-danger/10" : "bg-ink/[.05]"}`;
@@ -125,10 +127,12 @@ function ToolRow({ tool }: { tool: ToolChip }) {
 /** The Ensemble task a node's message is about (one assigned to it), opening in Ensemble. */
 function TaskChip({ message, ctx }: { message: Message; ctx: MessageContext }) {
   const task = messageTask(message.data);
-  if (!task) return null;
+  const href = task ? ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(task.id)}`, ctx.spaceId) : null;
+  const inHub = useOpensInHub(href);
+  if (!task || !href) return null;
   return (
     <External
-      href={ENSEMBLE_LINKS.inSpace(`/tasks/${encodeURIComponent(task.id)}`, ctx.spaceId)}
+      href={href}
       className="mt-1.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md bg-ink/[.05] px-2 py-1 text-xs transition-colors duration-100 hover:bg-ink/10"
       title="Open the task in Ensemble"
       data-task-chip
@@ -137,7 +141,7 @@ function TaskChip({ message, ctx }: { message: Message; ctx: MessageContext }) {
       <span className="shrink-0 text-muted">Task</span>
       <span className="min-w-0 truncate font-medium">{task.title}</span>
       {task.due ? <span className="shrink-0 text-muted">· due {task.due}</span> : null}
-      <ExternalLink size={11} className="shrink-0 text-muted" aria-hidden />
+      <LinkMark inHub={inHub} size={11} className="text-muted" />
     </External>
   );
 }

@@ -7,6 +7,8 @@
 
 export const EMBED_PARAM = "embed";
 export const EMBED_VALUE = "ensemble";
+/** The Hub's resolved light or dark on the frame's first load (`?embed=ensemble&theme=dark`), painted before hydration. */
+export const THEME_PARAM = "theme";
 /** This tab was opened by the Hub: internal navigations keep the flag. */
 export const EMBED_KEY = "node.embed";
 /** The host's last light/dark, for this tab only, so a reload inside the Hub paints it at once. */
@@ -60,12 +62,15 @@ export const LOCAL_HUB = "http://localhost:3000";
 
 /**
  * Who may show Node in a frame (`Content-Security-Policy: frame-ancestors`): Node itself and its own
- * Ensemble, plus Ensemble's local dev server when this build links to a local Ensemble. Nothing else.
+ * Ensemble (`NEXT_PUBLIC_ENSEMBLE_APP`), plus Ensemble's local dev server only when that is explicitly a
+ * local address. Unset or invalid, a build allows only Node itself; the dev server (`next dev`, never
+ * a build) allows the local Hub, which lib/config.ts links to by default.
  */
-export function frameAncestors(app: string | undefined): string {
-  const hub = originOf(app || LOCAL_HUB) ?? LOCAL_HUB;
-  const sources = ["'self'", hub];
-  if (isLocal(hub) && hub !== LOCAL_HUB) sources.push(LOCAL_HUB);
+export function frameAncestors(app: string | undefined, { development = false }: { development?: boolean } = {}): string {
+  const hub = app?.trim() ? originOf(app) : development ? LOCAL_HUB : null;
+  const sources = ["'self'"];
+  if (hub) sources.push(hub);
+  if (hub && isLocal(hub) && hub !== LOCAL_HUB) sources.push(LOCAL_HUB);
   return `frame-ancestors ${sources.join(" ")}`;
 }
 
@@ -97,10 +102,11 @@ export function isNodeAppPath(path: unknown): path is string {
   return url.origin === "https://node.invalid" && NODE_SECTIONS.has(url.pathname.split("/")[1] ?? "");
 }
 
-/** A query string without the embed flag (`?a=1&embed=ensemble` → `?a=1`). */
+/** A query string without the Hub's own parameters (`?a=1&embed=ensemble&theme=dark` → `?a=1`). */
 export function withoutEmbed(search: string): string {
   const params = new URLSearchParams(search);
   params.delete(EMBED_PARAM);
+  params.delete(THEME_PARAM);
   const rest = params.toString();
   return rest ? `?${rest}` : "";
 }
@@ -171,5 +177,14 @@ export function attentionCounts(input: {
   return { needsYou, working: working.size, unread };
 }
 
-/** The pre-hydration script: remembers the flag for this tab, marks `<html data-embed>` and paints the host's last mode. */
-export const EMBED_SCRIPT = `(()=>{try{let framed=true;try{framed=window.self!==window.top}catch{}let flag=null;try{if(new URLSearchParams(location.search).get(${JSON.stringify(EMBED_PARAM)})===${JSON.stringify(EMBED_VALUE)})sessionStorage.setItem(${JSON.stringify(EMBED_KEY)},${JSON.stringify(EMBED_VALUE)});flag=sessionStorage.getItem(${JSON.stringify(EMBED_KEY)})}catch{flag=new URLSearchParams(location.search).get(${JSON.stringify(EMBED_PARAM)})}if(flag!==${JSON.stringify(EMBED_VALUE)}||!framed)return;const root=document.documentElement;root.dataset.embed=${JSON.stringify(EMBED_VALUE)};let mode=null;try{mode=sessionStorage.getItem(${JSON.stringify(EMBED_THEME_KEY)})}catch{}if(mode==="light"||mode==="dark")root.dataset.theme=mode}catch{}})()`;
+/** The host's mode in this address (`?theme=dark`), or null. */
+export function themeAsked(search: string): ThemeMode | null {
+  const mode = new URLSearchParams(search).get(THEME_PARAM);
+  return mode === "light" || mode === "dark" ? mode : null;
+}
+
+/**
+ * The pre-hydration script: remembers the flag for this tab, marks `<html data-embed>` and paints the
+ * Hub's mode: the address's `theme` on the first load (kept for the tab), else the last one it sent.
+ */
+export const EMBED_SCRIPT = `(()=>{try{const query=new URLSearchParams(location.search);let framed=true;try{framed=window.self!==window.top}catch{}let flag=null;try{if(query.get(${JSON.stringify(EMBED_PARAM)})===${JSON.stringify(EMBED_VALUE)})sessionStorage.setItem(${JSON.stringify(EMBED_KEY)},${JSON.stringify(EMBED_VALUE)});flag=sessionStorage.getItem(${JSON.stringify(EMBED_KEY)})}catch{flag=query.get(${JSON.stringify(EMBED_PARAM)})}if(flag!==${JSON.stringify(EMBED_VALUE)}||!framed)return;const root=document.documentElement;root.dataset.embed=${JSON.stringify(EMBED_VALUE)};let mode=query.get(${JSON.stringify(THEME_PARAM)});if(mode==="light"||mode==="dark"){try{sessionStorage.setItem(${JSON.stringify(EMBED_THEME_KEY)},mode)}catch{}}else{try{mode=sessionStorage.getItem(${JSON.stringify(EMBED_THEME_KEY)})}catch{}}if(mode==="light"||mode==="dark")root.dataset.theme=mode}catch{}})()`;

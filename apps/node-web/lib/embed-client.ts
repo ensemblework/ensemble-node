@@ -7,8 +7,10 @@ import { EMBED_THEME_KEY, EMBED_VALUE, guestMessage, originOf, plainClick, toHub
  * `<html data-embed>`, which the pre-hydration script sets; `confirmed` once the Hub answered `init`.
  * Until then links into Ensemble open a new tab, as on the standalone site.
  */
-export type EmbedState = { embedded: boolean; confirmed: boolean; mode: ThemeMode | null; signedOut: boolean };
-const SERVER: EmbedState = { embedded: false, confirmed: false, mode: null, signedOut: false };
+export type EmbedState = { embedded: boolean; confirmed: boolean; mode: ThemeMode | null; signedOut: boolean; hostVisible: boolean };
+const SERVER: EmbedState = { embedded: false, confirmed: false, mode: null, signedOut: false, hostVisible: true };
+/** The Hub showed the Nodes tab again (`visible {visible:true}`): the gate may rejoin a free place. */
+export const HOST_SHOWN_EVENT = "node:host-shown";
 function initial(): EmbedState {
   if (typeof document === "undefined" || document.documentElement.dataset.embed !== EMBED_VALUE) return SERVER;
   let mode: string | null = null;
@@ -32,8 +34,22 @@ export function useEmbed(): EmbedState {
   return useSyncExternalStore(subscribe, () => state, () => SERVER);
 }
 export const useEmbedded = () => useSyncExternalStore(subscribe, () => state.embedded, () => false);
+/** Whether the Hub shows the Nodes tab (always true outside the Hub). */
+export const useHostVisible = () => useSyncExternalStore(subscribe, () => state.hostVisible, () => true);
 /** For effects and handlers: no render subscription. */
 export const embeddedNow = () => state.embedded;
+
+/**
+ * Whether someone can see this page now. Inside the Hub the frame's document stays "visible" while
+ * the Nodes tab is hidden, so the Hub's own `visible` message decides there.
+ */
+export const pageSeen = () => document.visibilityState === "visible" && (!state.embedded || state.hostVisible);
+
+/** Whether a link opens inside the Hub (so it shows an in-app mark, not a new-tab one). */
+export function useOpensInHub(href: string | null | undefined): boolean {
+  const confirmed = useSyncExternalStore(subscribe, () => state.confirmed, () => false);
+  return confirmed && toHubPath(href, ENSEMBLE_APP) !== null;
+}
 
 export function postToHost(message: GuestMessage) {
   if (!state.embedded || !HUB) return;

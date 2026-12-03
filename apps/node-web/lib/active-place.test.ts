@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acquirePlace, handOffPlace, nextPlaceInput, PLACE_HANDOFF_EVENT, placeAllowed, placeHeaders, placeQuery, placeRefusal, setPlaceAllowed } from "./active-place";
+import { acquirePlace, handOffPlace, nextPlaceInput, PLACE_HANDOFF_EVENT, placeAllowed, placeAsk, placeHeaders, placeQuery, placeRefusal, setPlaceAllowed, type PlaceStatus, type PlaceTrigger } from "./active-place";
 
 test("a Node lease survives reload, duplicate tabs get a new id and requests identify only Node", async () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -66,4 +66,34 @@ test("Open in a new window hands this window's place to the gate to release", ()
     if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
     else Reflect.deleteProperty(globalThis, "window");
   }
+});
+
+test("only the live window heartbeats on its timer; a waiting window rejoins only when someone looks at it, or on Use here", () => {
+  const triggers: PlaceTrigger[] = ["start", "timer", "seen", "lapsed", "use-here"];
+  const table = (status: PlaceStatus) => Object.fromEntries(triggers.map(trigger => [trigger, placeAsk(status, trigger)]));
+  assert.deepEqual(table("joining"), { start: {}, timer: {}, seen: {}, lapsed: {}, "use-here": { replace: "oldest" } });
+  assert.deepEqual(table("live"), { start: {}, timer: {}, seen: {}, lapsed: {}, "use-here": { replace: "oldest" } });
+  assert.deepEqual(table("waiting"), { start: null, timer: null, seen: {}, lapsed: null, "use-here": { replace: "oldest" } });
+  assert.deepEqual(table("handed-off"), { start: null, timer: null, seen: null, lapsed: null, "use-here": { replace: "oldest" } });
+  assert.deepEqual(table("signed-out"), { start: null, timer: null, seen: null, lapsed: null, "use-here": null });
+  assert.equal(placeAsk("waiting", "seen")?.replace, undefined, "looking at a waiting window is a plain join: it succeeds only if the place is free");
+});
+
+test("a live window reloading keeps its place: the waiting window's timer never asks in the gap", () => {
+  // The server: one place; a released one is free; a plain join takes only a free place.
+  let holder: string | null = "live";
+  const join = (id: string, plan: { replace?: "oldest" } | null) => {
+    if (!plan) return false;
+    if (plan.replace || holder === null || holder === id) { holder = id; return true; }
+    return false;
+  };
+  const waiting: PlaceStatus = "waiting";
+  holder = null; // the live window's pagehide released it; its new document has not asked yet
+  for (let tick = 0; tick < 3; tick += 1) assert.equal(join("hidden", placeAsk(waiting, "timer")), false, "the hidden window's 10 s timer stays quiet");
+  assert.equal(join("live", placeAsk("joining", "start")), true, "the reloaded window gets its place back");
+  assert.equal(holder, "live");
+  assert.equal(join("hidden", placeAsk(waiting, "seen")), false, "looked at, the waiting window still waits while the place is held");
+  assert.equal(join("hidden", placeAsk(waiting, "use-here")), true, "Use here takes it");
+  assert.equal(holder, "hidden");
+  assert.equal(join("frame", placeAsk("handed-off", "seen")), false, "a frame that handed Node to a new window does not take it back by being shown");
 });

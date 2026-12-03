@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { focusManager, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { ENSEMBLE_APP } from "@/lib/config";
 import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, readHostMessage } from "@/lib/embed";
-import { currentPath, postToHost, routeHubClick, setEmbedState, useEmbed } from "@/lib/embed-client";
+import { currentPath, HOST_SHOWN_EVENT, postToHost, routeHubClick, setEmbedState, useEmbed } from "@/lib/embed-client";
 import { keys } from "@/lib/hooks";
 import type { Bootstrap } from "@/lib/types";
 import { NodeAvatar } from "./node-avatar";
@@ -25,6 +25,8 @@ function useHostTitle(pathname: string): string | undefined {
 function Bridge() {
   const router = useRouter();
   const pathname = usePathname();
+  // Query-only moves count too (`/r/x?settings=1`), so a reload of the Hub keeps them.
+  const search = useSearchParams().toString();
   const { confirmed } = useEmbed();
   const title = useHostTitle(pathname);
 
@@ -39,8 +41,11 @@ function Bridge() {
       } else if (message.type === "navigate") {
         if (isNodeAppPath(message.path)) router.push(message.path);
       } else {
-        // Hidden in the Hub: polls that only matter on screen pause; the live stream, heartbeats and work go on.
+        // Hidden in the Hub: polls that only matter on screen pause and chats are not marked read; the
+        // live stream, heartbeats and work go on. Shown again, a window waiting for Node may rejoin.
+        setEmbedState({ hostVisible: message.visible });
         focusManager.setFocused(message.visible ? undefined : false);
+        if (message.visible) window.dispatchEvent(new Event(HOST_SHOWN_EVENT));
       }
     };
     // Links that External and rich text do not draw (Markdown tables, cards' own anchors).
@@ -72,7 +77,7 @@ function Bridge() {
 
   useEffect(() => {
     if (confirmed) postToHost(guestMessage.navigated(currentPath(), title));
-  }, [confirmed, pathname, title]);
+  }, [confirmed, pathname, search, title]);
 
   return null;
 }
@@ -99,7 +104,7 @@ export function EmbedLayer() {
   const { embedded, signedOut } = useEmbed();
   if (!embedded) return null;
   return <>
-    <Bridge />
+    <Suspense fallback={null}><Bridge /></Suspense>
     {signedOut ? <SignedOut /> : null}
   </>;
 }

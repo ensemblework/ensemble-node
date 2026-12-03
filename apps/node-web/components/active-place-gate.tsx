@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
 import { ENSEMBLE_API, ENSEMBLE_APP } from "@/lib/config";
-import { acquirePlace, nextPlaceInput, PLACE_BLOCKED_EVENT, PLACE_HANDOFF_EVENT, placeAsk, placeRefusal, setPlaceAllowed, type PlaceAnswer, type PlaceStatus, type PlaceTrigger } from "@/lib/active-place";
+import { acquirePlace, joinStillCounts, nextPlaceInput, PLACE_BLOCKED_EVENT, PLACE_HANDOFF_EVENT, placeAsk, placeRefusal, setPlaceAllowed, type PlaceAnswer, type PlaceStatus, type PlaceTrigger } from "@/lib/active-place";
 import { embeddedNow, HOST_SHOWN_EVENT, openInEnsemble, pageSeen, reportSignedOut } from "@/lib/embed-client";
 import { loginPath } from "@/lib/next-path";
 import type { Me } from "@/lib/types";
@@ -43,10 +43,13 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     let stop: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let inflight: Promise<void> | null = null;
-    // Which requests this window may make now: lib/active-place.ts `placeAsk`.
+    // Which requests this window may make now: lib/active-place.ts `placeAsk`. `epoch` counts what
+    // happened to the window (hand-off, sign-out, a refusal), so a late answer cannot undo it.
     let status: PlaceStatus = "joining";
+    let epoch = 0;
     const signIn = () => {
       status = "signed-out";
+      epoch += 1;
       clearInterval(timer);
       setPlaceAllowed(false);
       if (embeddedNow()) { reportSignedOut(); return; }
@@ -56,6 +59,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
       if (!live) return;
       setPlaceAllowed(false);
       if (placeRefusal(answer?.code) === "account") { window.location.reload(); return; }
+      epoch += 1;
       if (status !== "handed-off" && status !== "signed-out") status = "waiting";
       setAllowed(false);
       setElsewhere(true);
@@ -63,12 +67,14 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     };
     const check = async (replace?: string) => {
       setBusy(true);
+      const sent = { epoch, replace };
       try {
         const answer = await api<PlaceAnswer>(replace ? "/api/auth/places/continue" : "/api/auth/places", {
           body: { ...nextPlaceInput(), ...(replace ? { replace } : {}) },
         });
         if (!live) return;
         if (!answer.allowed) { block(answer); return; }
+        if (!joinStillCounts(sent, { epoch, status })) return;
         status = "live";
         setPlaceAllowed(true);
         setEntered(true);
@@ -111,6 +117,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
     };
     const onHandOff = () => {
       status = "handed-off";
+      epoch += 1;
       release();
       block({ allowed: false, places: [] });
     };

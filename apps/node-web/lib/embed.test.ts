@@ -106,13 +106,15 @@ test("the pre-hydration script marks an embedded page and paints the Hub's theme
     const store = new Map(Object.entries(saved));
     const dataset: Record<string, string> = { theme: "dark" };
     const self = {};
-    const names = ["location", "window", "sessionStorage", "document"] as const;
+    const addresses: string[] = [];
+    const names = ["location", "window", "sessionStorage", "document", "history"] as const;
     const before = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
     const fake = {
-      location: { search },
+      location: { pathname: "/r/dm", search, hash: "#m-2" },
       window: { self, top: framed ? {} : self },
       sessionStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } },
       document: { documentElement: { dataset } },
+      history: { state: { kept: true }, replaceState: (state: unknown, _title: string, url: string) => { assert.deepEqual(state, { kept: true }); addresses.push(url); } },
     };
     for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, value: fake[name] });
     try {
@@ -124,20 +126,24 @@ test("the pre-hydration script marks an embedded page and paints the Hub's theme
         else Reflect.deleteProperty(globalThis, name);
       });
     }
-    return { dataset, store };
+    return { dataset, store, addresses };
   };
   const first = run("?embed=ensemble&theme=light");
   assert.equal(first.dataset.embed, "ensemble");
   assert.equal(first.dataset.theme, "light", "the first load paints the Hub's mode, no flash");
   assert.equal(first.store.get("node.embed"), "ensemble");
   assert.equal(first.store.get("node.embed.theme"), "light");
+  assert.deepEqual(first.addresses, ["/r/dm#m-2"], "the frame's address loses embed and theme");
+  assert.deepEqual(run("?probe=1&embed=ensemble&theme=dark").addresses, ["/r/dm?probe=1#m-2"], "and keeps Node's own query");
   const later = run("", { saved: { "node.embed": "ensemble", "node.embed.theme": "light" } });
-  assert.equal(later.dataset.theme, "light", "an internal navigation or reload keeps it");
+  assert.equal(later.dataset.theme, "light", "an internal navigation or reload keeps the tab's current mode");
+  assert.deepEqual(later.addresses, [], "nothing to take out");
   assert.equal(run("?embed=ensemble&theme=sepia").dataset.theme, "dark", "an unknown mode changes nothing");
   const standalone = run("?embed=ensemble&theme=light", { framed: false });
   assert.equal(standalone.dataset.embed, undefined, "not framed: the standalone site");
   assert.equal(standalone.dataset.theme, "dark");
   assert.equal(standalone.store.get("node.embed.theme"), undefined);
+  assert.deepEqual(standalone.addresses, [], "the standalone site's address is left alone");
 });
 
 test("the Hub's title names the chat or node where it costs nothing", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acquirePlace, handOffPlace, nextPlaceInput, PLACE_HANDOFF_EVENT, placeAllowed, placeAsk, placeHeaders, placeQuery, placeRefusal, setPlaceAllowed, type PlaceStatus, type PlaceTrigger } from "./active-place";
+import { acquirePlace, handOffPlace, joinStillCounts, nextPlaceInput, PLACE_HANDOFF_EVENT, placeAllowed, placeAsk, placeHeaders, placeQuery, placeRefusal, setPlaceAllowed, type PlaceStatus, type PlaceTrigger } from "./active-place";
 
 test("a Node lease survives reload, duplicate tabs get a new id and requests identify only Node", async () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -96,4 +96,16 @@ test("a live window reloading keeps its place: the waiting window's timer never 
   assert.equal(join("hidden", placeAsk(waiting, "use-here")), true, "Use here takes it");
   assert.equal(holder, "hidden");
   assert.equal(join("frame", placeAsk("handed-off", "seen")), false, "a frame that handed Node to a new window does not take it back by being shown");
+});
+
+test("an answer already on its way cannot undo a hand-off, a sign-out or a replacement", () => {
+  // A heartbeat sent in epoch 3; then Open in a new window (epoch 4) before its allowed answer arrives.
+  assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 4, status: "handed-off" }), false, "the frame stays handed off");
+  assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 4, status: "waiting" }), false, "another window took the place meanwhile");
+  assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 4, status: "signed-out" }), false);
+  assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 3, status: "live" }), true, "an ordinary heartbeat");
+  assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 3, status: "waiting" }), true, "a waiting window that was looked at joins a free place");
+  assert.equal(joinStillCounts({ epoch: 3, replace: "oldest" }, { epoch: 4, status: "handed-off" }), true, "Use here takes the place back");
+  assert.equal(joinStillCounts({ epoch: 3, replace: "oldest" }, { epoch: 4, status: "signed-out" }), false);
+  assert.equal(joinStillCounts({ epoch: 3 }, { epoch: 3, status: "handed-off" }), false);
 });

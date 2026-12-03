@@ -184,6 +184,7 @@ try {
   await node().getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.__initSent), 0, "init has not come yet");
   assert.equal(await node().locator("html").getAttribute("data-theme"), "dark", "no flash of the device's light mode");
+  assert.equal(await frameOf(page).evaluate(() => location.search), "", "the frame's address loses embed and theme");
   // The handshake: hello with where Node is, init from the Hub, then where Node is again.
   await waitFor(() => window.__guest.some(message => message.type === "navigated"), "navigated after init");
   const said = await guest();
@@ -216,6 +217,15 @@ try {
   await node().locator('html[data-theme="light"]').waitFor({ state: "attached" });
   const saved = await node().locator("html").evaluate(() => localStorage.getItem("node.appearance.v1"));
   assert.ok(saved === null || JSON.parse(saved).mode !== "light", "the Hub's mode is not written into node.appearance.v1");
+  // A reload inside the frame paints the current mode (light), not the one in the first address (dark), before init.
+  const initsBefore = await page.evaluate(() => window.__initSent);
+  const navigatedBefore = (await guest()).filter(message => message.type === "navigated").length;
+  await frameOf(page).evaluate(() => location.reload());
+  await node().getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.__initSent), initsBefore, "init has not come yet");
+  assert.equal(await node().locator("html").getAttribute("data-theme"), "light", "the reload keeps the current mode");
+  await page.waitForFunction(count => window.__guest.filter(message => message.type === "navigated").length > count, navigatedBefore, { timeout: 15_000 });
+  assert.equal(state.places.holder !== null, true, "a reload of the live frame keeps the place");
   await shot("embedded-chat-light-1280");
 
   // Links into Ensemble switch the Hub there; a third-party link keeps its new tab.
@@ -305,6 +315,17 @@ try {
   await page.evaluate(() => window.hub("visible", { visible: true }));
   for (let wait = 0; wait < 30 && !state.reads.some(read => read.room === "dm" && read.seq >= 3); wait += 1) await page.waitForTimeout(100);
   assert.ok(state.reads.some(read => read.room === "dm" && read.seq >= 3), "read once the Nodes tab is shown");
+
+  // A blocked window: the frame keeps its place and says nothing beyond what the browser shows.
+  const holderBefore = state.places.holder;
+  await frameOf(page).evaluate(() => { window.__open = window.open; window.open = () => null; });
+  await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();
+  await menu.getByRole("button", { name: "Open in a new window", exact: true }).click();
+  await page.waitForTimeout(1500);
+  assert.equal(await frameScreen.count(), 0, "no hand-off without a window");
+  assert.equal(state.places.holder, holderBefore);
+  await composer.waitFor();
+  await frameOf(page).evaluate(() => { window.open = window.__open; });
 
   // Open in a new window: the frame gives the place to the new window, which opens straight in.
   await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();

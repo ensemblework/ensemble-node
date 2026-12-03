@@ -120,9 +120,16 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
         <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
         {embedded ? <>
           <div className="mx-1 my-1 border-t border-line" />
-          {/* Node moves to its own window: this frame gives up its place first, so the new window opens straight in.
-              A button, not a link: a middle click or "Open in new tab" would skip the hand-off. */}
-          <button type="button" onClick={() => { handOffPlace(); setOpen(false); window.open(standaloneHere(), "_blank", "noopener"); }} className="flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
+          {/* Node moves to its own window: once the window has opened, this frame gives up its place, so the new
+              window opens straight in. A button, not a link: a middle click or "Open in new tab" would skip the
+              hand-off. A blocked window keeps the place here; the browser says it blocked it. */}
+          <button type="button" onClick={() => {
+            setOpen(false);
+            const opened = window.open(standaloneHere(), "_blank");
+            if (!opened) return;
+            opened.opener = null;
+            handOffPlace();
+          }} className="flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
             <SquareArrowOutUpRight size={15} className="shrink-0" aria-hidden />
             <span className="flex-1 truncate">Open in a new window</span>
           </button>

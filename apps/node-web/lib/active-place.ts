@@ -53,6 +53,19 @@ export function placeAsk(status: PlaceStatus, trigger: PlaceTrigger): { replace?
 }
 
 /**
+ * Whether an allowed answer still counts when it arrives. `epoch` counts what happened to this window
+ * (it handed the place on, signed out, or another window took the place); a request remembers the epoch
+ * it was sent in. A takeover (Use here) counts unless the window signed out meanwhile. A plain join or
+ * heartbeat counts only if nothing happened since it was sent: a heartbeat already on its way must not
+ * undo a hand-off or a replacement.
+ */
+export function joinStillCounts(sent: { epoch: number; replace?: string }, now: { epoch: number; status: PlaceStatus }): boolean {
+  if (now.status === "signed-out") return false;
+  if (sent.replace) return true;
+  return sent.epoch === now.epoch && now.status !== "handed-off";
+}
+
+/**
  * What a refusal means for this window. Node is live in one place per account: a refusal because
  * another window holds the place (or took it) shows "open in another window"; an expired lease
  * (a computer that slept) only needs a fresh heartbeat; a changed account reloads.

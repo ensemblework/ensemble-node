@@ -1,12 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ENSEMBLE_LINKS } from "./config";
-import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, themeAsked, toHubPath, withoutEmbed } from "./embed";
+import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, sharedHubPath, SURFACE_COLORS, themeAsked, toHubPath, withoutEmbed } from "./embed";
 import { refHref } from "./entity-text";
 import { linkTarget } from "./text";
 
 const APP = "https://app.example.test";
 const parent = { name: "the Hub's window" };
+
+test("embedded global links open the Hub's shared surfaces without intercepting chats or standalone routes", () => {
+  assert.equal(sharedHubPath("/settings#appearance"), "/settings?tab=nodes#appearance");
+  assert.equal(sharedHubPath("/computers"), "/settings?tab=nodes#computers");
+  assert.equal(sharedHubPath("/routines#routine-a"), "/routines#routine-a");
+  assert.equal(sharedHubPath("/r/abc"), null);
+  assert.equal(sharedHubPath("//evil.test/settings"), null);
+  assert.equal(sharedHubPath("/login"), null);
+});
+
+test("shared-surface colours accept only RGB triplets from the actual host, never arbitrary CSS", () => {
+  const colors = Object.fromEntries(SURFACE_COLORS.map((key) => [key, "16 40 43"]));
+  const message = { source: "ensemble-hub", v: 1, type: "surface-theme", colors };
+  const read = (data: unknown) => readHostMessage({ origin: APP, source: parent, data }, { app: APP, parent });
+  assert.deepEqual(read(message), message);
+  assert.equal(read({ ...message, colors: { ...colors, bg: "url(https://evil.test)" } }), null);
+  assert.equal(read({ ...message, colors: { ...colors, accent: "999 0 0" } }), null);
+  assert.equal(read({ ...message, colors: { bg: "16 40 43" } }), null);
+});
 
 test("the embed flag is the Hub's own query and only counts inside a frame", () => {
   assert.equal(embedAsked("?embed=ensemble"), true);

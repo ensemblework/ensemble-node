@@ -1,14 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ENSEMBLE_APP } from "./config";
-import { EMBED_THEME_KEY, EMBED_VALUE, guestMessage, originOf, plainClick, toHubPath, withoutEmbed, type Attention, type GuestMessage, type ThemeMode } from "./embed";
+import { EMBED_THEME_KEY, EMBED_VALUE, guestMessage, originOf, plainClick, toHubPath, withoutEmbed, type Attention, type GuestMessage, type SurfaceColors, type ThemeMode } from "./embed";
 
 /**
  * Node inside Ensemble's Nodes tab, in the browser (rules in lib/embed.ts). `embedded` comes from
  * `<html data-embed>`, which the pre-hydration script sets; `confirmed` once the Hub answered `init`.
  * Until then links into Ensemble open a new tab, as on the standalone site.
  */
-export type EmbedState = { embedded: boolean; confirmed: boolean; mode: ThemeMode | null; signedOut: boolean; hostVisible: boolean };
-const SERVER: EmbedState = { embedded: false, confirmed: false, mode: null, signedOut: false, hostVisible: true };
+export type EmbedState = { embedded: boolean; confirmed: boolean; sharedSurfaces: boolean; mode: ThemeMode | null; colors: SurfaceColors | null; signedOut: boolean; hostVisible: boolean };
+const SERVER: EmbedState = { embedded: false, confirmed: false, sharedSurfaces: false, mode: null, colors: null, signedOut: false, hostVisible: true };
 /** The Hub showed the Nodes tab again (`visible {visible:true}`): the gate may rejoin a free place. */
 export const HOST_SHOWN_EVENT = "node:host-shown";
 function initial(): EmbedState {
@@ -34,6 +34,7 @@ export function useEmbed(): EmbedState {
   return useSyncExternalStore(subscribe, () => state, () => SERVER);
 }
 export const useEmbedded = () => useSyncExternalStore(subscribe, () => state.embedded, () => false);
+export const useSharedSurfaces = () => useSyncExternalStore(subscribe, () => state.sharedSurfaces, () => false);
 /** Whether the Hub shows the Nodes tab (always true outside the Hub). */
 export const useHostVisible = () => useSyncExternalStore(subscribe, () => state.hostVisible, () => true);
 /** For effects and handlers: no render subscription. */
@@ -88,7 +89,7 @@ export function reportSignedOut() {
 }
 
 /** The current page as the Hub mirrors it (`/r/abc`), without the embed flag. */
-export const currentPath = () => `${window.location.pathname}${withoutEmbed(window.location.search)}`;
+export const currentPath = () => `${window.location.pathname}${withoutEmbed(window.location.search)}${window.location.hash}`;
 
 /** The same page on the standalone site, for Open in a new window. */
 export const standaloneHere = () => `${window.location.origin}${currentPath()}`;

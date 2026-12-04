@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { APPEARANCE_KEY, DEFAULT_APPEARANCE, PALETTES, normaliseAppearance, type Appearance } from "@/lib/appearance";
 import { toastError } from "@/lib/toast";
 import { useEmbed } from "@/lib/embed-client";
+import { usePathname } from "next/navigation";
 
 const AppearanceContext = createContext({ appearance: DEFAULT_APPEARANCE, update: (_patch: Partial<Appearance>) => {}, motion: false });
 
@@ -30,7 +31,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     return () => { light.removeEventListener("change", sync); reduced.removeEventListener("change", sync); window.removeEventListener("storage", storage); };
   }, []);
   // Inside Ensemble, light or dark follows the Hub; it is never saved as this browser's choice.
-  const hostMode = useEmbed().mode;
+  const { mode: hostMode, colors } = useEmbed();
+  const pathname = usePathname();
+  const sharedSurface = pathname === "/settings" || pathname === "/routines";
+  useEffect(() => {
+    if (!colors || !sharedSurface) return;
+    const root = document.documentElement;
+    for (const [key, value] of Object.entries(colors)) root.style.setProperty(`--${key}`, value);
+    return () => { for (const key of Object.keys(colors)) root.style.removeProperty(`--${key}`); };
+  }, [colors, sharedSurface]);
   useEffect(() => {
     if (!ready) return;
     const theme = hostMode ?? (appearance.mode === "system" ? (systemLight ? "light" : "dark") : appearance.mode);

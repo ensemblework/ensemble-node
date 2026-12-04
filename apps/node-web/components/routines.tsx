@@ -8,10 +8,14 @@
  * them; a webhook routine's token is shown once, when it is made or renewed.
  */
 import Link from "next/link";
-import { CalendarClock, Check, ChevronRight, Copy, History, KeyRound, Pencil, Play, Plus, Repeat, Trash2, Webhook, Zap } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, Copy, History, KeyRound, MessageSquare, Pencil, Play, Plus, Repeat, Trash2, Webhook, Zap } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { routines as routinesApi } from "@/lib/api";
 import { ENSEMBLE_API } from "@/lib/config";
+import { ASSISTANT, ASSISTANT_ROUTINES_KEY, assistantDraft, assistantRoutines, combinedRoutines, type AssistantRoutine, type RoutineEntry } from "@/lib/assistant-routines";
+import { useSharedSurfaces, openInEnsemble, postToHost } from "@/lib/embed-client";
+import { guestMessage } from "@/lib/embed";
 import { limitsOf, nodesById, useBootstrap, usePlan, useRoutineActions, useRoutineRuns, useRoutines } from "@/lib/hooks";
 import {
   browserTimeZone,
@@ -130,7 +134,7 @@ export function TokenPanel({ routine, token, onDone }: { routine: Routine; token
 }
 
 /** Pause and resume: a switch named after its routine. */
-function RoutineSwitch({ routine, busy, onToggle }: { routine: Routine; busy: boolean; onToggle: () => void }) {
+function RoutineSwitch({ routine, busy, onToggle }: { routine: Pick<Routine, "title" | "status">; busy: boolean; onToggle: () => void }) {
   const active = routine.status === "active";
   return (
     <button
@@ -205,6 +209,7 @@ function RoutineRuns({ id, routine, onOpen }: { id: string; routine: Routine; on
  * switch and Run now and leaves the rest to the Routines page.
  */
 export function RoutineRow({ routine, boot, compact = false, highlight = false, onEdit, onOpenRun }: { routine: Routine; boot: Bootstrap; compact?: boolean; highlight?: boolean; onEdit?: (routine: Routine) => void; onOpenRun?: (routine: Routine, run: RoutineRun) => void }) {
+  const embedded = useSharedSurfaces();
   const actions = useRoutineActions();
   const [busy, setBusy] = useState<null | "status" | "run" | "delete" | "token">(null);
   const [history, setHistory] = useState(false);
@@ -255,6 +260,10 @@ export function RoutineRow({ routine, boot, compact = false, highlight = false, 
             </h3>
             <RoutineSwitch routine={routine} busy={busy === "status"} onToggle={() => void toggle()} />
           </div>
+          {embedded ? <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+            <NodeAvatar node={boot.nodes.find((node) => node.id === routine.nodeId)} size={18} />
+            {boot.nodes.find((node) => node.id === routine.nodeId)?.name ?? "Unavailable node"}
+          </p> : null}
           <p className="mt-0.5 text-xs text-muted">
             {routine.when}
             {watched ? ` in ${watched}` : ""} · {notifyShort(routine.notify)}
@@ -493,12 +502,12 @@ const TEMPLATE_EXAMPLE = `{
 
 const TIMED: ReadonlySet<SchedulePreset> = new Set(["daily", "weekdays", "weekly", "monthly"]);
 
-function ScheduleFields({ formId, draft, set, problems }: { formId: string; draft: RoutineDraft; set: (patch: Partial<RoutineDraft>) => void; problems: Partial<Record<DraftField, string>> }) {
+function ScheduleFields({ formId, draft, set, problems, accountZone }: { formId: string; draft: RoutineDraft; set: (patch: Partial<RoutineDraft>) => void; problems: Partial<Record<DraftField, string>>; accountZone?: string }) {
   const schedule = draft.schedule;
   const change = (patch: Partial<Schedule>) => set({ schedule: { ...schedule, ...patch } });
   const number = (text: string) => (text === "" ? Number.NaN : Number(text));
   const cron = scheduleCron(schedule);
-  const words = scheduleText(schedule, draft.timezone);
+  const words = scheduleText(schedule, accountZone ?? draft.timezone);
   const note = scheduleNote(schedule);
   return (
     <div className="space-y-3 rounded-xl bg-ink/[.035] p-3">
@@ -559,7 +568,7 @@ function ScheduleFields({ formId, draft, set, problems }: { formId: string; draf
         </p>
       ) : null}
       {note ? <p className="text-xs text-muted">{note}</p> : null}
-      <TimeZoneField id={`${formId}-timezone`} value={draft.timezone} onChange={(timezone) => set({ timezone })} error={problems.timezone} />
+      {accountZone ? <p className="text-xs text-muted">Time zone: {accountZone}. Follows your Ensemble account.</p> : <TimeZoneField id={`${formId}-timezone`} value={draft.timezone} onChange={(timezone) => set({ timezone })} error={problems.timezone} />}
     </div>
   );
 }
@@ -614,14 +623,17 @@ const ORDER: readonly DraftField[] = ["title", "nodeId", "instruction", "templat
  * routine watches tasks or pages; a webhook routine's token shows once, after it is saved. A routine's
  * node cannot change; `lockNode` keeps a new one on the node it was opened for.
  */
-export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, onCancel }: { boot: Bootstrap; routine?: Routine; nodeId?: string; lockNode?: boolean; onDone: (routine: Routine) => void; onCancel: () => void }) {
+export function RoutineForm({ boot, routine, assistant, nodeId, lockNode = false, timezone, onDone, onCancel }: { boot: Bootstrap; routine?: Routine; assistant?: AssistantRoutine; nodeId?: string; lockNode?: boolean; timezone?: string; onDone: (routine: Routine | AssistantRoutine) => void; onCancel: () => void }) {
   const actions = useRoutineActions();
+  const client = useQueryClient();
+  const embedded = useSharedSurfaces();
   const me = boot.me.id;
   const formId = useId().replace(/:/g, "");
   const [initial] = useState<RoutineDraft>(() => {
     if (routine) return draftOf(routine, me);
-    const id = nodeId ?? boot.nodes[0]?.id ?? "";
-    return newDraft(id, browserTimeZone(), reportRooms(boot.rooms, id, me)[0]?.id ?? "");
+    if (assistant) return assistantDraft(assistant);
+    const id = nodeId ?? (embedded ? ASSISTANT : boot.nodes[0]?.id ?? "");
+    return newDraft(id, timezone ?? browserTimeZone(), reportRooms(boot.rooms, id, me)[0]?.id ?? "");
   });
   const [draft, setDraft] = useState(initial);
   const [tried, setTried] = useState(false);
@@ -629,7 +641,9 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<{ routine: Routine; token: string } | null>(null);
   const set = (patch: Partial<RoutineDraft>) => setDraft((current) => ({ ...current, ...patch }));
-  const all = draftProblems(draft);
+  const forAssistant = draft.nodeId === ASSISTANT;
+  const checked = forAssistant ? { ...draft, what: "instruction" as const, trigger: "schedule" as const } : draft;
+  const all = draftProblems(checked, forAssistant ? 100_000 : 4000);
   // Problems show once Save was pressed; a plan's JSON and a cron as they are typed.
   const problems: Partial<Record<DraftField, string>> = tried
     ? all
@@ -640,7 +654,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
   const node: NodeFull | undefined = boot.nodes.find((row) => row.id === draft.nodeId);
   const rooms = reportRooms(boot.rooms, draft.nodeId, me);
   const roomOptions = draft.roomId && !rooms.some((row) => row.id === draft.roomId) ? [{ id: draft.roomId, title: boot.rooms.find((row) => row.id === draft.roomId)?.title ?? "Where it reports now", chat: false }, ...rooms] : rooms;
-  const fixedNode = Boolean(routine) || lockNode;
+  const fixedNode = Boolean(routine || assistant) || lockNode;
 
   if (made) return <TokenPanel routine={made.routine} token={made.token} onDone={() => onDone(made.routine)} />;
 
@@ -655,7 +669,11 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
     }
     setBusy(true);
     try {
-      if (routine) {
+      if (forAssistant) {
+        const result = assistant ? await assistantRoutines.update(assistant, draft) : await assistantRoutines.create(draft);
+        await client.invalidateQueries({ queryKey: ASSISTANT_ROUTINES_KEY });
+        onDone(result.routine);
+      } else if (routine) {
         let saved = await routinesApi.update(routine.id, patchBody(draft, initial));
         actions.saved(saved);
         // Now a webhook routine without a token: make one, and show it once.
@@ -688,7 +706,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
   return (
     <form
       noValidate
-      aria-label={routine ? `Edit ${routine.title}` : "New routine"}
+      aria-label={routine || assistant ? `Edit ${routine?.title ?? assistant?.title}` : "New routine"}
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -701,10 +719,10 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
 
       {fixedNode ? (
         <div className="space-y-1.5">
-          <span className="block text-sm font-medium">Node</span>
+          <span className="block text-sm font-medium">{embedded ? "Assigned to" : "Node"}</span>
           <span className="flex items-center gap-2 text-sm">
             {node ? <NodeAvatar node={node} size={22} /> : null}
-            {node ? (
+            {forAssistant ? "Ensemble assistant" : node ? (
               <>
                 {node.name} <span className="font-mono text-xs text-muted">@{node.slug}</span>
               </>
@@ -714,14 +732,15 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
           </span>
         </div>
       ) : (
-        <Field label="Node" error={problems.nodeId} hint="The node that does it: one of your nodes, never a helper.">
+        <Field label={embedded ? "Assigned to" : "Node"} error={problems.nodeId}>
           <select
             id={`${formId}-nodeId`}
-            aria-label="Node"
+            aria-label={embedded ? "Assigned to" : "Node"}
             value={draft.nodeId}
             onChange={(event) => set({ nodeId: event.target.value, roomId: reportRooms(boot.rooms, event.target.value, me)[0]?.id ?? "" })}
             className={`${SELECT} w-full`}
           >
+            {embedded ? <option value={ASSISTANT}>Ensemble assistant</option> : null}
             {boot.nodes.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name} (@{row.slug})
@@ -731,7 +750,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
         </Field>
       )}
 
-      <Field label="Reports in" hint="Only where you read alone: the node's chat, or one of your crews it is in.">
+      {forAssistant ? null : <Field label="Reports in" hint="Only where you read alone: the node's chat, or one of your crews it is in.">
         <select aria-label="Reports in" value={draft.roomId} onChange={(event) => set({ roomId: event.target.value })} className={`${SELECT} w-full`} disabled={!roomOptions.length}>
           {roomOptions.length ? null : <option value="">{node ? `${node.name}'s chat` : "The node's chat"}</option>}
           {roomOptions.map((row) => (
@@ -740,10 +759,10 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
             </option>
           ))}
         </select>
-      </Field>
+      </Field>}
 
-      <Field label="What it does" group error={draft.what === "instruction" ? problems.instruction : problems.template}>
-        <Segmented
+      <Field label="What it does" group error={forAssistant || draft.what === "instruction" ? problems.instruction : problems.template}>
+        {forAssistant ? null : <Segmented
           label="What it does"
           size="sm"
           value={draft.what}
@@ -752,9 +771,9 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
             { id: "instruction", label: "Instruction" },
             { id: "plan", label: "Saved plan (advanced)" },
           ]}
-        />
-        {draft.what === "instruction" ? (
-          <Textarea id={`${formId}-instruction`} aria-label="Instruction" rows={4} maxLength={4000} value={draft.instruction} onChange={(event) => set({ instruction: event.target.value })} placeholder="Summarise what changed on my board since yesterday, and what is due this week." />
+        />}
+        {forAssistant || draft.what === "instruction" ? (
+          <Textarea id={`${formId}-instruction`} aria-label="Instruction" rows={4} maxLength={forAssistant ? 100_000 : 4000} value={draft.instruction} onChange={(event) => set({ instruction: event.target.value })} placeholder="Summarise what changed on my board since yesterday, and what is due this week." />
         ) : (
           <>
             <Textarea id={`${formId}-template`} aria-label="Saved plan (JSON)" rows={10} spellCheck={false} className="font-mono text-xs" value={draft.template} onChange={(event) => set({ template: event.target.value })} placeholder={TEMPLATE_EXAMPLE} />
@@ -764,7 +783,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
       </Field>
 
       <Field label="When" group>
-        <Segmented
+        {forAssistant ? null : <Segmented
           label="When"
           size="sm"
           value={draft.trigger}
@@ -774,9 +793,9 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
             { id: "event", label: "Event" },
             { id: "webhook", label: "Webhook" },
           ]}
-        />
-        {draft.trigger === "schedule" ? (
-          <ScheduleFields formId={formId} draft={draft} set={set} problems={problems} />
+        />}
+        {forAssistant || draft.trigger === "schedule" ? (
+          <ScheduleFields formId={formId} draft={draft} set={set} problems={problems} accountZone={forAssistant ? timezone ?? assistant?.timezone ?? browserTimeZone() : undefined} />
         ) : draft.trigger === "event" ? (
           <EventFields formId={formId} draft={draft} set={set} problems={problems} />
         ) : (
@@ -793,7 +812,7 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
         )}
       </Field>
 
-      <Field label="Tell me" group>
+      {forAssistant ? <p className="text-xs text-muted">Each run uses your assistant&apos;s model and connected apps. Results stay in its conversation and the notification bell.</p> : <Field label="Tell me" group>
         <div className="flex flex-col gap-2">
           {NOTIFY.map((row) => (
             <label key={row.id} className="flex items-start gap-2 text-sm">
@@ -804,12 +823,12 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
             </label>
           ))}
         </div>
-      </Field>
+      </Field>}
 
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" busy={busy}>
-          {routine ? "Save changes" : "Create routine"}
+          {routine || assistant ? "Save changes" : "Create routine"}
         </Button>
         <Button type="button" tone="quiet" onClick={onCancel} disabled={busy}>
           Cancel
@@ -822,19 +841,74 @@ export function RoutineForm({ boot, routine, nodeId, lockNode = false, onDone, o
 // ---------------------------------------------------------------------------------------------
 // The page and a node's settings
 
+function AssistantRoutineRow({ routine, enabled, highlight, onEdit }: { routine: AssistantRoutine; enabled: boolean; highlight: boolean; onEdit: () => void }) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const act = async (name: string, work: () => Promise<unknown>) => {
+    setBusy(name);
+    try {
+      await work();
+      await client.invalidateQueries({ queryKey: ASSISTANT_ROUTINES_KEY });
+    } catch (error) {
+      toastError(error);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const running = routine.lastStatus === "running" || busy === "run";
+  return <article id={`routine-${routine.id}`} className={`scroll-mt-6 rounded-2xl border bg-panel p-3.5 ${highlight ? "border-accent" : "border-line"}`}>
+    <div className="flex items-start gap-2.5">
+      <CalendarClock size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 break-words text-sm font-semibold">{routine.title}</h3>
+          <RoutineSwitch routine={routine} busy={busy === "status"} onToggle={() => void act("status", () => assistantRoutines.status(routine, routine.status === "active" ? "paused" : "active"))} />
+        </div>
+        <p className="mt-1 text-xs text-muted">Ensemble assistant</p>
+        <p className="mt-0.5 text-xs text-muted">{routine.when} · {routine.timezone}</p>
+        <p className="mt-1 text-xs text-muted">{!enabled ? "Assistant routines are off" : routine.status === "paused" ? "Paused" : routine.nextRunAt ? `Next run ${untilText(routine.nextRunAt)}` : "No scheduled run"}</p>
+        <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm text-muted">{routine.instruction}</p>
+        {running ? <p role="status" className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner className="size-3" /> Running now</p> : routine.lastRunAt ? <div className="mt-2 text-xs text-muted">
+          <p>Last run {pastText(routine.lastRunAt)}{routine.lastStatus === "failed" ? " · did not finish" : ""}</p>
+          {routine.lastSummary ? <p className="mt-1 line-clamp-2">{routine.lastSummary}</p> : null}
+        </div> : null}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <Button size="sm" tone="ghost" busy={busy === "run"} disabled={!enabled || running} onClick={() => void act("run", async () => {
+            const result = await assistantRoutines.run(routine.id);
+            client.setQueryData<{ routines: AssistantRoutine[] }>(ASSISTANT_ROUTINES_KEY, (old) => old ? { ...old, routines: old.routines.map((row) => row.id === routine.id ? result.routine : row) } : old);
+          })}><Play size={13} aria-hidden /> Run now</Button>
+          <Button size="sm" tone="ghost" onClick={onEdit}><Pencil size={13} aria-hidden /> Edit</Button>
+          {routine.conversationId ? <Button size="sm" tone="ghost" onClick={() => postToHost(guestMessage.assistantConversation(routine.conversationId!))}><MessageSquare size={13} aria-hidden /> Conversation</Button> : null}
+          <Button size="sm" tone="quiet" busy={busy === "delete"} onClick={() => {
+            if (confirm(`Delete “${routine.title}” and its assistant conversation?`)) void act("delete", () => assistantRoutines.remove(routine.id));
+          }}><Trash2 size={13} aria-hidden /> Delete</Button>
+        </div>
+      </div>
+    </div>
+  </article>;
+}
+
 /** The Routines page: every routine, grouped by node, the form in a drawer and a run's card in another. */
 export function RoutinesView() {
   const boot = useBootstrap();
   const list = useRoutines();
-  const [form, setForm] = useState<{ routine?: Routine } | null>(null);
+  const embedded = useSharedSurfaces();
+  const assistant = useQuery({
+    queryKey: ASSISTANT_ROUTINES_KEY,
+    queryFn: assistantRoutines.list,
+    enabled: embedded,
+    refetchInterval: (query) => query.state.data?.routines.some((row) => row.lastStatus === "running") ? 5000 : 60_000,
+  });
+  const [form, setForm] = useState<{ entry?: RoutineEntry } | null>(null);
   const [opened, setOpened] = useState<{ routine: Routine; run: RoutineRun } | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const ready = Boolean(list.data);
+  const ready = Boolean(list.data) && (!embedded || Boolean(assistant.data));
   // `#routine-<id>` (a card's routine chip, a node's settings) opens the page at that routine.
   useEffect(() => {
     if (!ready) return;
     const show = () => {
-      const id = window.location.hash.startsWith("#routine-") ? window.location.hash.slice("#routine-".length) : null;
+      const requested = new URLSearchParams(window.location.search).get("routine");
+      const id = window.location.hash.startsWith("#routine-") ? window.location.hash.slice("#routine-".length) : assistant.data?.routines.find((row) => row.id === requested || row.builtInKey === requested)?.id ?? requested;
       const element = id ? document.getElementById(`routine-${id}`) : null;
       if (!id || !element) return;
       element.scrollIntoView({ block: "center" });
@@ -844,7 +918,7 @@ export function RoutinesView() {
     show();
     window.addEventListener("hashchange", show);
     return () => window.removeEventListener("hashchange", show);
-  }, [ready]);
+  }, [ready, assistant.data]);
   if (!boot.data) {
     return (
       <div className="flex h-full items-center justify-center text-muted">
@@ -854,7 +928,8 @@ export function RoutinesView() {
   }
   const data = boot.data;
   const groups = routinesByNode(list.data ?? [], data.nodes);
-  const canMake = data.nodes.length > 0;
+  const entries = combinedRoutines(list.data ?? [], embedded ? assistant.data?.routines ?? [] : []);
+  const canMake = (embedded && Boolean(assistant.data)) || data.nodes.length > 0;
   return (
     <div className="scroll-thin h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-8">
@@ -867,20 +942,22 @@ export function RoutinesView() {
               </Button>
             ) : null}
           </div>
-          <p className="text-sm text-muted">Work your nodes do on their own: on a schedule, when something changes in Ensemble, or when a webhook calls. Each run reports by its routine&apos;s rule.</p>
+          <p className="text-sm text-muted">{embedded ? "Recurring work, assigned to your assistant or a node." : "Work your nodes do on their own: on a schedule, when something changes in Ensemble, or when a webhook calls. Each run reports by its routine's rule."}</p>
         </div>
 
-        {list.isLoading ? (
+        {embedded && assistant.data?.enabled === false ? <Notice tone="warn">Assistant routines are off. Node routines keep their own schedules. <button type="button" className="link-quiet" onClick={() => openInEnsemble("/settings?tab=notifications#routines")}>Manage in Settings</button></Notice> : null}
+        {embedded && assistant.error ? <Notice tone="error">Assistant routines did not load: {assistant.error.message} <button type="button" className="link-quiet" onClick={() => void assistant.refetch()}>Try again</button></Notice> : null}
+        {list.error ? <Notice tone="error">Node routines did not load: {list.error.message} <button type="button" className="link-quiet" onClick={() => void list.refetch()}>Try again</button></Notice> : null}
+        {list.isLoading || (embedded && assistant.isLoading) ? (
           <div className="flex justify-center py-10 text-muted">
             <Spinner />
           </div>
-        ) : list.error ? (
-          <Notice tone="error">
-            {list.error.message}{" "}
-            <button type="button" className="font-medium underline" onClick={() => void list.refetch()}>
-              Try again
-            </button>
-          </Notice>
+        ) : embedded && entries.length ? (
+          <ul className="space-y-3" aria-label="Routines">
+            {entries.map((entry) => <li key={`${entry.kind}:${entry.routine.id}`}>
+              {entry.kind === "assistant" ? <AssistantRoutineRow routine={entry.routine} enabled={assistant.data?.enabled !== false} highlight={highlight === entry.routine.id} onEdit={() => setForm({ entry })} /> : <RoutineRow routine={entry.routine} boot={data} highlight={highlight === entry.routine.id} onEdit={() => setForm({ entry })} onOpenRun={(routine, run) => setOpened({ routine, run })} />}
+            </li>)}
+          </ul>
         ) : groups.length ? (
           groups.map((group) => (
             <section key={group.nodeId} aria-label={group.node ? `${group.node.name}'s routines` : "Other routines"} className="space-y-2">
@@ -892,13 +969,13 @@ export function RoutinesView() {
               <ul className="space-y-2">
                 {group.routines.map((routine) => (
                   <li key={routine.id}>
-                    <RoutineRow routine={routine} boot={data} highlight={highlight === routine.id} onEdit={(row) => setForm({ routine: row })} onOpenRun={(row, run) => setOpened({ routine: row, run })} />
+                    <RoutineRow routine={routine} boot={data} highlight={highlight === routine.id} onEdit={(row) => setForm({ entry: { kind: "node", routine: row } })} onOpenRun={(row, run) => setOpened({ routine: row, run })} />
                   </li>
                 ))}
               </ul>
             </section>
           ))
-        ) : (
+        ) : list.error || (embedded && assistant.error) ? null : (
           <div className="rounded-2xl border border-dashed border-line px-5 py-10 text-center">
             <Repeat size={26} className="mx-auto text-muted" aria-hidden />
             <h2 className="mt-3 font-semibold">No routines yet</h2>
@@ -920,8 +997,8 @@ export function RoutinesView() {
         )}
       </div>
 
-      <Drawer open={Boolean(form)} onClose={() => setForm(null)} title={form?.routine ? "Edit routine" : "New routine"}>
-        {form ? <RoutineForm key={form.routine?.id ?? "new"} boot={data} routine={form.routine} onDone={() => setForm(null)} onCancel={() => setForm(null)} /> : null}
+      <Drawer open={Boolean(form)} onClose={() => setForm(null)} title={form?.entry ? "Edit routine" : "New routine"}>
+        {form ? <RoutineForm key={form.entry?.routine.id ?? "new"} boot={data} routine={form.entry?.kind === "node" ? form.entry.routine : undefined} assistant={form.entry?.kind === "assistant" ? form.entry.routine : undefined} nodeId={embedded && !assistant.data ? data.nodes[0]?.id : undefined} timezone={assistant.data?.timezone} onDone={() => setForm(null)} onCancel={() => setForm(null)} /> : null}
       </Drawer>
       <Drawer open={Boolean(opened)} onClose={() => setOpened(null)} title={opened ? opened.routine.title : "Run"}>
         {opened ? <RunCardView boot={data} routine={opened.routine} run={opened.run} /> : null}

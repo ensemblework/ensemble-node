@@ -81,6 +81,8 @@ The cost is coupling: Node's backend ships with Ensemble's releases and must fol
 
 **Inside Ensemble.** The Hub loads `<path>?embed=ensemble&theme=<light|dark>` in a frame and the two talk only through `postMessage` (contract v1, rules in `lib/embed.ts`, the browser side in `lib/embed-client.ts` and `components/embed-bridge.tsx`). Node remembers the flag for the tab in `sessionStorage['node.embed']` and is embedded when it is set and the page is framed. A pre-hydration script marks `<html data-embed>` so Ensemble's chrome never flashes, and paints the address's `theme` (kept for the tab as `node.embed.theme`), so the first load is already in the Hub's mode before `init`. It then takes `embed` and `theme` out of the frame's address (`history.replaceState`), so a reload inside the frame paints the tab's current mode, which `theme` messages keep up to date. Node's own addresses (what it reports, Open in a new window) never carry `embed` or `theme`. Every message names its source and version and goes only to `NEXT_PUBLIC_ENSEMBLE_APP`'s exact origin; Node reads only messages from that origin and from its parent window.
 
+The Hub reuses that one frame for chats, `/settings?tab=nodes` and `/routines`. The last two show only their content, without the chat sidebar. Embedded global settings and routines links go to the corresponding Hub surface (`sharedHubPath`); standalone links stay in Node. Embedded routines combine `/api/node/routines` and `/api/routines` in one list, with one assignee-aware form (`lib/assistant-routines.ts`, `components/routines.tsx`). The two stores and execution paths stay separate.
+
 | Node → Ensemble | When |
 | --- | --- |
 | `hello {path}` | on load, again every 1.5 seconds until `init` (up to seven times) |
@@ -88,11 +90,13 @@ The cost is coupling: Node's backend ships with Ensemble's releases and must fol
 | `open {path}` | a plain click on a link to Ensemble's origin, as a Hub-relative path |
 | `attention {needsYou, working, unread}` | when the counts the chat list shows change |
 | `signed-out {}` | once, on a 401 |
+| `assistant-conversation {id}` | opens an assistant routine's conversation in the Hub's dock |
 
 | Ensemble → Node | Node does |
 | --- | --- |
-| `init {mode}` | confirms embedded mode, applies light or dark |
+| `init {mode, sharedSurfaces?}` | confirms embedded mode, applies light or dark; `sharedSurfaces: true` enables the integrated settings and routines navigation, so hosts without it retain their own Node menus |
 | `theme {mode}` | applies it, never saving it in `node.appearance.v1` (only the tab's `node.embed.theme`, for reloads) |
+| `surface-theme {colors}` | RGB triplets for the shared Settings and Routines surfaces; applied only there, without saving over Node's chat appearance |
 | `navigate {path}` | goes there with `router.replace` when it is one of Node's own pages (never `/login`): the Hub has already added the history entry. Applied even while hidden (the Hub does not send it then) |
 | `visible {visible}` | hidden, polls that only matter on screen pause (TanStack Query's focus) and chats are not marked read (the frame's own document stays "visible" there); the live stream, heartbeats and work go on. Shown, a waiting window may rejoin a free place |
 

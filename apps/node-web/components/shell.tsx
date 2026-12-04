@@ -14,7 +14,7 @@ import { messagePreview, previewIsFiles } from "@/lib/chat";
 import { recentConversations, roomKindName, waitingRooms, type ConversationFilter } from "@/lib/conversations";
 import { toastError } from "@/lib/toast";
 import { attentionCounts } from "@/lib/embed";
-import { embeddedNow, reportSignedOut, standaloneHere, useEmbedded, useHostAttention } from "@/lib/embed-client";
+import { embeddedNow, reportSignedOut, standaloneHere, useEmbedded, useHostAttention, useSharedSurfaces } from "@/lib/embed-client";
 import { handOffPlace } from "@/lib/active-place";
 import { ago } from "@/lib/text";
 import { nodeIsResting } from "@/lib/node-life";
@@ -97,6 +97,7 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
   const pathname = usePathname();
   // Inside Ensemble the account is Ensemble's: the menu keeps Node's own places and offers its own window.
   const embedded = useEmbedded();
+  const sharedSurfaces = useSharedSurfaces();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -111,13 +112,15 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
     <div ref={ref} className="relative shrink-0 p-2" onKeyDown={event => { if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
       {open ? <nav id={id} aria-label="Workspace" className={`popover-in scroll-thin absolute bottom-full left-2 z-40 mb-1.5 max-h-[65dvh] overflow-y-auto overscroll-contain rounded-xl bg-panel p-1 shadow-pop ${compact ? "w-56" : "right-2"}`}>
         {embedded ? null : <div className="truncate px-2 pb-1 pt-1.5 text-[11px] text-faint">{boot.me.email}</div>}
-        <NavLink href="/routines" icon={Repeat} label="Routines" active={pathname === "/routines"} onNavigate={navigate} />
+        {sharedSurfaces ? null : <NavLink href="/routines" icon={Repeat} label="Routines" active={pathname === "/routines"} onNavigate={navigate} />}
         <NavLink href="/sessions" icon={SquareTerminal} label="Sessions" active={pathname === "/sessions"} onNavigate={navigate} />
         <NavLink href="/requests" icon={Inbox} label="Invites" badge={boot.invites?.length ?? 0} active={pathname === "/requests"} onNavigate={navigate} />
         <NavLink href="/connections" icon={Plug} label="Connections" active={pathname === "/connections"} onNavigate={navigate} />
         <div className="mx-1 my-1 border-t border-line" />
-        <NavLink href="/settings#appearance" icon={Palette} label="Appearance" active={false} onNavigate={navigate} />
-        <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
+        {sharedSurfaces ? null : <>
+          <NavLink href="/settings#appearance" icon={Palette} label="Appearance" active={false} onNavigate={navigate} />
+          <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
+        </>}
         {embedded ? <>
           <div className="mx-1 my-1 border-t border-line" />
           {/* Node moves to its own window: once the window has opened, this frame gives up its place, so the new
@@ -135,9 +138,9 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
           </button>
         </> : null}
       </nav> : null}
-      <button ref={trigger} type="button" aria-label={embedded ? "Node settings menu" : "Workspace menu"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)} className={`relative flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg transition-colors duration-100 hover:bg-raised/70 ${open ? "bg-raised/70" : ""} ${compact ? "justify-center" : "px-2"}`}>
-        {embedded ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised text-muted" aria-hidden><Settings size={15} /></span> : <PersonAvatar name={boot.me.name || boot.me.email} size={28} />}
-        {!compact ? <><span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{embedded ? "Node settings" : boot.me.name || boot.me.email}</span><Ellipsis size={16} className="shrink-0 text-faint" aria-hidden /></> : null}
+      <button ref={trigger} type="button" aria-label={embedded ? sharedSurfaces ? "Node menu" : "Node settings menu" : "Workspace menu"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)} className={`relative flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg transition-colors duration-100 hover:bg-raised/70 ${open ? "bg-raised/70" : ""} ${compact ? "justify-center" : "px-2"}`}>
+        {embedded ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised text-muted" aria-hidden>{sharedSurfaces ? <Ellipsis size={15} /> : <Settings size={15} />}</span> : <PersonAvatar name={boot.me.name || boot.me.email} size={28} />}
+        {!compact ? <><span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{embedded ? sharedSurfaces ? "More" : "Node settings" : boot.me.name || boot.me.email}</span><Ellipsis size={16} className="shrink-0 text-faint" aria-hidden /></> : null}
         {boot.invites?.length || waiting ? <span className="absolute left-7 top-1.5 size-2 rounded-full bg-accent ring-2 ring-sidebar" aria-hidden /> : null}
       </button>
     </div>
@@ -207,6 +210,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const me = useMe();
   const placeAccess = usePlaceAccess();
+  const sharedSurfaces = useSharedSurfaces();
+  const sharedSurface = sharedSurfaces && (pathname === "/settings" || pathname === "/routines");
   const signedIn = Boolean(me.data) && placeAccess;
   const boot = useBootstrap(signedIn);
   const activity = useActivity(placeAccess);
@@ -308,13 +313,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <FileWorkspaceProvider key={boot.data.me.id} accountId={boot.data.me.id} roomId={pathname.startsWith("/r/") ? pathname.split("/")[2] ?? null : null} onAutoCollapse={setAutoCollapsed}>
     <div ref={frame} data-needs-you={waitingIn.size > 0} className="chat-shell flex overflow-hidden" style={{ height: "var(--node-viewport-height, 100dvh)" }}>
       <a href="#main-content" className="skip-link">Skip to conversation</a>
-      <SidebarFrame collapsed={collapsed || autoCollapsed} width={width} onWidth={setWidth}>
+      {sharedSurface ? null : <SidebarFrame collapsed={collapsed || autoCollapsed} width={width} onWidth={setWidth}>
         <Sidebar boot={boot.data} compact={collapsed || autoCollapsed} onCollapse={() => { if (autoCollapsed) { setAutoCollapsed(false); if (collapsed) toggleCollapsed(); } else toggleCollapsed(); }} onSearch={openSearch} waiting={waitingIn} runs={activity.data?.runs} />
-      </SidebarFrame>
+      </SidebarFrame>}
       <Drawer open={menu} onClose={() => setMenu(false)} title="Chats" side="left"><Sidebar boot={boot.data} onNavigate={() => setMenu(false)} onSearch={openSearch} waiting={waitingIn} runs={activity.data?.runs} /></Drawer>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={`${pathname.startsWith("/r/") ? "hidden" : "flex"} h-12 shrink-0 items-center justify-between border-b border-line px-2 md:hidden`}>
+        <div className={`${pathname.startsWith("/r/") || sharedSurface ? "hidden" : "flex"} h-12 shrink-0 items-center justify-between border-b border-line px-2 md:hidden`}>
           <IconButton label="Menu" onClick={() => setMenu(true)} className="relative">
             <Menu size={18} />
             {waitingIn.size ? <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-warn" /> : boot.data.invites?.length ? <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" /> : null}

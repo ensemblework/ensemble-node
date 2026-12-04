@@ -18,6 +18,8 @@ export const HOST_SOURCE = "ensemble-hub";
 export const BRIDGE_VERSION = 1;
 
 export type ThemeMode = "light" | "dark";
+export const SURFACE_COLORS = ["bg", "sidebar", "panel", "raised", "bubble", "line", "ink", "muted", "faint", "accent", "accent-ink"] as const;
+export type SurfaceColors = Record<typeof SURFACE_COLORS[number], string>;
 export type Attention = { needsYou: number; working: number; unread: number };
 
 type Guest<T extends string, P = object> = { source: typeof GUEST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
@@ -26,13 +28,15 @@ export type GuestMessage =
   | Guest<"navigated", { path: string; title?: string }>
   | Guest<"open", { path: string }>
   | Guest<"attention", Attention>
+  | Guest<"assistant-conversation", { id: string }>
   | Guest<"signed-out">;
 
 type Host<T extends string, P = object> = { source: typeof HOST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
 export type HostMessage =
-  | Host<"init", { mode: ThemeMode }>
+  | Host<"init", { mode: ThemeMode; sharedSurfaces?: boolean }>
   | Host<"theme", { mode: ThemeMode }>
   | Host<"navigate", { path: string }>
+  | Host<"surface-theme", { colors: SurfaceColors }>
   | Host<"visible", { visible: boolean }>;
 
 const head = { source: GUEST_SOURCE, v: BRIDGE_VERSION } as const;
@@ -45,7 +49,20 @@ export const guestMessage = {
   open: (path: string): GuestMessage => ({ ...head, type: "open", path }),
   attention: (value: Attention): GuestMessage => ({ ...head, type: "attention", needsYou: count(value.needsYou), working: count(value.working), unread: count(value.unread) }),
   signedOut: (): GuestMessage => ({ ...head, type: "signed-out" }),
+  assistantConversation: (id: string): GuestMessage => ({ ...head, type: "assistant-conversation", id }),
 };
+
+/** Global surfaces belong to the Hub only while Node is embedded. */
+export function sharedHubPath(path: string): string | null {
+  if (!isNodeAppPath(path)) return null;
+  const url = new URL(path, "https://node.invalid");
+  if (url.pathname === "/routines") return `/routines${url.search}${url.hash}`;
+  if (url.pathname === "/settings" || url.pathname === "/computers") {
+    url.searchParams.set("tab", "nodes");
+    return `/settings${url.search}${url.pathname === "/computers" ? "#computers" : url.hash}`;
+  }
+  return null;
+}
 
 /** An address's origin (`https://app.ensemblework.com`), or null when it is not an http(s) URL. */
 export function originOf(value: string | null | undefined): string | null {
@@ -128,12 +145,19 @@ export function readHostMessage(event: { origin: string; source: unknown; data: 
   const message = { source: HOST_SOURCE, v: BRIDGE_VERSION } as const;
   switch (row.type) {
     case "init":
+      return row.mode === "light" || row.mode === "dark" ? { ...message, type: "init", mode: row.mode, ...(row.sharedSurfaces === true ? { sharedSurfaces: true } : {}) } : null;
     case "theme":
       return row.mode === "light" || row.mode === "dark" ? { ...message, type: row.type, mode: row.mode } : null;
     case "navigate":
       return typeof row.path === "string" ? { ...message, type: "navigate", path: row.path } : null;
     case "visible":
       return typeof row.visible === "boolean" ? { ...message, type: "visible", visible: row.visible } : null;
+    case "surface-theme": {
+      if (!row.colors || typeof row.colors !== "object") return null;
+      const colors = row.colors as Record<string, unknown>;
+      if (!SURFACE_COLORS.every((key) => typeof colors[key] === "string" && /^\d{1,3} \d{1,3} \d{1,3}$/.test(colors[key]) && colors[key].split(" ").every((part) => Number(part) <= 255))) return null;
+      return { ...message, type: "surface-theme", colors: Object.fromEntries(SURFACE_COLORS.map((key) => [key, colors[key]])) as SurfaceColors };
+    }
     default:
       return null;
   }

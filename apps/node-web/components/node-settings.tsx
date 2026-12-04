@@ -13,6 +13,7 @@ import { handleProblem, refusedField } from "@/lib/crew";
 import { keys, useBootstrap, useDevices, useNodeCaptures, useOwnerSettings } from "@/lib/hooks";
 import { runProfileFor, runProfileLine } from "@/lib/owner-settings";
 import { toast, toastError } from "@/lib/toast";
+import { useSharedSurfaces } from "@/lib/embed-client";
 import type { Avatar, NodeFull } from "@/lib/types";
 import { ModelPicker } from "./model-picker";
 import { HandleInput } from "./handle-input";
@@ -104,6 +105,7 @@ const HELPER_COUNTS = [1, 2, 4, 6, 8, 12, 16];
  * pausing it, exporting its chat and deleting it.
  */
 export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: () => void }) {
+  const embedded = useSharedSurfaces();
   const client = useQueryClient();
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("profile");
   const router = useRouter();
@@ -191,7 +193,7 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
 
       <div className="scroll-thin sticky -top-4 z-10 -mx-4 overflow-x-auto bg-sidebar px-4 py-2 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]" role="tablist" aria-label={`${node.name}'s settings`}>
         <div className="flex w-max gap-1">
-          {TABS.map((row) => (
+          {TABS.filter((row) => !embedded || row.id !== "routines").map((row) => (
             <button key={row.id} type="button" role="tab" aria-selected={tab === row.id} onClick={() => setTab(row.id)}
               className={`h-8 rounded-full px-2.5 text-[12.5px] transition-colors duration-100 ${tab === row.id ? "bg-raised font-medium text-ink" : "text-muted hover:bg-raised/60 hover:text-ink"}`}>
               {row.label}

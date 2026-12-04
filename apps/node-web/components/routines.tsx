@@ -8,6 +8,7 @@
  * them; a webhook routine's token is shown once, when it is made or renewed.
  */
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CalendarClock, Check, ChevronRight, Copy, History, KeyRound, MessageSquare, Pencil, Play, Plus, Repeat, Trash2, Webhook, Zap } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -902,13 +903,14 @@ export function RoutinesView() {
   const [form, setForm] = useState<{ entry?: RoutineEntry } | null>(null);
   const [opened, setOpened] = useState<{ routine: Routine; run: RoutineRun } | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const ready = Boolean(list.data) && (!embedded || Boolean(assistant.data));
+  const requested = useSearchParams()?.get("routine");
+  const requestedId = assistant.data?.routines.find((row) => row.id === requested || row.builtInKey === requested)?.id ?? requested;
+  const ready = !list.isLoading && (!embedded || !assistant.isLoading);
   // `#routine-<id>` (a card's routine chip, a node's settings) opens the page at that routine.
   useEffect(() => {
     if (!ready) return;
     const show = () => {
-      const requested = new URLSearchParams(window.location.search).get("routine");
-      const id = window.location.hash.startsWith("#routine-") ? window.location.hash.slice("#routine-".length) : assistant.data?.routines.find((row) => row.id === requested || row.builtInKey === requested)?.id ?? requested;
+      const id = window.location.hash.startsWith("#routine-") ? window.location.hash.slice("#routine-".length) : requestedId;
       const element = id ? document.getElementById(`routine-${id}`) : null;
       if (!id || !element) return;
       element.scrollIntoView({ block: "center" });
@@ -918,7 +920,7 @@ export function RoutinesView() {
     show();
     window.addEventListener("hashchange", show);
     return () => window.removeEventListener("hashchange", show);
-  }, [ready, assistant.data]);
+  }, [ready, requestedId]);
   if (!boot.data) {
     return (
       <div className="flex h-full items-center justify-center text-muted">

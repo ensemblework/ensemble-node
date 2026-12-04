@@ -357,14 +357,14 @@ export function parseTemplate(text: string): { value: Record<string, unknown> } 
 export type DraftField = "title" | "nodeId" | "instruction" | "template" | "schedule" | "timezone" | "window";
 
 /** What must change before the draft can be saved, by field. Empty when it can be. */
-export function draftProblems(draft: RoutineDraft): Partial<Record<DraftField, string>> {
+export function draftProblems(draft: RoutineDraft, instructionLimit = 4000): Partial<Record<DraftField, string>> {
   const problems: Partial<Record<DraftField, string>> = {};
   if (!draft.title.trim()) problems.title = "Give it a title.";
   else if (draft.title.trim().length > 120) problems.title = "At most 120 characters.";
   if (!draft.nodeId) problems.nodeId = "Pick the node that does it.";
   if (draft.what === "instruction") {
     if (!draft.instruction.trim()) problems.instruction = "Say what it should do each time.";
-    else if (draft.instruction.trim().length > 4000) problems.instruction = "At most 4,000 characters.";
+    else if (draft.instruction.trim().length > instructionLimit) problems.instruction = `At most ${instructionLimit.toLocaleString("en-US")} characters.`;
   } else {
     const parsed = parseTemplate(draft.template);
     if ("error" in parsed) problems.template = parsed.error;

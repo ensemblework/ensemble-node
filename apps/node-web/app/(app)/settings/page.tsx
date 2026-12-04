@@ -11,7 +11,7 @@ import { useBootstrap, useDevices, useOwnerSettings, useSaveOwnerSettings } from
 import { askBeforeBrowsing, ensembleWeb, needsInEnsemble } from "@/lib/owner-settings";
 import { toast, toastError } from "@/lib/toast";
 import { ComputerList, DeviceList, PairComputer } from "@/components/connect-computer";
-import { useEmbedded } from "@/lib/embed-client";
+import { useEmbedded, useSharedSurfaces } from "@/lib/embed-client";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { CreditsMeter } from "@/components/credits";
 import { PersonAvatar } from "@/components/node-avatar";
@@ -128,6 +128,7 @@ export default function SettingsPage() {
   const router = useRouter();
   // Inside Ensemble, its own Settings has the account, credits and sign-out: Node keeps only its own settings.
   const embedded = useEmbedded();
+  const sharedSurfaces = useSharedSurfaces();
   if (!boot.data) {
     return (
       <div className="flex h-full items-center justify-center text-muted">
@@ -151,8 +152,8 @@ export default function SettingsPage() {
   ];
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 md:px-8">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+      <div className={`mx-auto max-w-3xl ${sharedSurfaces ? "space-y-6 px-1 py-1 sm:px-3" : "space-y-8 px-4 py-8 md:px-8"}`}>
+        <h1 className="text-2xl font-semibold">{sharedSurfaces ? "Nodes" : "Settings"}</h1>
 
         {embedded ? null : <section className="space-y-3 card-frame p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -181,7 +182,7 @@ export default function SettingsPage() {
         </section>}
 
         <nav className="overflow-hidden card-frame" aria-label="More settings">
-          {places.map(([href, label, Icon, hint]) => (
+          {places.filter(([href]) => !sharedSurfaces || href !== "/routines").map(([href, label, Icon, hint]) => (
             <Link key={href} href={href} className="flex items-center gap-3 border-b border-line px-5 py-3 last:border-b-0 hover:bg-raised/60">
               <Icon size={18} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1">

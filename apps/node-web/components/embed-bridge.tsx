@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { focusManager, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { ENSEMBLE_APP } from "@/lib/config";
-import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, readHostMessage } from "@/lib/embed";
+import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, plainClick, readHostMessage, sharedHubPath } from "@/lib/embed";
 import { currentPath, HOST_SHOWN_EVENT, postToHost, routeHubClick, setEmbedState, useEmbed } from "@/lib/embed-client";
 import { keys } from "@/lib/hooks";
 import type { Bootstrap } from "@/lib/types";
@@ -27,7 +27,7 @@ function Bridge() {
   const pathname = usePathname();
   // Query-only moves count too (`/r/x?settings=1`), so a reload of the Hub keeps them.
   const search = useSearchParams().toString();
-  const { confirmed } = useEmbed();
+  const { confirmed, sharedSurfaces } = useEmbed();
   const title = useHostTitle(pathname);
 
   useEffect(() => {
@@ -36,8 +36,10 @@ function Bridge() {
       const message = readHostMessage(event, { app: ENSEMBLE_APP, parent });
       if (!message) return;
       if (message.type === "init" || message.type === "theme") {
-        setEmbedState({ mode: message.mode, ...(message.type === "init" ? { confirmed: true } : {}) });
+        setEmbedState({ mode: message.mode, ...(message.type === "init" ? { confirmed: true, sharedSurfaces: message.sharedSurfaces === true } : {}) });
         try { sessionStorage.setItem(EMBED_THEME_KEY, message.mode); } catch { /* the mode still applies until a reload */ }
+      } else if (message.type === "surface-theme") {
+        setEmbedState({ colors: message.colors });
       } else if (message.type === "navigate") {
         // The Hub already added a history entry for this move: replace, never push a second one.
         // Applied even while hidden (the Hub does not send it then).
@@ -53,7 +55,14 @@ function Bridge() {
     // Links that External and rich text do not draw (Markdown tables, cards' own anchors).
     const onClick = (event: MouseEvent) => {
       const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (anchor instanceof HTMLAnchorElement && !anchor.hasAttribute("download")) routeHubClick(event, anchor.href);
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href);
+      const shared = sharedSurfaces && url.origin === window.location.origin ? sharedHubPath(`${url.pathname}${url.search}${url.hash}`) : null;
+      if (shared && !event.defaultPrevented && plainClick(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        postToHost(guestMessage.open(shared));
+      } else routeHubClick(event, anchor.href);
     };
     window.addEventListener("message", onMessage);
     document.addEventListener("click", onClick, true);
@@ -61,7 +70,7 @@ function Bridge() {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("click", onClick, true);
     };
-  }, [router]);
+  }, [router, sharedSurfaces]);
 
   // Say hello until the Hub answers: its listener may attach after the frame's first paint.
   useEffect(() => {
@@ -80,6 +89,13 @@ function Bridge() {
   useEffect(() => {
     if (confirmed) postToHost(guestMessage.navigated(currentPath(), title));
   }, [confirmed, pathname, search, title]);
+
+  useEffect(() => {
+    if (!confirmed) return;
+    const changed = () => postToHost(guestMessage.navigated(currentPath(), title));
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, [confirmed, title]);
 
   return null;
 }

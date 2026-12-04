@@ -16,8 +16,8 @@ export function AppearanceSettings() {
   return (
     <section id="appearance" className="scroll-mt-6 space-y-6 card-frame p-5" aria-labelledby="appearance-heading">
       <div>
-        <h2 id="appearance-heading" className="font-semibold">Appearance</h2>
-        <p className="mt-1 text-sm text-muted">Ensemble colours, a quieter canvas. Saved in this browser.</p>
+        <h2 id="appearance-heading" className="font-semibold">{embedded ? "Node chat appearance" : "Appearance"}</h2>
+        <p className="mt-1 text-sm text-muted">{embedded ? "For your Node chats. Saved in this browser." : "Ensemble colours, a quieter canvas. Saved in this browser."}</p>
       </div>
       {embedded ? <p className="flex items-center gap-2 text-sm text-muted"><Monitor size={16} className="shrink-0" aria-hidden />Light or dark follows Ensemble.</p> : <div role="group" aria-label="Mode" className="grid grid-cols-3 gap-2">
         {([{ id: "system", name: "System", icon: Monitor }, { id: "light", name: "Light", icon: Sun }, { id: "dark", name: "Dark", icon: Moon }] as const).map(({ id, name, icon: Icon }) =>

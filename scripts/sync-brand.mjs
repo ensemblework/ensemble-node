@@ -9,8 +9,9 @@ const source = process.argv[2];
 if (!source) throw new Error("Usage: node scripts/sync-brand.mjs /path/to/ensemble");
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const target = join(root, "packages/brand");
-await mkdir(target, { recursive: true });
-const files = ["index.js", "index.d.ts", "artwork.json", "geometry.js", "motion.js", "motion.d.ts", "motion-data.json", "motion.css"];
+await mkdir(join(target, "web-activity"), { recursive: true });
+// web-activity/ is the agent activity player (open infinity, loop exchange, open weave); the rest is the mark and its morph.
+const files = ["index.js", "index.d.ts", "artwork.json", "geometry.js", "motion.js", "motion.d.ts", "motion-data.json", "motion.css", "web-activity/index.ts", "web-activity/geometry.ts", "web-activity/activity.css"];
 const provenance = { repository: "https://github.com/ensemblework/ensemble", commit: execFileSync("git", ["-C", source, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(), files: [] };
 for (const name of files) {
   const path = `packages/brand/${name}`;

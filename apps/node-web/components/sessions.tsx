@@ -101,7 +101,7 @@ export function SessionsView() {
       <label className="search-field flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-muted">
         <Search size={16} className="shrink-0" aria-hidden />
         <input name="session-search" autoComplete="off" spellCheck={false} aria-label="Search sessions" placeholder="Find a session, node, crew or file…" value={typed} onChange={event => setTyped(event.target.value)} className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted sm:text-sm" />
-        {list.isFetching && !list.isLoading ? <Spinner className="h-3.5 w-3.5" /> : null}
+        {list.isFetching && !list.isLoading ? <Spinner size={14} /> : null}
       </label>
       {list.isLoading ? <div className="flex justify-center py-10 text-muted" role="status" aria-label="Loading sessions"><Spinner /></div>
         : list.error ? <Notice tone="error">{list.error.message}</Notice>

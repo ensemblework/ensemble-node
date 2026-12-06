@@ -13,7 +13,7 @@ import { ENSEMBLE_LINKS } from "@/lib/config";
 import { answeredNote, decisionBody, decisionView, type DecisionView } from "@/lib/decisions";
 import { useDecide, useDecideApproval } from "@/lib/hooks";
 import type { AgentDecision, ApprovalRecord, DecisionBody } from "@/lib/types";
-import { Button, External, Input, Notice } from "./ui";
+import { Button, External, Input, Notice, Spinner } from "./ui";
 
 type Size = "sm" | "md";
 
@@ -138,7 +138,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
                   </span>
                   <span className="min-w-0 flex-1 break-words">{option}</span>
                   {option === view.recommended ? <span className="col-start-2 justify-self-start rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-muted">Recommended</span> : null}
-                  {busy === `option:${option}` ? <span className="col-start-2 h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : null}
+                  {busy === `option:${option}` ? <Spinner size={12} className="col-start-2" /> : null}
                 </button>
               </li>
             ))}

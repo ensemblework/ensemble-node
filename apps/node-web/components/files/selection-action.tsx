@@ -53,7 +53,7 @@ export function SelectionAction({ view, quote, onQuote }: { view: EditorView | n
       onPointerDown={event => event.preventDefault()}
       onClick={() => { setBusy(true); void onQuote(quote).catch(toastError).finally(() => setBusy(false)); }}
       className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink hover:bg-raised disabled:opacity-50">
-      {busy ? <Spinner className="!size-3" /> : <Quote size={15} aria-hidden />}Ask about selection
+      {busy ? <Spinner size={12} /> : <Quote size={15} aria-hidden />}Ask about selection
     </button>
   </div>, document.body);
 }

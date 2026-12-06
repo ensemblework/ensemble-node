@@ -6,7 +6,7 @@ Chat-first teammates with familiar messenger navigation. Node looks like Ensembl
 
 - **No coloured edges.** Nothing is highlighted with a coloured border, outline or side stripe: not a reply quote, a selected option, a question, a private message or a message you jumped to. Selection and attention show as a fill (`bg-accent/[.12]`, `bg-raised`), a dot (the amber "needs you" dot) or an icon (a tick); structure uses neutral hairlines (`line`). Keyboard focus keeps a neutral ring, only on keyboard focus.
 - **Surfaces.** `bg` is the chat, `sidebar` the chat list and side panels, `panel` popovers and cards, `raised` hover and fields, `bubble` a node's message. Lines are hairlines. Elevation is a shadow with its own hairline ring (`shadow-pop`, `shadow-float`), never a border plus a shadow. Tokens are RGB triplets in `app/globals.css` and `lib/appearance.ts`, mapped in `tailwind.config.ts`. `hover:` applies only on devices that can hover (`hoverOnlyWhenSupported`).
-- **Chat list.** 48px faces (50px in the collapsed rail), the name, then the latest line or a shimmering "Working…". Unread shows a gold count. A chat where something waits for you shows a warning dot on its face and "Needs you" in place of the time.
+- **Chat list.** 48px faces (50px in the collapsed rail), the name, then the latest line or "Working…" beside Ensemble's open infinity. Unread shows a gold count. A chat where something waits for you shows a warning dot on its face and "Needs you" in place of the time.
 - **Bubbles** (`components/chat/message.tsx`). Your messages sit on the right, tinted with the chat's colour: the node's own colour in a DM (`--chat-tint`, which also colours the send button), Satin Gold elsewhere. A node's or person's messages sit on the left in grey bubbles. The first bubble of a run carries the sender's name (a node's in its own colour, `.node-ink`) and time; the last carries the sender's face (42px). Corners tighten to 6px where a run's bubbles join. Cards (plans, runs, questions, files) stand on their own without a bubble. A message's actions sit beside its bubble on wide screens and on its top corner otherwise.
 - **Links**: a bare address reads as a chip (`lib/link-label.ts`, `.link-chip`): GitHub pull requests and issues as "owner/repo #12" with GitHub's mark, commits as "owner/repo@abc1234", other sites as the site and a short path. Formatting only: nothing is fetched. Links with their own words stay underlined text.
 - **Mentions** show the node's tiny face, drawn once and still (`NodeGlyph`), and its name in its colour. People's mentions are neutral.
@@ -122,7 +122,21 @@ Faces draw at the screen's density, up to 2x, so the larger chat faces stay shar
 
 When the active cue reaches a live chat portrait, it can settle behind its own small laptop and type for about five seconds, then put it away. The vignette shares the existing single-cue rotation, never appears in the header, and is cancelled on stop, hiding or reduced/quiet motion. Its own-colour screen softly brightens; no colour setting changes. General working phrases reveal gently every 5.2 seconds while a real response is pending, with a stable accessible status; writing has its own label. These phrases are cosmetic, not fabricated task progress.
 
-`packages/brand` reuses Ensemble's canonical Woven Chorus loader geometry and visibility-aware scheduler. `scripts/sync-brand.mjs` copies its licensed sources with commit and hash provenance. The motion code is imported on demand; loading slots have fixed dimensions and quiet/reduced motion shows the static mark. Short home entry and hover transitions use opacity/transform or colour without moving layout bounds. Compound handle, email, password and search fields place focus on their outer boundary only.
+Loading and working states use Ensemble's own animations (`components/motion/`, from Ensemble's `apps/hub-web/components/motion`), each where the Hub uses it:
+
+| State | Ensemble's animation | Where in Node |
+| --- | --- | --- |
+| Node opening | The splash: an opening skeleton | The place gate, the shell and Welcome while they load |
+| A page's content | The content skeleton | A page waiting for its data, or on its way to another page |
+| A list or a picture that waits | Skeleton rows or block | Routines; the QR code while it loads |
+| An ordinary request | LocalSpinner, a ring of at least 14 px | Buttons, sections, previews and refreshes |
+| A node waiting for its first words or tool | Loop exchange, 38 × 23 px | The reply's line in the chat; a helper thread |
+| A node writing or using tools; a run at work | Open weave, 38 × 23 px | The same line once it streams; a run card, beside its state |
+| A row at work | Open infinity, 20 × 18 px | A chat row's "Working…", work tree rows, plan steps, a running step in a run's work |
+
+Spinners and skeletons appear after 250 ms and agent marks after 350 ms (`lib/motion-delay.ts`), so a short wait draws nothing; results are never held for an animation. Agent marks start and end at the Woven Chorus knot, and a running line's own text stays plain muted text. Quiet mode and reduced motion keep the marks still and stop spinners and skeleton sweeps. Needs-you dots and node faces keep their own motion (above).
+
+`packages/brand` mirrors Ensemble's `packages/brand` (the mark, its morph and `web-activity/`, the agent activity player); `scripts/sync-brand.mjs` copies its licensed sources with commit and hash provenance. Short home entry and hover transitions use opacity/transform or colour without moving layout bounds. Compound handle, email, password and search fields place focus on their outer boundary only.
 
 After four quiet days a node's sidebar face has sleepy eyes. Opening its DM gives it one short wake-up expression. The existing message timestamp and bounded, account-scoped `node.visits.v1:<account>` timestamps decide this locally; a visit writes once when the chat opens, with at most 128 node timestamps retained. These are cosmetic states, never real pausing or work status, and create no database reads, writes or model calls.
 
@@ -326,7 +340,7 @@ A helper's room (`kind: "task"`) is not in the conversation list (`lib/threads.t
 
 ### Working on
 
-A conversation's work lives beside the chat, not in it (the ORCA / Ensemble Agents layout). `lib/work-tree.ts` builds it from the messages already loaded: questions waiting for you, your plans with their steps (each step's node, its coding agent's mark, what it is doing and its state), your agent sessions outside a plan (one row per session, with what is queued), and helpers that are working or whose message is not on screen. An ended plan stays in view only while nothing else is going on. Each row's state reads at a glance: a spinner (working), an amber dot (needs you), a tick, a cross or a quiet circle.
+A conversation's work lives beside the chat, not in it (the ORCA / Ensemble Agents layout). `lib/work-tree.ts` builds it from the messages already loaded: questions waiting for you, your plans with their steps (each step's node, its coding agent's mark, what it is doing and its state), your agent sessions outside a plan (one row per session, with what is queued), and helpers that are working or whose message is not on screen. An ended plan stays in view only while nothing else is going on. Each row's state reads at a glance: Ensemble's open infinity (working), an amber dot (needs you), a tick, a cross or a quiet circle.
 
 - **In the chat list** the open chat's work is nested under its row on a thin tree rail (`components/work/work-tree.tsx`). A plan's steps fold under its chevron.
 - **In the chat** a plan or a session leaves one line, a pill like a question's (`components/chat/receipt.tsx`): its mark, its title, how far it got ("1/4") and its state. A plan's own words stay above it as a bubble. Messages a node sent to another room (`node_post`, `node_delegate`) read as a quiet "Posted in …" line under its bubble.

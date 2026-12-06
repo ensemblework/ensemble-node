@@ -8,7 +8,8 @@ import { ArrowRight, Check, Inbox, Users } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { ComputerList, PairComputer } from "@/components/connect-computer";
 import { NodeAvatar } from "@/components/node-avatar";
-import { Button, External, Field, Input, Notice, Spinner } from "@/components/ui";
+import { Button, External, Field, Input, Notice } from "@/components/ui";
+import { Splash } from "@/components/motion/skeletons";
 import { api, ApiError } from "@/lib/api";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { handleForName, uniqueName } from "@/lib/crew";
@@ -49,11 +50,7 @@ export default function Welcome() {
   }, [step, me.data, boot.data, unverified]);
 
   if (!me.data || !boot.data || !step) {
-    return (
-      <main className="flex min-h-screen items-center justify-center text-muted">
-        <Spinner />
-      </main>
-    );
+    return <main className="min-h-screen"><Splash /></main>;
   }
   const templates = boot.data.templates;
   const chosen = templates.nodes.find((row) => row.id === pick);

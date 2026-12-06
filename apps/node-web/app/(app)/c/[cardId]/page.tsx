@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { messageById } from "@/lib/api";
 import { cardPage } from "@/lib/login";
-import { Spinner } from "@/components/ui";
+import { ContentSkeleton } from "@/components/motion/skeletons";
 
 /**
  * A card's short address (a sign-in card's QR code, `lib/login.ts` `cardLink`): finds the card's
@@ -40,9 +40,5 @@ export default function CardPage() {
       </div>
     );
   }
-  return (
-    <div className="flex h-full items-center justify-center text-muted">
-      <Spinner />
-    </div>
-  );
+  return <ContentSkeleton />;
 }

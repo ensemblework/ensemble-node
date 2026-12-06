@@ -658,7 +658,7 @@ export function RoomView({ roomId }: { roomId: string }) {
             title="Stop this conversation's work"
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 text-xs font-medium text-danger transition-[transform,background-color] duration-150 ease-out hover:bg-danger/[.16] enabled:active:scale-[.96] disabled:opacity-50"
           >
-            {stopping ? <Spinner className="h-3.5 w-3.5" /> : <CircleStop size={16} aria-hidden />}
+            {stopping ? <Spinner size={14} /> : <CircleStop size={16} aria-hidden />}
             <span className="hidden sm:inline">Stop</span>
           </button>
         ) : null}
@@ -810,7 +810,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           {hasOlder ? (
             <div className="flex justify-center pb-2">
               <button type="button" onClick={() => void older()} disabled={loadingOlder} className="inline-flex h-7 items-center gap-2 rounded-full bg-raised px-3 text-xs text-muted transition-colors duration-100 hover:text-ink disabled:opacity-60">
-                {loadingOlder ? <Spinner className="h-3 w-3" /> : null} Load earlier messages
+                {loadingOlder ? <Spinner size={12} /> : null} Load earlier messages
               </button>
             </div>
           ) : null}
@@ -890,8 +890,8 @@ export function RoomView({ roomId }: { roomId: string }) {
                   <div key={row.nodeId} className="mt-5 flex gap-2.5" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
                     <div className="flex w-[42px] shrink-0 items-end"><NodeCompanion node={node} size={42} thinking={!row.waiting} compact /></div>
                     <div className="min-w-0 max-w-[86%] flex-1 md:max-w-[78%]">
-                      <div className="mb-1 flex items-baseline gap-1.5 px-1 text-[12.5px] leading-4">
-                        <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} /></span> : null}
+                      <div className="mb-1 flex items-center gap-1.5 px-1 text-[12.5px] leading-4">
+                        <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} streaming={Boolean(row.text) || row.tools.length > 0} /></span> : null}
                       </div>
                       {/* Its call waits for the owner's answer on a card: it goes on by itself once answered. */}
                       {row.waiting ? (
@@ -910,7 +910,7 @@ export function RoomView({ roomId }: { roomId: string }) {
                           {row.tools.slice(-2).map((tool, at) => (
                             <span key={at} className="inline-flex h-6 items-center gap-1.5 rounded-md bg-raised/70 px-2 text-xs text-muted">
                               <ToolIcon name={tool.name} />
-                              <span className="live-shine">{TOOL_LABEL(tool.name)}</span>
+                              <span>{TOOL_LABEL(tool.name)}</span>
                               {tool.state === "awaiting_approval" ? <span className="text-warn">· needs you</span> : null}
                             </span>
                           ))}
@@ -920,8 +920,6 @@ export function RoomView({ roomId }: { roomId: string }) {
                         <div data-message-surface className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
                           <RichText text={row.text} handles={ctx.handles} refs={row.refs ?? []} showIds={row.showIds === true} streaming kindLinks />
                         </div>
-                      ) : !row.waiting ? (
-                        <div className="chat-bubble flex h-9 w-fit items-center gap-1 rounded-[18px] bg-bubble px-3.5" aria-hidden><span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" /></div>
                       ) : null}
                     </div>
                   </div>

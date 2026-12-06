@@ -42,7 +42,7 @@ function LinkSpace({ room, onDone }: { room: Room; onDone?: () => void }) {
       <div className="space-y-1.5">
         <p className="text-sm font-medium">Link one of your spaces</p>
         {own.isLoading ? (
-          <Spinner className="h-4 w-4 text-muted" />
+          <Spinner />
         ) : own.error ? (
           <p className="text-sm text-danger">{own.error.message}</p>
         ) : (
@@ -88,7 +88,7 @@ export function SpaceSettings({ room, meId, open }: { room: Room; meId: string; 
   return (
     <Section title="The room's space" hint="Where the room's work lives: its board, pages and decisions. Joining the room does not add anyone to it: each person is offered to join it as an editor.">
       {space.isLoading ? (
-        <Spinner className="h-4 w-4 text-muted" />
+        <Spinner />
       ) : space.error ? (
         <Notice tone="error">{space.error.message}</Notice>
       ) : linked ? (
@@ -152,7 +152,7 @@ export function WorkPrefs({ roomId, open }: { roomId: string; open: boolean }) {
   return (
     <Section title="When your work here is done" hint="A result delivered for one of your tasks on the room's board moves it to Done, unless you close your tasks yourself.">
       {prefs.isLoading ? (
-        <Spinner className="h-4 w-4 text-muted" />
+        <Spinner />
       ) : prefs.error ? (
         <Notice tone="error">{prefs.error.message}</Notice>
       ) : (
@@ -183,7 +183,7 @@ export function StewardSettings({ room, meId, open }: { room: Room; meId: string
   return (
     <Section title="Steward" hint="A node that writes meeting notes (with proposed tasks for the people named) and suggests how to tidy the board, when someone names it. It acts for whoever asks, only when asked; its usage and drafts are its sponsor's.">
       {steward.isLoading ? (
-        <Spinner className="h-4 w-4 text-muted" />
+        <Spinner />
       ) : steward.error ? (
         <Notice tone="error">{steward.error.message}</Notice>
       ) : steward.data ? (

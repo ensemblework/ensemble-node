@@ -59,6 +59,7 @@ import { CodeBlock } from "./chat/code-block";
 import { PlanCard } from "./chat/plan-card";
 import { NodeAvatar } from "./node-avatar";
 import { Button, Drawer, Field, Input, Notice, Pill, Segmented, Spinner, Textarea } from "./ui";
+import { ContentSkeleton, SkeletonRows } from "./motion/skeletons";
 
 const TRIGGER_ICON = { schedule: CalendarClock, event: Zap, webhook: Webhook } as const;
 const SELECT = "rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30";
@@ -187,7 +188,7 @@ function RoutineRuns({ id, routine, onOpen }: { id: string; routine: Routine; on
     <div id={id} className="mt-2 rounded-xl bg-ink/[.035]">
       {runs.isLoading ? (
         <div className="flex justify-center py-3 text-muted">
-          <Spinner className="h-4 w-4" />
+          <Spinner />
         </div>
       ) : runs.error ? (
         <p className="px-3 py-2 text-xs text-danger">{runs.error.message}</p>
@@ -869,7 +870,7 @@ function AssistantRoutineRow({ routine, enabled, highlight, onEdit }: { routine:
         <p className="mt-0.5 text-xs text-muted">{routine.when} · {routine.timezone}</p>
         <p className="mt-1 text-xs text-muted">{!enabled ? "Assistant routines are off" : routine.status === "paused" ? "Paused" : routine.nextRunAt ? `Next run ${untilText(routine.nextRunAt)}` : "No scheduled run"}</p>
         <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm text-muted">{routine.instruction}</p>
-        {running ? <p role="status" className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner className="size-3" /> Running now</p> : routine.lastRunAt ? <div className="mt-2 text-xs text-muted">
+        {running ? <p role="status" className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner size={12} /> Running now</p> : routine.lastRunAt ? <div className="mt-2 text-xs text-muted">
           <p>Last run {pastText(routine.lastRunAt)}{routine.lastStatus === "failed" ? " · did not finish" : ""}</p>
           {routine.lastSummary ? <p className="mt-1 line-clamp-2">{routine.lastSummary}</p> : null}
         </div> : null}
@@ -922,11 +923,7 @@ export function RoutinesView() {
     return () => window.removeEventListener("hashchange", show);
   }, [ready, requestedId]);
   if (!boot.data) {
-    return (
-      <div className="flex h-full items-center justify-center text-muted">
-        <Spinner />
-      </div>
-    );
+    return <ContentSkeleton />;
   }
   const data = boot.data;
   const groups = routinesByNode(list.data ?? [], data.nodes);
@@ -951,9 +948,7 @@ export function RoutinesView() {
         {embedded && assistant.error ? <Notice tone="error">Assistant routines did not load: {assistant.error.message} <button type="button" className="link-quiet" onClick={() => void assistant.refetch()}>Try again</button></Notice> : null}
         {list.error ? <Notice tone="error">Node routines did not load: {list.error.message} <button type="button" className="link-quiet" onClick={() => void list.refetch()}>Try again</button></Notice> : null}
         {list.isLoading || (embedded && assistant.isLoading) ? (
-          <div className="flex justify-center py-10 text-muted">
-            <Spinner />
-          </div>
+          <SkeletonRows count={3} rowClassName="h-24" className="space-y-3" label="Loading routines" />
         ) : embedded && entries.length ? (
           <ul className="space-y-3" aria-label="Routines">
             {entries.map((entry) => <li key={`${entry.kind}:${entry.routine.id}`}>
@@ -1020,7 +1015,7 @@ export function NodeRoutines({ node }: { node: NodeFull }) {
     <div className="space-y-2.5">
       {list.isLoading ? (
         <div className="flex justify-center py-2 text-muted">
-          <Spinner className="h-4 w-4" />
+          <Spinner />
         </div>
       ) : list.error ? (
         <p className="text-sm text-danger">{list.error.message}</p>

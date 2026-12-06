@@ -19,6 +19,7 @@ import { NodeCompanion } from "@/components/node-companion";
 import { RoomAvatar } from "@/components/room-avatar";
 import { Mark } from "@/components/brand";
 import { Spinner } from "@/components/ui";
+import { ContentSkeleton } from "@/components/motion/skeletons";
 
 export default function Home() {
   const boot = useBootstrap();
@@ -38,7 +39,7 @@ export default function Home() {
   useEffect(() => {
     clientId.current = null;
   }, [text, attachments.files.length]);
-  if (!boot.data) return <div className="flex h-full items-center justify-center text-muted"><Spinner /></div>;
+  if (!boot.data) return <ContentSkeleton />;
   const { nodes, me } = boot.data;
   const chosen = nodes.find((node) => node.id === target) ?? nodes.find((node) => node.role === "manager") ?? nodes[0];
   // What waits for me, by the chat it waits in: each opens there, at the oldest.

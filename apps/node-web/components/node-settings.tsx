@@ -52,7 +52,7 @@ function NodeCaptures({ node }: { node: NodeFull }) {
   const captures = useNodeCaptures(node.id);
   const [all, setAll] = useState(false);
   const items = useMemo(() => evidenceItems(captures.data), [captures.data]);
-  if (captures.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (captures.isLoading) return <Spinner />;
   if (captures.error) return <p className="text-sm text-danger">{captures.error.message}</p>;
   if (!items.length) return <p className="text-sm text-muted">Nothing yet.</p>;
   const shown = all ? items : items.slice(0, 9);

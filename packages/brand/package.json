@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.js" },
     "./motion": { "types": "./motion.d.ts", "default": "./motion.js" },
-    "./motion.css": "./motion.css"
+    "./motion.css": "./motion.css",
+    "./web-activity": "./web-activity/index.ts",
+    "./web-activity.css": "./web-activity/activity.css"
   }
 }

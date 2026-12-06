@@ -2,7 +2,7 @@
 
 `packages/document-viewers` contains the reused Ensemble Word, PDF and PowerPoint viewers, their parsers/worker, a small Node UI adapter, licence and `provenance.json`. `scripts/sync-document-viewers.mjs` refreshes the canonical source files from an Ensemble checkout; dependency libraries remain lazy-loaded by file format.
 
-`packages/brand` reuses Ensemble's Woven Chorus motion and scheduler with licence/hash provenance; refresh with `scripts/sync-brand.mjs`. `components/brand-motion.tsx` loads it on demand, while `working-status.tsx` varies general waiting copy without inventing task progress.
+`packages/brand` mirrors Ensemble's `packages/brand` (the Woven Chorus mark, its morph and `web-activity/`, the agent activity player) with licence/hash provenance; refresh with `scripts/sync-brand.mjs`. `components/motion/` holds Ensemble's loading and working animations (LocalSpinner, skeletons and the splash, the agent activity mark), while `working-status.tsx` varies general waiting copy without inventing task progress.
 
 ```
 ensemble-node/
@@ -60,6 +60,8 @@ ensemble-node/
 │   │   │                        a device code for the owner (device-code-card.tsx), a node's live terminal or
 │   │   │                        browser (live-card.tsx), a turn's trace in a drawer (trace-view.tsx), a stuck
 │   │   │                        plan step's one decision (plan-decision-card.tsx)
+│   │   ├── motion/              Ensemble's loaders: LocalSpinner (loading.tsx), skeletons and the splash
+│   │   │                        (skeletons.tsx), the agent activity mark (agent-activity-mark.tsx)
 │   │   ├── work/                work beside the chat: the tree nested under the open chat in the list (work-tree.tsx),
 │   │   │                        the panel that opens a plan, session or question on the right or as a sheet
 │   │   │                        (work-panel.tsx), and which item is open (work-store.ts)
@@ -119,6 +121,8 @@ ensemble-node/
 │   │   │                        validated local preferences, pre-hydration theme, palette contrast,
 │   │   │                        bounded visits and four-day rest, sidebar width limits (tested)
 │   │   ├── working-motion.ts    one local working cue across visible sidebar/chat portraits (tested)
+│   │   ├── motion-delay.ts, use-delayed-flag.ts
+│   │   │                        Ensemble's loader delays: 250 ms, 350 ms for agent marks (tested)
 │   │   ├── conversations.ts     cross-kind recency, live previews and read/snapshot reconciliation (tested)
 │   │   ├── model-brand.ts       actual model/provider signature identity (tested)
 │   │   ├── connector-logos.ts   catalog aliases, asset metadata and connector tool identity (tested)

@@ -439,7 +439,7 @@ try {
       await page.waitForTimeout(100);
       assert.equal(await page.locator('[data-node-avatar][data-vignette="laptop"]').count(), 0, "system reduced motion cancels the vignette");
       assert.equal(await page.locator('[data-node-avatar][data-motion-active="true"]').count(), 0);
-      assert.equal(await page.locator('.u-morph[data-running="true"]').count(), 0, "suite loaders settle to their static mark");
+      assert.equal(await page.locator(".agent-activity-mark [data-live]").evaluateAll(layers => layers.filter(layer => getComputedStyle(layer).visibility !== "hidden").length), 0, "activity marks keep their still mark");
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
       await actor.click(); clicks++;

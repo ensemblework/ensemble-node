@@ -482,7 +482,7 @@ Tactile and restrained: they press, they do not glow.
 ### Navigation
 - **Chat list rows:** 8px corners, 6px by 8px padding, a 48px face, the name at 13.5px (semibold when unread), the time or an amber "Needs you", and the latest line at 12.5px. The open chat fills with `raised`; hover with `raised` at 55%. Unread is a gold count; something waiting is an amber dot on the face.
 - **Work tree:** under the open chat on a hairline rail indented 32px: 28px rows, 12.5px text, 14px of indent per depth, a 16px node glyph, the agent's mark and a state icon. The selected row fills with `raised`; the "questions for you" row is amber text.
-- **State icons:** a 12px ring spinner in the chat's colour (working), the amber needs-you dot (needs you), a green tick (done), a red cross (failed), a faint minus circle (stopped), a faint hollow circle (waiting).
+- **State icons:** Ensemble's open infinity, 20 by 18px (working), the amber needs-you dot (needs you), a green tick (done), a red cross (failed), a faint minus circle (stopped), a faint hollow circle (waiting).
 - **Filters and segmented choices:** 28px text buttons with the chosen one filled `raised`; a segmented control lifts its choice onto `panel` with a hairline and a 1px shadow.
 - **Mobile:** the chat list is a left drawer; the phone header carries the menu, the mark and search, with an amber dot on the menu when something waits.
 
@@ -494,8 +494,8 @@ Faces are canvas-drawn signatures (`lib/node-face.js`): a shape (orb, square, sp
 
 ### Motion and live states
 - **Timing:** state changes take 100 to 160ms; popovers arrive in 150ms from 4px above at 98%; side drawers in 260ms from 24px on the drawer curve; centred sheets and scrims in 180ms; a new message rises 5px over 160ms. Nothing scales from zero, and surfaces opened from the keyboard (search) appear at once.
-- **Working:** the spinner turns every 0.8s; the needs-you dot (7px amber) sends out a fading ring every 2s; three typing dots lift 2px in turn.
-- **The shimmering "Working…" line** (`.live-shine`) is the one gradient text in the system, kept on purpose as a working-state cue: a light passes over a chat row's "Working…" or a running step's current line every 2.2s. Reduced motion turns it into plain muted text. It is not a text style for anything else.
+- **Working:** Ensemble's agent activity mark: loop exchange while a node waits for its first words, open weave while it writes or a run works, open infinity on a working row. The needs-you dot (7px amber) sends out a fading ring every 2s.
+- **Loading:** Ensemble's LocalSpinner (a neutral ring) for ordinary requests, its skeletons for content, its splash while Node opens. Nothing appears before 250ms (350ms for agent marks). A running line's text is plain muted text; there is no gradient text.
 - **Reduced motion and Motion off** stop every loop and entrance; the device's preference always wins.
 
 ### Named Rules

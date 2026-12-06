@@ -16,6 +16,7 @@ import { AppearanceSettings } from "@/components/appearance-settings";
 import { CreditsMeter } from "@/components/credits";
 import { PersonAvatar } from "@/components/node-avatar";
 import { Button, External, InfoTip, Spinner, Switch } from "@/components/ui";
+import { ContentSkeleton } from "@/components/motion/skeletons";
 
 /**
  * Whether a node asks before it opens a website for the first time (Ensemble's `node.askBeforeBrowsing`,
@@ -25,7 +26,7 @@ function BrowsingSetting() {
   const settings = useOwnerSettings();
   const save = useSaveOwnerSettings();
   const value = askBeforeBrowsing(settings.data);
-  if (settings.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (settings.isLoading) return <Spinner />;
   if (settings.error) return <p className="text-sm text-danger">{settings.error.message}</p>;
   const change = (next: boolean) =>
     save.mutate(
@@ -57,7 +58,7 @@ function EnsembleWebSetting() {
   const settings = useOwnerSettings();
   const save = useSaveOwnerSettings();
   const value = ensembleWeb(settings.data);
-  if (settings.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (settings.isLoading) return <Spinner />;
   if (settings.error) return <p className="text-sm text-danger">{settings.error.message}</p>;
   const change = (next: boolean) =>
     save.mutate(
@@ -96,7 +97,7 @@ function NeedsSetting() {
   const settings = useOwnerSettings();
   const save = useSaveOwnerSettings();
   const value = needsInEnsemble(settings.data);
-  if (settings.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (settings.isLoading) return <Spinner />;
   if (settings.error) return <p className="text-sm text-danger">{settings.error.message}</p>;
   const change = (next: boolean) =>
     save.mutate(
@@ -130,11 +131,7 @@ export default function SettingsPage() {
   const embedded = useEmbedded();
   const sharedSurfaces = useSharedSurfaces();
   if (!boot.data) {
-    return (
-      <div className="flex h-full items-center justify-center text-muted">
-        <Spinner />
-      </div>
-    );
+    return <ContentSkeleton />;
   }
   const { me, computers, credits } = boot.data;
   const signOut = async () => {

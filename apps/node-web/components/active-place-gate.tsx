@@ -8,7 +8,8 @@ import { embeddedNow, HOST_SHOWN_EVENT, openInEnsemble, pageSeen, reportSignedOu
 import { loginPath } from "@/lib/next-path";
 import type { Me } from "@/lib/types";
 import { NodeAvatar } from "./node-avatar";
-import { Button, Notice, Spinner } from "./ui";
+import { Button, Notice } from "./ui";
+import { Splash } from "./motion/skeletons";
 
 const Access = createContext(true);
 export const usePlaceAccess = () => useContext(Access);
@@ -204,7 +205,7 @@ export function ActivePlaceGate({ children }: { children: ReactNode }) {
         <h1 className="text-xl font-semibold tracking-[-0.01em]">Could not open Ensemble Node</h1>
         <div className="mt-3 w-full text-left"><Notice tone="error">{error}</Notice></div>
         <Button tone="ghost" className="mt-4 min-h-11" busy={busy} onClick={() => void join.current("seen")}>Try again</Button>
-      </section> : <div role="status" className="flex items-center gap-3 text-sm text-muted"><Spinner /><span>Opening Ensemble Node…</span></div>}
+      </section> : <Splash />}
     </div> : null}
   </Access.Provider>;
 }

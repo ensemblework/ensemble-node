@@ -2,15 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Spinner } from "@/components/ui";
+import { ContentSkeleton } from "@/components/motion/skeletons";
 
 /** Computers live in Settings. */
 export default function ComputersPage() {
   const router = useRouter();
   useEffect(() => router.replace("/settings#computers"), [router]);
-  return (
-    <div className="flex h-full items-center justify-center text-muted">
-      <Spinner />
-    </div>
-  );
+  return <ContentSkeleton />;
 }

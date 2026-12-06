@@ -13,6 +13,7 @@ import { Bot, Brain, ChevronRight, Eye, Globe, Hammer, Info, MessageCircle, Plug
 import { formatDuration, groupKind, shortPath, stripAnsi, type WorkEntry, type WorkGroup, type WorkItem, type WorkKind } from "@/lib/work-log";
 import { CopyButton } from "./code-block";
 import { RichText } from "./rich-text";
+import { AgentActivityMark } from "../motion/agent-activity-mark";
 
 const ICON: Record<WorkKind | "mixed", LucideIcon> = {
   command: SquareTerminal,
@@ -38,7 +39,7 @@ const rowClass = "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-1
 const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40";
 
 function Trailing({ status, ms }: { status: WorkEntry["status"] | "group"; ms: number | null }) {
-  if (status === "running") return <span className="work-spinner shrink-0" role="img" aria-label="Running" />;
+  if (status === "running") return <span className="-my-px flex shrink-0" role="img" aria-label="Running"><AgentActivityMark size="micro" kind="infinity" rest /></span>;
   return ms !== null ? <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">{formatDuration(ms)}</span> : null;
 }
 
@@ -147,7 +148,7 @@ const EntryRow = memo(function EntryRow({ entry }: { entry: WorkEntry }) {
   const content = (
     <>
       <Icon size={14} className={`shrink-0 ${failed ? "text-danger" : "text-muted"}`} aria-hidden />
-      <span className={`min-w-0 flex-1 truncate ${entry.status === "running" ? "live-shine" : ""}`}>{label}</span>
+      <span className={`min-w-0 flex-1 truncate ${entry.status === "running" ? "text-muted" : ""}`}>{label}</span>
       {failed ? <X size={12} className="shrink-0 text-danger" aria-label="Failed" /> : null}
       {entry.status === "skipped" ? <span className="shrink-0 text-[11px] text-muted">stopped</span> : null}
       <Trailing status={entry.status} ms={entry.ms} />
@@ -194,7 +195,7 @@ const GroupRow = memo(function GroupRow({ group, live }: { group: WorkGroup; liv
       >
         <ChevronRight size={13} className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
         <Icon size={14} className="shrink-0 text-muted" aria-hidden />
-        <span className={`min-w-0 flex-1 truncate ${group.running ? "live-shine" : "text-ink/90"}`}>{group.summary}</span>
+        <span className={`min-w-0 flex-1 truncate ${group.running ? "text-muted" : "text-ink/90"}`}>{group.summary}</span>
         {group.failed ? <span className="shrink-0 text-[11px] text-danger">{group.failed} failed</span> : null}
         <Trailing status={group.running ? "running" : "group"} ms={group.ms} />
       </button>

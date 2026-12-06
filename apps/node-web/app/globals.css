@@ -93,13 +93,10 @@ button:not(:disabled), summary { cursor: pointer; }
   .msg-actions[data-place="right"]:not([data-wide]) { top: 50%; left: 100%; margin-left: 6px; transform: translateY(-50%); }
   .msg-actions[data-place="left"]:not([data-wide]) { top: 50%; right: 100%; margin-right: 6px; transform: translateY(-50%); }
 }
-/* Work rows (components/work/work-tree.tsx): a working spinner and a "needs you" dot. */
-@keyframes work-spin { to { transform: rotate(360deg); } }
-.work-spinner { width: 12px; height: 12px; border-radius: 999px; border: 1.5px solid rgb(var(--ink) / .16); border-top-color: var(--chat-tint, rgb(var(--accent))); }
+/* Work rows (components/work/work-tree.tsx): a "needs you" dot. */
 .needs-you-dot { position: relative; display: inline-block; width: 7px; height: 7px; flex-shrink: 0; border-radius: 999px; background: rgb(var(--warn)); }
 @keyframes needs-you-ring { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .work-spinner { animation: work-spin .8s linear infinite; }
   :root:not([data-motion="off"]) .needs-you-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: needs-you-ring 2s var(--ease-out) infinite; }
 }
 /* A card's frame (plans, runs, results): a panel with a hairline. Shown whole in the work panel it sits flat. */
@@ -113,13 +110,6 @@ button:not(:disabled), summary { cursor: pointer; }
 .copy-icon { transition: opacity 300ms cubic-bezier(0.2, 0, 0, 1), transform 300ms cubic-bezier(0.2, 0, 0, 1), filter 300ms cubic-bezier(0.2, 0, 0, 1); }
 .copy-icon-out { opacity: 0; transform: scale(.25); filter: blur(4px); }
 @media (prefers-reduced-motion: reduce) { .copy-icon { transition: opacity 150ms linear; } .copy-icon-out { transform: none; filter: none; } }
-@keyframes typing-dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
-.typing-dot { width: 6px; height: 6px; border-radius: 999px; background: rgb(var(--muted)); opacity: .5; }
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .typing-dot { animation: typing-dot 1.2s var(--ease-out) infinite; }
-  :root:not([data-motion="off"]) .typing-dot:nth-child(2) { animation-delay: .15s; }
-  :root:not([data-motion="off"]) .typing-dot:nth-child(3) { animation-delay: .3s; }
-}
 /* Menus and drawers arrive from where they were opened; nothing scales from zero. */
 @keyframes popover-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @keyframes drawer-right-in { from { transform: translateX(24px); opacity: 0; } }
@@ -350,30 +340,42 @@ input, textarea { caret-color: rgb(var(--accent)); }
   background: radial-gradient(60% 50% at 50% 0%, rgb(var(--accent) / 0.16), transparent 70%);
 }
 
-/* The line of a run that is working right now: a light passes over the text. */
-@keyframes live-shine {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
+/*
+ * Loading, as Ensemble's (components/motion/loading.css and the skeleton and splash parts of suite.css):
+ * LocalSpinner for ordinary requests, skeletons for content, the splash while Node opens. A node's own work
+ * uses the agent activity mark (@ensemble-node/brand/web-activity.css). Quiet mode stops them as reduced motion does.
+ */
+.m-local-spinner-slot { display: inline-flex; flex: none; vertical-align: middle; align-items: center; justify-content: center; }
+.m-local-spinner-slot[data-visible="0"] { visibility: hidden; }
+.m-local-spinner { display: block; width: 100%; height: 100%; border: 1.5px solid rgb(var(--ink) / .19); border-top-color: rgb(var(--muted)); border-radius: 50%; }
+:root[data-theme="light"] .m-local-spinner { border-color: rgb(var(--ink) / .18); border-top-color: rgb(var(--muted)); }
+.m-local-spinner-slot[data-tone="on-dark"] .m-local-spinner { border-color: rgb(255 255 255 / .25); border-top-color: rgb(255 255 255 / .8); }
+.m-local-spinner-slot[data-visible="1"] .m-local-spinner { animation: m-local-turn 1s linear infinite; }
+@keyframes m-local-turn { to { transform: rotate(360deg); } }
+.skeleton { position: relative; overflow: hidden; border-radius: 8px; background: transparent; }
+.skeleton:not([data-visible="0"]) { background: rgb(var(--ink) / .08); }
+.skeleton:not([data-visible="0"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, rgb(var(--ink) / .12) 50%, transparent 80%);
+  animation: m-sweep 4800ms cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
-.live-shine {
-  background-image: linear-gradient(90deg, rgb(var(--muted)) 40%, rgb(var(--ink)) 50%, rgb(var(--muted)) 60%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: live-shine 2.2s linear infinite;
-}
+.skeleton[data-visible="0"]::after { display: none; }
+/* A zero-duration visibility gate, not movement: kept when motion is off. */
+.skeleton[data-paint="css"] { animation: m-paint-in 0s linear 250ms both !important; }
+@keyframes m-paint-in { from { visibility: hidden; } }
+@keyframes m-sweep { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+.m-splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(var(--bg)); pointer-events: none; }
+.m-content-opening { width: min(440px, 85vw); display: grid; gap: 12px; }
 @media (prefers-reduced-motion: reduce) {
-  .live-shine {
-    animation: none;
-    background: none;
-    color: rgb(var(--muted));
-  }
+  .m-local-spinner, .skeleton::after { animation: none !important; }
 }
+:root[data-motion="off"] .m-local-spinner, :root[data-motion="off"] .skeleton::after { animation: none !important; }
+:root[data-motion="off"] .agent-activity-mark [data-live] { visibility: hidden; }
+:root[data-motion="off"] .agent-activity-mark [data-rest] { opacity: 1 !important; }
 
 /* Node's date and time fields (components/date-time.tsx), the same as Ensemble's. */
 .dp-panel { position: fixed; z-index: 95; overflow-y: auto; border: 1px solid rgb(var(--line)); border-radius: 14px; background: rgb(var(--panel)); box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.55); animation: dp-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1); }

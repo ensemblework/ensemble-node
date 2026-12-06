@@ -56,7 +56,7 @@ function MemoryRow({ nodeId, memory }: { nodeId: string; memory: NodeMemory }) {
         <div className="flex items-start gap-2">
           <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${memory.archived ? "text-muted" : ""}`}>{memory.content}</span>
           <span className="-mr-1.5 -mt-1 flex shrink-0 items-center">
-            {busy ? <Spinner className="mx-1.5 h-3.5 w-3.5 text-muted" /> : null}
+            {busy ? <Spinner size={14} className="mx-1.5" /> : null}
             {editable && !memory.archived ? (
               <>
                 <RowButton label="Edit" disabled={busy} onClick={() => (setDraft(memory.content), setEditing(true))}>
@@ -118,7 +118,7 @@ export function NodeMemories({ nodeId }: { nodeId: string }) {
           Add
         </Button>
       </div>
-      {memories.isLoading ? <Spinner className="h-4 w-4 text-muted" /> : null}
+      {memories.isLoading ? <Spinner /> : null}
       {memories.error ? <p className="text-sm text-danger">{memories.error.message}</p> : null}
       <ul className="space-y-1.5" data-memories>
         {live.map((memory) => (

@@ -30,6 +30,7 @@ import type { AgentDecision, ApprovalRecord, Message, NodePublic, RunSession, Ru
 import { cardRunSettings, elapsedSeconds, formatElapsed, runEnded, runFacts, runStatus, shortPath, workLog } from "@/lib/work-log";
 import { ApprovalActions, DecisionActions } from "../decision-answer";
 import { External, Pill, Spinner } from "../ui";
+import { AgentActivityMark } from "../motion/agent-activity-mark";
 import { EvidenceGallery, type RequirementLink } from "./evidence";
 import { LiveView } from "./live-view";
 import { CheckpointChip } from "./owner-card";
@@ -327,6 +328,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                   <Pill tone="muted">Asked for its result</Pill>
                 </span>
               ) : null}
+              <AgentActivityMark kind={!ended && status === "running" ? "weave" : null} />
               <Pill tone={pill.tone}>{pill.label}</Pill>
               {canStop ? (
                 <button
@@ -337,7 +339,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                   title="Stop the run"
                   className="inline-flex h-7 items-center gap-1 rounded-md bg-ink/[.05] px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                 >
-                  {stop.isPending ? <Spinner className="h-3 w-3" /> : <CircleStop size={13} />} Stop
+                  {stop.isPending ? <Spinner size={12} /> : <CircleStop size={13} />} Stop
                 </button>
               ) : null}
             </div>
@@ -375,7 +377,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
       {quiet ? <p className="mt-2 text-[13px] text-muted">{quiet.note}</p> : queuedNote ? <p className="mt-2 text-[13px] text-muted">{queuedNote}</p> : null}
 
       {progress && !ended && !quiet && !queuedNote && !asks.length && !runApprovals.length && !carded.length ? (
-        <p className={`mt-2 truncate text-[13px] ${status === "running" || status === "claimed" ? "live-shine" : "text-muted"}`} title={progress} aria-live="polite">
+        <p className="mt-2 truncate text-[13px] text-muted" title={progress} aria-live="polite">
           {progress}
         </p>
       ) : null}
@@ -432,7 +434,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                 <p className="px-1 text-xs text-danger">{job.error.message}</p>
               ) : !detail || (steps.isLoading && !steps.data) ? (
                 <div className="flex justify-center py-3 text-muted">
-                  <Spinner className="h-4 w-4" />
+                  <Spinner />
                 </div>
               ) : !detail.runId ? (
                 <p className="px-1 py-1 text-xs text-muted">{ended ? "This run kept no steps." : "The steps appear here once the computer starts the run."}</p>

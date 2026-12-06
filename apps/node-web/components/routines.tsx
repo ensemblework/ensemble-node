@@ -870,7 +870,7 @@ function AssistantRoutineRow({ routine, enabled, highlight, onEdit }: { routine:
         <p className="mt-0.5 text-xs text-muted">{routine.when} · {routine.timezone}</p>
         <p className="mt-1 text-xs text-muted">{!enabled ? "Assistant routines are off" : routine.status === "paused" ? "Paused" : routine.nextRunAt ? `Next run ${untilText(routine.nextRunAt)}` : "No scheduled run"}</p>
         <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm text-muted">{routine.instruction}</p>
-        {running ? <p role="status" className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner size={12} /> Running now</p> : routine.lastRunAt ? <div className="mt-2 text-xs text-muted">
+        {running ? <p role="status" className="mt-2 flex items-center gap-2 text-xs text-muted"><Spinner size={14} /> Running now</p> : routine.lastRunAt ? <div className="mt-2 text-xs text-muted">
           <p>Last run {pastText(routine.lastRunAt)}{routine.lastStatus === "failed" ? " · did not finish" : ""}</p>
           {routine.lastSummary ? <p className="mt-1 line-clamp-2">{routine.lastSummary}</p> : null}
         </div> : null}

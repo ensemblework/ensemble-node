@@ -61,7 +61,8 @@ ensemble-node/
 │   │   │                        browser (live-card.tsx), a turn's trace in a drawer (trace-view.tsx), a stuck
 │   │   │                        plan step's one decision (plan-decision-card.tsx)
 │   │   ├── motion/              Ensemble's loaders: LocalSpinner (loading.tsx), skeletons and the splash
-│   │   │                        (skeletons.tsx), the agent activity mark (agent-activity-mark.tsx)
+│   │   │                        (skeletons.tsx), the agent activity mark and still knot (agent-activity-mark.tsx),
+│   │   │                        one moving mark per view (activity-view.tsx)
 │   │   ├── work/                work beside the chat: the tree nested under the open chat in the list (work-tree.tsx),
 │   │   │                        the panel that opens a plan, session or question on the right or as a sheet
 │   │   │                        (work-panel.tsx), and which item is open (work-store.ts)

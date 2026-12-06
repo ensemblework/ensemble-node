@@ -138,7 +138,7 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
                   </span>
                   <span className="min-w-0 flex-1 break-words">{option}</span>
                   {option === view.recommended ? <span className="col-start-2 justify-self-start rounded-full bg-accent/15 px-1.5 text-[10px] font-medium text-muted">Recommended</span> : null}
-                  {busy === `option:${option}` ? <Spinner size={12} className="col-start-2" /> : null}
+                  {busy === `option:${option}` ? <Spinner size={14} className="col-start-2" /> : null}
                 </button>
               </li>
             ))}

@@ -13,7 +13,7 @@ import { Bot, Brain, ChevronRight, Eye, Globe, Hammer, Info, MessageCircle, Plug
 import { formatDuration, groupKind, shortPath, stripAnsi, type WorkEntry, type WorkGroup, type WorkItem, type WorkKind } from "@/lib/work-log";
 import { CopyButton } from "./code-block";
 import { RichText } from "./rich-text";
-import { AgentActivityMark } from "../motion/agent-activity-mark";
+import { StillMark } from "../motion/agent-activity-mark";
 
 const ICON: Record<WorkKind | "mixed", LucideIcon> = {
   command: SquareTerminal,
@@ -39,7 +39,7 @@ const rowClass = "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-1
 const focusClass = "hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40";
 
 function Trailing({ status, ms }: { status: WorkEntry["status"] | "group"; ms: number | null }) {
-  if (status === "running") return <span className="-my-px flex shrink-0" role="img" aria-label="Running"><AgentActivityMark size="micro" kind="infinity" rest /></span>;
+  if (status === "running") return <span className="-my-px flex shrink-0" role="img" aria-label="Running"><StillMark /></span>;
   return ms !== null ? <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">{formatDuration(ms)}</span> : null;
 }
 

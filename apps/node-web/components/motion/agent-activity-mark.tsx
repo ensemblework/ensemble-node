@@ -6,6 +6,7 @@ import { mountAgentPlayer, markSizes, type AgentShape, type MarkSize } from "@en
 import { AI_SHOW_DELAY_MS } from "@/lib/motion-delay";
 import { useDelayedFlag } from "@/lib/use-delayed-flag";
 import { useAppearance } from "../appearance-provider";
+import { useInActivityView, useMovesHere } from "./activity-view";
 
 type Props = { kind: AgentShape | null; size?: MarkSize; rest?: boolean };
 
@@ -13,16 +14,26 @@ type Props = { kind: AgentShape | null; size?: MarkSize; rest?: boolean };
  * Ensemble's agent activity mark (`components/motion/agent-activity-mark.tsx`, `packages/brand/web-activity`):
  * open infinity, loop exchange or open weave while a node works, the Woven Chorus knot otherwise. It waits
  * 350 ms before it moves and folds back into the knot when the work ends. `rest` keeps the knot in its slot
- * while nothing moves. Quiet mode and reduced motion keep it still.
+ * while nothing moves (needed inside an ActivityView, where only the leading mark moves). Quiet mode and
+ * reduced motion keep it still. Lists use `StillMark`.
  */
 export const AgentActivityMark = memo(function AgentActivityMark({ kind, size = "inline", rest = false }: Props) {
-  const shown = useDelayedFlag(kind !== null, AI_SHOW_DELAY_MS);
+  const inView = useInActivityView();
+  const [host, setHost] = useState<HTMLSpanElement | null>(null);
+  const wanted = useMovesHere(host, kind !== null) ? kind : null;
+  const shown = useDelayedFlag(wanted !== null, AI_SHOW_DELAY_MS);
   const [retained, retain] = useState(false);
   const settled = useCallback(() => retain(false), []);
   useEffect(() => { if (shown) retain(true); }, [shown]);
-  if (shown || retained) return <Player kind={kind} size={size} settled={settled} />;
-  return rest ? <Still size={size} /> : null;
+  const mark = shown || retained ? <Player kind={wanted} size={size} settled={settled} /> : rest ? <Still size={size} /> : null;
+  // Inside a view the slot stays one element, so the view can follow it while the knot turns into motion and back.
+  return inView && mark ? <span ref={setHost} className="agent-activity-slot">{mark}</span> : mark;
 });
+
+/** The still knot: a working row's status in a list (Ensemble keeps list cues still). */
+export function StillMark({ size = "micro" }: { size?: MarkSize }) {
+  return <Still size={size} />;
+}
 
 function Knot({ size }: { size: MarkSize }) {
   const id = useId();

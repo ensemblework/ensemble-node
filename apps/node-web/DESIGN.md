@@ -349,7 +349,7 @@ Neutral greys carry the whole interface; colour is reserved for who is speaking 
 - **Satin Gold** (`accent`, #D7B56F dark, #876324 light), with **Gold Ink** (`accent-ink`) on top: Ensemble's shared accent. It fills your own bubbles outside DMs (mixed 24% over the canvas in dark, 18% in light), primary buttons, the send button outside DMs, unread counts and the unread dot. The appearance setting can swap it for Indigo, Tide, Rose or Moss, which take exactly the same role.
 
 ### Secondary
-- **Node Signature Colours** (`node-gold`, `node-blue`, `node-coral`, `node-sage`, `node-lavender`, `node-sand`, `node-teal`, `node-pink`): each node carries one, chosen with its face. It appears only through that node: its face, its name line and its mentions (text mixed 58% toward ink by `.node-ink` so it holds contrast in both themes; mention washes at 14%), and in its DM your bubbles, the send button and the working spinner (`--chat-tint`).
+- **Node Signature Colours** (`node-gold`, `node-blue`, `node-coral`, `node-sage`, `node-lavender`, `node-sand`, `node-teal`, `node-pink`): each node carries one, chosen with its face. It appears only through that node: its face, its name line and its mentions (text mixed 58% toward ink by `.node-ink` so it holds contrast in both themes; mention washes at 14%), and in its DM your bubbles and the send button (`--chat-tint`).
 
 ### Tertiary
 - **Needs-You Amber** (`warn`): something waits for you. The needs-you dot, "Needs you" labels, the ask line's wash, the dot on a chat's face, a send blocker's note.
@@ -482,7 +482,7 @@ Tactile and restrained: they press, they do not glow.
 ### Navigation
 - **Chat list rows:** 8px corners, 6px by 8px padding, a 48px face, the name at 13.5px (semibold when unread), the time or an amber "Needs you", and the latest line at 12.5px. The open chat fills with `raised`; hover with `raised` at 55%. Unread is a gold count; something waiting is an amber dot on the face.
 - **Work tree:** under the open chat on a hairline rail indented 32px: 28px rows, 12.5px text, 14px of indent per depth, a 16px node glyph, the agent's mark and a state icon. The selected row fills with `raised`; the "questions for you" row is amber text.
-- **State icons:** Ensemble's open infinity, 20 by 18px (working), the amber needs-you dot (needs you), a green tick (done), a red cross (failed), a faint minus circle (stopped), a faint hollow circle (waiting).
+- **State icons:** the still Ensemble knot, 20 by 18px (working), the amber needs-you dot (needs you), a green tick (done), a red cross (failed), a faint minus circle (stopped), a faint hollow circle (waiting).
 - **Filters and segmented choices:** 28px text buttons with the chosen one filled `raised`; a segmented control lifts its choice onto `panel` with a hairline and a 1px shadow.
 - **Mobile:** the chat list is a left drawer; the phone header carries the menu, the mark and search, with an amber dot on the menu when something waits.
 
@@ -494,8 +494,8 @@ Faces are canvas-drawn signatures (`lib/node-face.js`): a shape (orb, square, sp
 
 ### Motion and live states
 - **Timing:** state changes take 100 to 160ms; popovers arrive in 150ms from 4px above at 98%; side drawers in 260ms from 24px on the drawer curve; centred sheets and scrims in 180ms; a new message rises 5px over 160ms. Nothing scales from zero, and surfaces opened from the keyboard (search) appear at once.
-- **Working:** Ensemble's agent activity mark: loop exchange while a node waits for its first words, open weave while it writes or a run works, open infinity on a working row. The needs-you dot (7px amber) sends out a fading ring every 2s.
-- **Loading:** Ensemble's LocalSpinner (a neutral ring) for ordinary requests, its skeletons for content, its splash while Node opens. Nothing appears before 250ms (350ms for agent marks). A running line's text is plain muted text; there is no gradient text.
+- **Working:** Ensemble's agent activity mark: loop exchange while a node waits for its first words, open weave while it writes or a run works. Only one mark moves in a view (the chat, the work panel); list rows keep the still knot. The needs-you dot (7px amber) sends out a fading ring every 2s.
+- **Loading:** Ensemble's LocalSpinner (a neutral ring) for ordinary requests, its skeletons for content, its splash while Node opens. Spinners and skeletons appear after 250ms; an agent mark shows its still knot at once and moves after 350ms. Opening is one continuous splash. A running line's text is plain muted text; there is no gradient text.
 - **Reduced motion and Motion off** stop every loop and entrance; the device's preference always wins.
 
 ### Named Rules
@@ -522,5 +522,5 @@ Faces are canvas-drawn signatures (`lib/node-face.js`): a shape (orb, square, sp
 - **Don't** pair a border with a drop shadow.
 - **Don't** set uppercase kickers, eyebrows or tracked-out labels.
 - **Don't** redraw, restyle, recolour or re-animate a node's face, or show a vendor logo in its place.
-- **Don't** use gradient text, except the existing `.live-shine` working cue.
+- **Don't** use gradient text.
 - **Don't** colour a person's name or mention; colour is for nodes, and gold is for you.

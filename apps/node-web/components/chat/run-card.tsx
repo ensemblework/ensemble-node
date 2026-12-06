@@ -328,7 +328,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                   <Pill tone="muted">Asked for its result</Pill>
                 </span>
               ) : null}
-              <AgentActivityMark kind={!ended && status === "running" ? "weave" : null} />
+              <AgentActivityMark kind={!ended && status === "running" ? "weave" : null} rest={!ended && status === "running"} />
               <Pill tone={pill.tone}>{pill.label}</Pill>
               {canStop ? (
                 <button
@@ -339,7 +339,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                   title="Stop the run"
                   className="inline-flex h-7 items-center gap-1 rounded-md bg-ink/[.05] px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                 >
-                  {stop.isPending ? <Spinner size={12} /> : <CircleStop size={13} />} Stop
+                  {stop.isPending ? <Spinner size={14} /> : <CircleStop size={13} />} Stop
                 </button>
               ) : null}
             </div>

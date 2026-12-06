@@ -15,6 +15,7 @@ import type { SessionSummary } from "@/lib/types";
 import { useFileWorkspace } from "./files/workspace";
 import { ModelLogo } from "./model-logo";
 import { Button, Drawer, IconButton, Notice, Spinner } from "./ui";
+import { SkeletonRows } from "./motion/skeletons";
 
 function SessionRow({ row }: { row: SessionSummary }) {
   const titleId = useId();
@@ -103,7 +104,7 @@ export function SessionsView() {
         <input name="session-search" autoComplete="off" spellCheck={false} aria-label="Search sessions" placeholder="Find a session, node, crew or file…" value={typed} onChange={event => setTyped(event.target.value)} className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted sm:text-sm" />
         {list.isFetching && !list.isLoading ? <Spinner size={14} /> : null}
       </label>
-      {list.isLoading ? <div className="flex justify-center py-10 text-muted" role="status" aria-label="Loading sessions"><Spinner /></div>
+      {list.isLoading ? <SkeletonRows count={3} rowClassName="h-20 rounded-2xl" className="space-y-3" label="Loading sessions" />
         : list.error ? <Notice tone="error">{list.error.message}</Notice>
           : rows.length ? <div className="space-y-4">
             <ul className="space-y-3" aria-label="Sessions">{(expanded ? rows : rows.slice(0, 5)).map(row => <SessionRow key={row.id} row={row} />)}</ul>

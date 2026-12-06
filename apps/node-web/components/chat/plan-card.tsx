@@ -29,7 +29,7 @@ import { toast, toastError } from "@/lib/toast";
 import type { Attempt, Message, PlanData, PlanRoutine, PlanStep } from "@/lib/types";
 import { nodeTint, NodeAvatar } from "../node-avatar";
 import { Pill, Spinner } from "../ui";
-import { AgentActivityMark } from "../motion/agent-activity-mark";
+import { StillMark } from "../motion/agent-activity-mark";
 import { ApprovalCard } from "./approval-card";
 import { EvidenceGallery, type RequirementLink } from "./evidence";
 import { HelperThreadChip } from "./helper-thread";
@@ -60,7 +60,7 @@ function withRuns(loaded: readonly Message[], read: readonly Message[] | undefin
 function StepIcon({ step, held }: { step: PlanStep; held: boolean }) {
   const outcome = stepOutcome(step);
   if (held) return <Hourglass size={14} className="text-warn" aria-hidden />;
-  if (step.status === "working") return <span className="-mx-0.5 -my-px flex"><AgentActivityMark size="micro" kind="infinity" rest /></span>;
+  if (step.status === "working") return <span className="-mx-0.5 -my-px flex"><StillMark /></span>;
   if (step.status === "done" && outcome === "fail") return <CircleX size={15} className="text-danger" aria-hidden />;
   if (step.status === "done" && (outcome === "blocked" || outcome === "unverified")) return <AlertTriangle size={15} className="text-warn" aria-hidden />;
   if (step.status === "done") return <Check size={15} className="text-ok" aria-hidden />;
@@ -116,7 +116,7 @@ function StopButton({ onStop, stopping, label }: { onStop: () => void; stopping:
       title={label}
       className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
     >
-      {stopping ? <Spinner size={12} /> : <CircleStop size={13} aria-hidden />} {stopping ? "Stopping…" : "Stop"}
+      {stopping ? <Spinner size={14} /> : <CircleStop size={13} aria-hidden />} {stopping ? "Stopping…" : "Stop"}
     </button>
   );
 }

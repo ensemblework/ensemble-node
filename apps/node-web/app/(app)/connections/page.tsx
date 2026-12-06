@@ -7,7 +7,8 @@ import { CONNECTOR_TRADEMARK_NOTICE } from "@/lib/connector-logos";
 import { connectorStatus } from "@/lib/ensemble";
 import { useConnectors, useMcpConnections } from "@/lib/hooks";
 import type { ConnectorEntry, McpConnection } from "@/lib/types";
-import { External, Notice, Pill, Segmented, Spinner } from "@/components/ui";
+import { External, Notice, Pill, Segmented } from "@/components/ui";
+import { SkeletonRows } from "@/components/motion/skeletons";
 import { ConnectorLogo } from "@/components/connector-logo";
 
 const TONE_CLASS = { ok: "text-ok", warn: "text-warn", danger: "text-danger", muted: "text-muted" } as const;
@@ -115,9 +116,7 @@ export default function ConnectionsPage() {
         </div>
 
         {entries.isLoading ? (
-          <div className="flex justify-center py-10 text-muted">
-            <Spinner />
-          </div>
+          <SkeletonRows count={4} rowClassName="h-14" label="Loading connections" />
         ) : entries.error ? (
           <Notice tone="error">{entries.error.message}</Notice>
         ) : (

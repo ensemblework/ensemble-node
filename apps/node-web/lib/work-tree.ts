@@ -63,7 +63,8 @@ export function runState(status: string | null | undefined, asking = false): Wor
   if (value === "failed" || value === "errored") return "failed";
   if (value === "cancelled" || value === "stopped") return "stopped";
   if (runEnded(value)) return "done";
-  if (value === "queued") return "waiting";
+  // Queued, starting and stopping stay still, as in Ensemble: only a run at work reads as working.
+  if (value === "queued" || value === "claimed" || value === "stopping") return "waiting";
   return "working";
 }
 

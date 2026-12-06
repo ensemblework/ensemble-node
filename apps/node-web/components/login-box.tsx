@@ -349,7 +349,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
         )}
         {working && !busy ? (
           <p className="flex items-center gap-2 text-xs text-muted" role="status">
-            <Spinner size={12} /> Working on {computer}…
+            <Spinner size={14} /> Working on {computer}…
           </p>
         ) : null}
         {typeof data.note === "string" && data.note ? <p className="text-xs text-muted">{data.note}</p> : null}

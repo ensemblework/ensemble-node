@@ -27,6 +27,8 @@ import { RoomAvatar } from "../room-avatar";
 import { useAppearance } from "../appearance-provider";
 import { ToolIcon } from "../tool-icon";
 import { Drawer, IconButton, MenuItem, Spinner, useDismiss } from "../ui";
+import { ActivityView } from "../motion/activity-view";
+import { SkeletonRows } from "../motion/skeletons";
 import { Composer, type ComposerDraft, type MentionOption } from "./composer";
 import { HelperThreadView } from "./helper-thread";
 import { authorLabel, MessageItem, replyOf, type MessageContext } from "./message";
@@ -807,17 +809,16 @@ export function RoomView({ roomId }: { roomId: string }) {
         {...(isPeople ? { id: "room-timeline", role: "tabpanel", "aria-labelledby": `tab-${tab}` } : {})}
       >
         <div ref={content} className="mx-auto w-full max-w-[800px] px-3 pb-6 pt-4 md:px-6">
+          <ActivityView>
           {hasOlder ? (
             <div className="flex justify-center pb-2">
               <button type="button" onClick={() => void older()} disabled={loadingOlder} className="inline-flex h-7 items-center gap-2 rounded-full bg-raised px-3 text-xs text-muted transition-colors duration-100 hover:text-ink disabled:opacity-60">
-                {loadingOlder ? <Spinner size={12} /> : null} Load earlier messages
+                {loadingOlder ? <Spinner size={14} /> : null} Load earlier messages
               </button>
             </div>
           ) : null}
           {messages.isLoading ? (
-            <div className="flex justify-center py-10 text-muted">
-              <Spinner />
-            </div>
+            <SkeletonRows count={4} rowClassName="h-14" className="space-y-3 py-4" label="Loading messages" />
           ) : messages.error && !loaded.length ? (
             <div className="py-10 text-center text-sm text-muted">
               {messages.error.message}{" "}
@@ -926,6 +927,7 @@ export function RoomView({ roomId }: { roomId: string }) {
                 );
               })
             : null}
+          </ActivityView>
         </div>
       </div>
       )}

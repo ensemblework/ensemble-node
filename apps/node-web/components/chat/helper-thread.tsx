@@ -83,7 +83,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
           ) : null
         ) : thread.helper ? (
           <button type="button" onClick={() => void keep()} disabled={keeping} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink hover:bg-raised disabled:opacity-50">
-            {keeping ? <Spinner size={12} /> : <UserPlus size={12} aria-hidden />} Keep as a node
+            {keeping ? <Spinner size={14} /> : <UserPlus size={12} aria-hidden />} Keep as a node
           </button>
         ) : null}
       </div>

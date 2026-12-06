@@ -9,6 +9,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toastError } from "@/lib/toast";
 import { Drawer, IconButton } from "../ui";
+import { ActivityView } from "../motion/activity-view";
 
 const KEY = "node.work-panel-width";
 const MIN = 360;
@@ -65,7 +66,7 @@ export function WorkPanel({ open, title, subtitle, icon, onClose, onBack, action
             {actions}
           </div>
         ) : null}
-        {children}
+        <ActivityView>{children}</ActivityView>
       </Drawer>
     );
   }
@@ -76,7 +77,7 @@ export function WorkPanel({ open, title, subtitle, icon, onClose, onBack, action
         {actions}
         <IconButton label="Close the work panel" onClick={onClose}><X /></IconButton>
       </div>
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{children}</div>
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"><ActivityView>{children}</ActivityView></div>
       <div role="separator" aria-label="Work panel width" aria-orientation="vertical" aria-valuemin={MIN} aria-valuemax={MAX} aria-valuenow={width} tabIndex={0}
         title="Drag or use arrow keys to resize. Double-click to reset."
         className="sidebar-resize absolute -left-1 inset-y-0 z-20 w-2 cursor-col-resize touch-none"

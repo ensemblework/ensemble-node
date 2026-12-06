@@ -110,7 +110,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
           >
             {target.isLoading ? (
               <p className="flex items-center gap-2 text-xs text-muted" role="status">
-                <Spinner size={12} /> Checking how the password reaches {computer}…
+                <Spinner size={14} /> Checking how the password reaches {computer}…
               </p>
             ) : target.error ? (
               <Notice tone="error">{target.error.message}</Notice>

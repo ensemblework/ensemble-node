@@ -44,7 +44,7 @@ function SpaceHeader({ room, meId, onSettings }: Pick<Props, "room" | "meId" | "
   const space = useRoomSpace(room.id, true);
   const { join } = useSpaceActions(room.id);
   const creator = room.createdBy === meId;
-  if (space.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (space.isLoading) return <Spinner />;
   if (space.error) return <p className="text-sm text-danger">{space.error.message}</p>;
   const view = space.data;
   if (!view?.space) {
@@ -161,7 +161,7 @@ function Tasks(props: Omit<Props, "onSettings"> & { spaceId: string }) {
   const board = useRoomBoard(props.room.id, true);
   const [done, setDone] = useState(false);
   const groups = useMemo(() => boardGroups(board.data?.tasks ?? []), [board.data]);
-  if (board.isLoading) return <Spinner className="h-4 w-4 text-muted" />;
+  if (board.isLoading) return <Spinner />;
   if (board.error) return <p className="text-sm text-danger">{board.error.message}</p>;
   const total = board.data?.tasks.length ?? 0;
   return (
@@ -277,7 +277,7 @@ function AddPage({ roomId, spaceId, editor, followed, onDone }: { roomId: string
         </button>
       </div>
       {found.isLoading ? (
-        <Spinner className="h-3.5 w-3.5 text-muted" />
+        <Spinner size={14} />
       ) : pages.length ? (
         <ul className="max-h-56 space-y-0.5 overflow-y-auto scroll-thin" aria-label="Pages">
           {pages.map((page) => (
@@ -313,7 +313,7 @@ function Pages({ roomId, spaceId, editor }: { roomId: string; spaceId: string; e
     <section aria-label="Pages the room follows" className="space-y-2">
       <Heading title="Pages the room follows" hint="A contract tells the people whose tasks use it when it changes; the decisions log keeps what the room decided; a watched page's edits reach whoever watches it." />
       {pages.isLoading ? (
-        <Spinner className="h-4 w-4 text-muted" />
+        <Spinner />
       ) : pages.error ? (
         <p className="text-sm text-danger">{pages.error.message}</p>
       ) : pages.data?.length ? (
@@ -350,7 +350,7 @@ function Decisions({ roomId, meId, spaceId, onJump }: { roomId: string; meId: st
         ) : null}
       </div>
       {decisions.isLoading ? (
-        <Spinner className="h-4 w-4 text-muted" />
+        <Spinner />
       ) : decisions.error ? (
         <p className="text-sm text-danger">{decisions.error.message}</p>
       ) : decisions.data?.length ? (

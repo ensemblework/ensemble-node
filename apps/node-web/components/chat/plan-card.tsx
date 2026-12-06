@@ -29,6 +29,7 @@ import { toast, toastError } from "@/lib/toast";
 import type { Attempt, Message, PlanData, PlanRoutine, PlanStep } from "@/lib/types";
 import { nodeTint, NodeAvatar } from "../node-avatar";
 import { Pill, Spinner } from "../ui";
+import { StillMark } from "../motion/agent-activity-mark";
 import { ApprovalCard } from "./approval-card";
 import { EvidenceGallery, type RequirementLink } from "./evidence";
 import { HelperThreadChip } from "./helper-thread";
@@ -59,7 +60,7 @@ function withRuns(loaded: readonly Message[], read: readonly Message[] | undefin
 function StepIcon({ step, held }: { step: PlanStep; held: boolean }) {
   const outcome = stepOutcome(step);
   if (held) return <Hourglass size={14} className="text-warn" aria-hidden />;
-  if (step.status === "working") return <span className="work-spinner" aria-hidden />;
+  if (step.status === "working") return <span className="-mx-0.5 -my-px flex"><StillMark /></span>;
   if (step.status === "done" && outcome === "fail") return <CircleX size={15} className="text-danger" aria-hidden />;
   if (step.status === "done" && (outcome === "blocked" || outcome === "unverified")) return <AlertTriangle size={15} className="text-warn" aria-hidden />;
   if (step.status === "done") return <Check size={15} className="text-ok" aria-hidden />;
@@ -115,7 +116,7 @@ function StopButton({ onStop, stopping, label }: { onStop: () => void; stopping:
       title={label}
       className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
     >
-      {stopping ? <Spinner className="h-3 w-3" /> : <CircleStop size={13} aria-hidden />} {stopping ? "Stopping…" : "Stop"}
+      {stopping ? <Spinner size={14} /> : <CircleStop size={13} aria-hidden />} {stopping ? "Stopping…" : "Stop"}
     </button>
   );
 }
@@ -383,7 +384,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
             </div>
           ) : null}
           {said ? (
-            <div className={working ? "live-shine" : ""}>
+            <div className={working ? "text-muted" : ""}>
               <RichText text={said} handles={ctx.handles} small kindLinks />
             </div>
           ) : null}
@@ -403,7 +404,7 @@ function Step({ step, plan, planId, cards, ctx, onOpen, asking }: { step: PlanSt
           <RichText text={said} handles={ctx.handles} small kindLinks />
         </div>
       ) : working && step.progress ? (
-        <p className="live-shine -mt-1 truncate pb-2.5 pl-[2.375rem] pr-3 text-[12.5px]" title={oneLine(step.progress)} aria-live="polite">
+        <p className="-mt-1 truncate pb-2.5 pl-[2.375rem] pr-3 text-[12.5px] text-muted" title={oneLine(step.progress)} aria-live="polite">
           {oneLine(step.progress)}
         </p>
       ) : null}
@@ -446,7 +447,7 @@ function WorkCard({ message, plan, cards, ctx, onOpen }: { message: Message; pla
       <NoteLine plan={plan} />
       {said ? (
         step?.status === "working" ? (
-          <p className="live-shine truncate text-[13px]" title={oneLine(said)} aria-live="polite">
+          <p className="truncate text-[13px] text-muted" title={oneLine(said)} aria-live="polite">
             {oneLine(said)}
           </p>
         ) : (

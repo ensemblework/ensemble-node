@@ -34,8 +34,9 @@ import type { Message } from "@/lib/types";
 import { Countdown, useTimeLeft } from "./countdown";
 import { TakeoverView, type RemoteSettled } from "./takeover-view";
 import { Button, Spinner } from "./ui";
+import { Skeleton } from "./motion/skeletons";
 
-const QrCode = dynamic(() => import("./qr-code"), { ssr: false, loading: () => <span className="block h-[200px] w-[200px] shrink-0 animate-pulse rounded-lg bg-raised" aria-hidden /> });
+const QrCode = dynamic(() => import("./qr-code"), { ssr: false, loading: () => <Skeleton className="h-[200px] w-[200px] shrink-0 rounded-lg" /> });
 
 type Answered = { message: Message; result: { status: string; message?: string } };
 
@@ -348,7 +349,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
         )}
         {working && !busy ? (
           <p className="flex items-center gap-2 text-xs text-muted" role="status">
-            <Spinner className="h-3 w-3" /> Working on {computer}…
+            <Spinner size={14} /> Working on {computer}…
           </p>
         ) : null}
         {typeof data.note === "string" && data.note ? <p className="text-xs text-muted">{data.note}</p> : null}

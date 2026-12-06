@@ -64,6 +64,8 @@ test("run states read at a glance", () => {
   assert.equal(runState("waiting_approval"), "needs-you");
   assert.equal(runState("running", true), "needs-you");
   assert.equal(runState("queued"), "waiting");
+  assert.equal(runState("claimed"), "waiting");
+  assert.equal(runState("stopping"), "waiting");
   assert.equal(runState("failed"), "failed");
   assert.equal(runState("succeeded"), "done");
 });

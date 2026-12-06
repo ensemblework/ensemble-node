@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Info, X } from "
 import { createPortal } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type RefObject, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { dismissToast, TOAST_MS, toastError, useToasts, type Toast } from "@/lib/toast";
-import { BrandMotion } from "./brand-motion";
+import { LocalSpinner } from "./motion/loading";
 import { routeHubClick, useOpensInHub } from "@/lib/embed-client";
 
 type Tone = "primary" | "ghost" | "danger" | "quiet";
@@ -98,7 +98,7 @@ export function Button({ tone = "primary", size = "md", className = "", busy, ch
       disabled={rest.disabled || busy}
       className={`inline-flex min-w-0 max-w-full select-none items-center justify-center font-medium transition-[transform,background-color,color,filter] duration-150 ease-out enabled:active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-50 ${size === "sm" ? "min-h-7 gap-1.5 rounded-md px-2.5 py-1 text-xs" : "min-h-9 gap-2 rounded-lg px-3.5 py-1.5 text-[13px]"} ${tones[tone]} ${className}`}
     >
-      {busy ? <Spinner className={size === "sm" ? "h-3 w-3" : ""} /> : null}
+      {busy ? <Spinner size={size === "sm" ? 14 : 16} /> : null}
       {children}
     </button>
   );
@@ -112,8 +112,9 @@ export function IconButton({ label, className = "", children, ...rest }: ButtonH
   );
 }
 
-export function Spinner({ className = "" }: { className?: string }) {
-  return <span className={`inline-flex h-4 w-4 shrink-0 ${className}`} aria-hidden><BrandMotion size={16} className="!h-full !w-full" /></span>;
+/** Ordinary request feedback: Ensemble's LocalSpinner (at least 14 px, shown after 250 ms). A node's own work uses AgentActivityMark. */
+export function Spinner({ size = 16, active = true, className, tone }: { size?: number; active?: boolean; className?: string; tone?: "on-dark" }) {
+  return <LocalSpinner size={size} active={active} className={className} tone={tone} />;
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {

@@ -7,7 +7,7 @@ const problems = environmentProblems(process.env);
 if (problems.length) throw new Error(`Ensemble Node build settings:\n- ${problems.join("\n- ")}`);
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@ensemble/ide-theme", "@ensemble-node/document-viewers"],
+  transpilePackages: ["@ensemble/ide-theme", "@ensemble-node/document-viewers", "@ensemble-node/brand"],
   webpack(config) {
     config.resolve.extensionAlias = { ...config.resolve.extensionAlias, ".js": [".ts", ".tsx", ".js"] };
     return config;

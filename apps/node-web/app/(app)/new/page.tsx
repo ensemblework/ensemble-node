@@ -16,7 +16,8 @@ import { HandleInput } from "@/components/handle-input";
 import { AppearancePicker, NodeAvatar } from "@/components/node-avatar";
 import { NodePicker } from "@/components/node-picker";
 import { NodePreview } from "@/components/node-preview";
-import { Button, Field, Input, Notice, Segmented, Spinner, Textarea } from "@/components/ui";
+import { Button, Field, Input, Notice, Segmented, Textarea } from "@/components/ui";
+import { ContentSkeleton } from "@/components/motion/skeletons";
 
 type Tab = "node" | "crew" | "room";
 
@@ -617,11 +618,7 @@ function NewPage() {
     if (isTab(wanted)) setTab(wanted);
   }, [wanted]);
   if (!boot.data) {
-    return (
-      <div className="flex h-full items-center justify-center text-muted">
-        <Spinner />
-      </div>
-    );
+    return <ContentSkeleton />;
   }
   return (
     <div className="scroll-thin h-full overflow-y-auto">

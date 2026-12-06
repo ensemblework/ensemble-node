@@ -138,7 +138,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
         >
           <ModelLogo model={actualModel} provider={value.provider} size={14} decorative />
           <span className="truncate">{current ? shortModelName(current.label) : value.model ? name : shortModelName(preset?.label ?? fallback)}</span>
-          {busy ? <Spinner className="h-3 w-3" /> : <ChevronDown size={12} className="shrink-0" />}
+          {busy ? <Spinner size={14} /> : <ChevronDown size={12} className="shrink-0" />}
         </button>
       )}
 
@@ -182,7 +182,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
           {query && !sections.length ? <p className="px-2.5 py-3 text-sm text-muted">No model matches “{query}”.</p> : null}
           {loading ? (
             <p className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted">
-              <Spinner className="h-3 w-3" /> Looking for your API keys and AI plans…
+              <Spinner size={14} /> Looking for your API keys and AI plans…
             </p>
           ) : null}
           {problems.map((problem) => (

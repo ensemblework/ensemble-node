@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useBootstrap } from "@/lib/hooks";
 import { dmRoomOf } from "@/components/shell";
-import { Spinner } from "@/components/ui";
+import { ContentSkeleton } from "@/components/motion/skeletons";
 
 /** A node's settings live with its direct chat: this address opens them there. */
 export default function NodePage() {
@@ -17,5 +17,5 @@ export default function NodePage() {
     if (dm) router.replace(`/r/${dm.id}?settings=1`);
   }, [dm, router]);
   if (boot.data && !dm) return <div className="p-8 text-sm text-muted">That node is not available. <Link href="/chat" className="link-quiet">Back</Link></div>;
-  return <div className="flex h-full items-center justify-center text-muted"><Spinner /></div>;
+  return <ContentSkeleton />;
 }

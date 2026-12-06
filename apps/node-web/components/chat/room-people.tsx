@@ -120,7 +120,7 @@ function ShareableItems({ roomId, open }: { roomId: string; open: boolean }) {
           </div>
           {candidates.isLoading ? (
             <div className="flex justify-center py-2 text-muted">
-              <Spinner className="h-3.5 w-3.5" />
+              <Spinner size={14} />
             </div>
           ) : found.length ? (
             <ul className="max-h-60 space-y-0.5 overflow-y-auto scroll-thin" aria-label="Results">

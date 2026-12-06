@@ -146,9 +146,9 @@ export function OriginalEditor({ fileKey }: { fileKey: string }) {
     </div>
     {!markdownPreview ? <SelectionAction view={editorView} quote={quote} onQuote={workspace.quote} /> : null}
     {!data?.binary && !readingFocus ? <footer className="flex min-h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-[11px] text-muted">
-      <span className={`inline-flex items-center gap-1.5 ${file.status === "error" || file.status === "conflict" ? "text-danger" : ""}`} role="status">{file.status === "saving" ? <Spinner className="!size-3" /> : status === "Saved" ? <Check size={12} /> : null}{status}</span>
+      <span className={`inline-flex items-center gap-1.5 ${file.status === "error" || file.status === "conflict" ? "text-danger" : ""}`} role="status">{file.status === "saving" ? <Spinner size={14} /> : status === "Saved" ? <Check size={12} /> : null}{status}</span>
       {data && !data.readOnly ? <IconButton label="Save file (Ctrl or Cmd S)" className="!size-7" disabled={!dirty || file.status === "saving"} onClick={onSave}><Save size={13} /></IconButton> : null}
-      {data ? <IconButton label="Refresh original (compare if unsaved)" className="!size-7" disabled={file.refreshing} onClick={() => void workspace.store.refresh(fileKey)}>{file.refreshing ? <Spinner className="!size-3" /> : <RefreshCw size={12} />}</IconButton> : null}
+      {data ? <IconButton label="Refresh original (compare if unsaved)" className="!size-7" disabled={file.refreshing} onClick={() => void workspace.store.refresh(fileKey)}>{file.refreshing ? <Spinner size={14} /> : <RefreshCw size={12} />}</IconButton> : null}
       <span className="ml-auto hidden shrink-0 tabular-nums sm:inline">Ln {selection.line}, Col {selection.column}</span>
     </footer> : null}
   </>;

@@ -364,7 +364,7 @@ function FilesPicker({ open, onClose, attachments }: { open: boolean; onClose: (
             aria-label="Search your Files by name"
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
-          {files.isFetching ? <Spinner className="h-3.5 w-3.5 text-muted" /> : null}
+          {files.isFetching ? <Spinner size={14} /> : null}
         </label>
         {files.error ? <p className="px-1 text-sm text-danger">{files.error.message}</p> : null}
         {files.data && !rows.length ? (
@@ -435,7 +435,7 @@ function ShelfChip({ row, onRemove, onRetry }: { row: Attachment; onRemove: () =
         {row.preview ? <img src={row.preview} alt="" className="h-full w-full object-cover" /> : <FileKindIcon kind={row.kind} size={18} />}
         {uploading ? (
           <span className="absolute inset-0 flex items-center justify-center bg-bg/50">
-            <Spinner className="h-4 w-4 text-ink" />
+            <Spinner />
           </span>
         ) : null}
       </span>

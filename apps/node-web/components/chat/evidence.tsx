@@ -229,7 +229,7 @@ function PictureTile({ item, via, onOpen, requirement, alone }: Tile & { onOpen:
           </span>
         ) : (
           <span className="flex h-full items-center justify-center text-muted">
-            <Spinner className="h-3.5 w-3.5" />
+            <Spinner size={14} />
           </span>
         )}
         {tall && shown && "url" in shown ? (
@@ -314,7 +314,7 @@ function FileRow({ item, via, requirement, onOpen }: Tile & { onOpen: (inDialog:
         title={`Open ${item.name}`}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-2 text-left hover:bg-raised/50"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-raised">{saving.busy ? <Spinner className="h-3.5 w-3.5 text-muted" /> : <FileTypeIcon type={type} />}</span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-raised">{saving.busy ? <Spinner size={14} /> : <FileTypeIcon type={type} />}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium">{item.name}</span>
           <span className="block truncate text-[11px] text-muted" aria-live={saving.busy ? "polite" : undefined}>
@@ -347,7 +347,7 @@ function AudioTile({ item, via, requirement }: Tile) {
           <span className="block truncate text-[11px] text-muted">{saving.busy ? `Downloading${saving.progress ? ` ${saving.progress}%` : "…"}` : [type.label, durationLabel(item.durationMs), size].filter(Boolean).join(" · ")}</span>
         </span>
         <button type="button" disabled={saving.busy} onClick={saving.start} aria-label={`Download ${item.name}`} title="Download" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink disabled:opacity-60">
-          {saving.busy ? <Spinner className="h-3.5 w-3.5" /> : <Download size={15} aria-hidden />}
+          {saving.busy ? <Spinner size={14} /> : <Download size={15} aria-hidden />}
         </button>
       </figcaption>
       {failed ? (
@@ -367,7 +367,7 @@ function AudioTile({ item, via, requirement }: Tile) {
 function LargePicture({ item, via }: { item: EvidenceItem; via: string | null }) {
   const shown = usePicture(item.id, true, via);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
-  if (!shown) return <Spinner className="h-5 w-5 text-white/80" />;
+  if (!shown) return <Spinner size={20} tone="on-dark" />;
   if ("error" in shown) {
     return (
       <div className="max-w-sm space-y-3 text-center text-sm text-white/85">

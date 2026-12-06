@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/ensemblework/ensemble",
-  "commit": "9d64fb3f7f3e42f6646d5099ddf41ccd22c395bf",
+  "commit": "da3bb019c2e5b2a2eab87a1449a3b6686490252c",
   "files": [
     {
       "path": "packages/brand/index.js",
@@ -16,15 +16,15 @@
     },
     {
       "path": "packages/brand/geometry.js",
-      "sha256": "73ae6c681b3c33f7ef3caea3ec94fbf2eaea732e5264f7f5cd4ff0ec0218b210"
+      "sha256": "c4bd59c2b3b52f360be2a94e833a7b2d9869606a96245db05df44c4912ad533c"
     },
     {
       "path": "packages/brand/motion.js",
-      "sha256": "f739561b257079ad8085a5c8eea5890b191431928bc0c66098615ca1a00dbac8"
+      "sha256": "ff1cb28ba6af1c37aa58e7ea39e6c2ed50ac27f12d38ab0c5986d20bd709fb33"
     },
     {
       "path": "packages/brand/motion.d.ts",
-      "sha256": "fa94777ab4e4cb3d377f7db20857ab83a9df5de39966a7510b8c82f48a15b616"
+      "sha256": "a1b0708c1ee09db1c1b65618fa872604c456c13d0c9e987d6f88eafc432e3d9f"
     },
     {
       "path": "packages/brand/motion-data.json",
@@ -32,7 +32,19 @@
     },
     {
       "path": "packages/brand/motion.css",
-      "sha256": "78d5c534ad75a2c148e698101539ded973fb8b9f044b16f49b12a10e3b9a0887"
+      "sha256": "843aa0188a239ba5407856530e6e24f027ee2c285d8e9ee9e2a5667b3d1207ed"
+    },
+    {
+      "path": "packages/brand/web-activity/index.ts",
+      "sha256": "816c2ec799f72499f693acdf03e9ab98b168e11600fca24a6c357acc5af277c6"
+    },
+    {
+      "path": "packages/brand/web-activity/geometry.ts",
+      "sha256": "3b3e588f61b95342cef2dce3437a4ef89b9601706dda94acbfb845bc11aadf4c"
+    },
+    {
+      "path": "packages/brand/web-activity/activity.css",
+      "sha256": "7586ba6caf47ba78a82ba4728912513a15eda6a5839e6702a61df0f632760743"
     }
   ]
 }

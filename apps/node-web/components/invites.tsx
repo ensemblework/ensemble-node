@@ -12,7 +12,8 @@ import { toast } from "@/lib/toast";
 import type { Bootstrap, IncomingInvite, Room } from "@/lib/types";
 import { NodePicker } from "./node-picker";
 import { PersonAvatar } from "./node-avatar";
-import { Button, Notice, Spinner } from "./ui";
+import { Button, Notice } from "./ui";
+import { SkeletonRows } from "./motion/skeletons";
 
 function InviteCard({ invite, boot }: { invite: IncomingInvite; boot: Bootstrap }) {
   const client = useQueryClient();
@@ -125,13 +126,7 @@ function InviteCard({ invite, boot }: { invite: IncomingInvite; boot: Bootstrap 
 export function InviteInbox() {
   const boot = useBootstrap();
   const invites = useInvites();
-  if (!boot.data) {
-    return (
-      <div className="flex justify-center py-10 text-muted">
-        <Spinner />
-      </div>
-    );
-  }
+  if (!boot.data) return <SkeletonRows count={2} rowClassName="h-20 rounded-2xl" className="space-y-3" label="Loading requests" />;
   const list = invites.data ?? boot.data.invites ?? [];
   if (!list.length) {
     return (

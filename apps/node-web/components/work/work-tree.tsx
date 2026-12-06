@@ -13,6 +13,7 @@ import type { WorkState } from "@/lib/work-tree";
 import { ModelLogo } from "../model-logo";
 import { NodeGlyph } from "../node-avatar";
 import type { PublishedWork } from "./work-store";
+import { StillMark } from "../motion/agent-activity-mark";
 
 /** Agents whose marks have a colour of their own (Ensemble's connect/brand-logos.ts); the rest use the text colour. */
 const AGENT_TINT: Record<string, string> = { "claude-code": "#D97757", claude: "#D97757", "gemini-cli": "#8E75B2", gemini: "#8E75B2" };
@@ -22,12 +23,12 @@ export function AgentMark({ agent, size = 13 }: { agent: string | null; size?: n
   return <span className="inline-flex shrink-0" style={{ color: AGENT_TINT[agent] }} title={engineName(agent) ?? agent}><ModelLogo provider={agent} size={size} decorative tinted /></span>;
 }
 
-/** One glance at a row's state: a spinner, a "needs you" dot, a tick, a cross or a quiet circle. */
+/** One glance at a row's state: the still Ensemble knot while it works (list cues stay still), a "needs you" dot, a tick, a cross or a quiet circle. */
 export function WorkStateIcon({ state, label }: { state: WorkState; label?: string }) {
   const name = label ?? { working: "Working", "needs-you": "Needs you", waiting: "Waiting", done: "Done", failed: "Failed", stopped: "Stopped" }[state];
   return (
     <span className="flex size-4 shrink-0 items-center justify-center" role="img" aria-label={name} title={name}>
-      {state === "working" ? <span className="work-spinner" aria-hidden />
+      {state === "working" ? <span className="-mx-0.5 -my-px flex"><StillMark /></span>
         : state === "needs-you" ? <span className="needs-you-dot" aria-hidden />
         : state === "done" ? <svg viewBox="0 0 16 16" className="size-3.5 text-ok" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
         : state === "failed" ? <X size={13} strokeWidth={2.25} className="text-danger" aria-hidden />

@@ -110,7 +110,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
           >
             {target.isLoading ? (
               <p className="flex items-center gap-2 text-xs text-muted" role="status">
-                <Spinner className="h-3 w-3" /> Checking how the password reaches {computer}…
+                <Spinner size={14} /> Checking how the password reaches {computer}…
               </p>
             ) : target.error ? (
               <Notice tone="error">{target.error.message}</Notice>
@@ -165,7 +165,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
           </form>
         ) : status === "running" ? (
           <p className="flex items-center gap-2 text-sm text-muted" role="status" aria-live="polite">
-            <Spinner className="h-3.5 w-3.5 text-muted" /> {sudoOutcome(data)}
+            <Spinner size={14} /> {sudoOutcome(data)}
           </p>
         ) : (
           <p className={`flex items-start gap-2 text-sm ${sudoState(data).tone === "ok" ? "text-ok" : sudoState(data).tone === "muted" ? "text-muted" : "text-danger"}`} aria-live="polite">

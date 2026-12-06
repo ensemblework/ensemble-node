@@ -23,6 +23,7 @@ import type { NodeFull, NodePublic } from "@/lib/types";
 import { NodeAvatar, PersonAvatar } from "../node-avatar";
 import { Pill, Spinner } from "../ui";
 import { RichText } from "./rich-text";
+import { AgentActivityMark } from "../motion/agent-activity-mark";
 
 /**
  * Keeps a helper as a lasting node (`POST /api/node/nodes/:id/promote`), after a confirm: it leaves its
@@ -82,14 +83,14 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
           ) : null
         ) : thread.helper ? (
           <button type="button" onClick={() => void keep()} disabled={keeping} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink hover:bg-raised disabled:opacity-50">
-            {keeping ? <Spinner className="h-3 w-3" /> : <UserPlus size={12} aria-hidden />} Keep as a node
+            {keeping ? <Spinner size={14} /> : <UserPlus size={12} aria-hidden />} Keep as a node
           </button>
         ) : null}
       </div>
       <div className="scroll-thin max-h-80 overflow-y-auto px-2.5 py-2">
         {messages.isLoading ? (
           <div className="flex justify-center py-3 text-muted">
-            <Spinner className="h-4 w-4" />
+            <Spinner />
           </div>
         ) : messages.error ? (
           <p className="py-1 text-xs text-danger">{messages.error.message}</p>
@@ -128,7 +129,7 @@ export function HelperThreadView({ thread, id }: { thread: HelperThread; id?: st
         )}
         {live.length ? (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-muted" aria-live="polite">
-            <span className="work-spinner" aria-hidden /> {live.map((row) => author(row.nodeId)?.name ?? "A node").join(", ")} {live.some((row) => row.text) ? "writing…" : "thinking…"}
+            <AgentActivityMark kind={live.some((row) => row.text || row.tools.length) ? "weave" : "exchange"} rest /> {live.map((row) => author(row.nodeId)?.name ?? "A node").join(", ")} {live.some((row) => row.text) ? "writing…" : "thinking…"}
           </p>
         ) : null}
       </div>

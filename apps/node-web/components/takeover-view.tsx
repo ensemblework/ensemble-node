@@ -459,7 +459,7 @@ export function TakeoverView({
       <div ref={stage} className="relative flex min-h-0 flex-1 items-start justify-center overflow-hidden">
         {phase.kind === "opening" ? (
           <p className="mt-16 flex items-center gap-2 px-4 text-sm text-muted">
-            <Spinner className="h-4 w-4" /> Opening {terminal ? "the terminal" : site} on {computer}…
+            <Spinner /> Opening {terminal ? "the terminal" : site} on {computer}…
           </p>
         ) : null}
         {terminal && shown ? <TerminalStage screen={screen} computer={computer} onInput={send} dimmed={phase.kind === "reconnecting"} /> : null}

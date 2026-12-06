@@ -25,7 +25,9 @@ import { NodeAvatar, PersonAvatar } from "./node-avatar";
 import { NodeLifeProvider, useNodeVisits } from "./node-life";
 import { RoomAvatar } from "./room-avatar";
 import { SidebarFrame, useSidebarWidth } from "./sidebar-frame";
-import { Drawer, IconButton, Spinner, Toaster, useDismiss } from "./ui";
+import { Drawer, IconButton, Toaster, useDismiss } from "./ui";
+import { Splash } from "./motion/skeletons";
+import { StillMark } from "./motion/agent-activity-mark";
 import { FileWorkspaceProvider, FileWorkspaceSurface } from "./files/workspace";
 import { usePlaceAccess } from "./active-place-gate";
 import { usePublishedWork, useWorkFocus } from "./work/work-store";
@@ -70,7 +72,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
         </span>
         <span className="flex items-center justify-between gap-2">
           <span className={`flex min-w-0 items-center gap-1 truncate text-[12.5px] leading-[18px] ${room.last?.failed ? "text-danger" : room.unread ? "text-ink/75" : "text-muted"}`}>
-            {thinking ? <span className="live-shine truncate">Working…</span> : <>
+            {thinking ? <><StillMark /><span className="truncate">Working…</span></> : <>
               {room.last?.private ? <Lock size={10} className="shrink-0" aria-hidden /> : null}
               {room.last && previewIsFiles(room.last) ? <Paperclip size={11} className="shrink-0" aria-hidden /> : null}
               <span className="truncate">{preview}</span>
@@ -295,7 +297,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </>
         ) : (
-          <Spinner />
+          <Splash />
         )}
       </div>
     );

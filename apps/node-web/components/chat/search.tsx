@@ -88,7 +88,7 @@ export function SearchPanel({ roomId, onPick, onClose, autoFocus = true }: { roo
             aria-label={roomId ? "Search this conversation" : "Search every conversation"}
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
-          {search.isFetching ? <Spinner className="h-3.5 w-3.5 text-muted" /> : null}
+          {search.isFetching ? <Spinner size={14} /> : null}
           {q ? (
             <button type="button" aria-label="Clear" className="text-muted hover:text-ink" onClick={() => (setQ(""), input.current?.focus())}>
               <X size={14} />

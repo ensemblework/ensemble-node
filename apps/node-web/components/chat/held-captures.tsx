@@ -56,7 +56,7 @@ function useHeldVideo(id: string) {
 function Fetching() {
   return (
     <p className="flex items-center gap-2 py-3 text-xs text-muted" role="status">
-      <Spinner className="h-3.5 w-3.5" /> Fetching it from your computer…
+      <Spinner size={14} /> Fetching it from your computer…
     </p>
   );
 }

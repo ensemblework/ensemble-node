@@ -73,16 +73,16 @@ function Bridge() {
   }, [router, sharedSurfaces]);
 
   // Ensemble's desktop app zooms its whole window, and its own shortcuts cannot hear keys pressed in this frame: pass
-  // them on. Node's own handlers come first (one that takes the key keeps it). Browsers zoom by themselves: nothing here.
+  // them on, once Node's own listeners have run, so one that takes the key keeps it. Browsers zoom by themselves.
   useEffect(() => {
     if (!desktopHost) return;
     const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
       const change = zoomKey(event, mac);
       if (!change) return;
-      event.preventDefault();
-      postToHost(guestMessage.zoom(change));
+      window.setTimeout(() => {
+        if (!event.defaultPrevented) postToHost(guestMessage.zoom(change));
+      }, 0);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

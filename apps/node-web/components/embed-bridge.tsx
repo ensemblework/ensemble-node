@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { focusManager, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { ENSEMBLE_APP } from "@/lib/config";
-import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, plainClick, readHostMessage, sharedHubPath } from "@/lib/embed";
+import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, plainClick, readHostMessage, sharedHubPath, zoomKey } from "@/lib/embed";
 import { currentPath, HOST_SHOWN_EVENT, postToHost, routeHubClick, setEmbedState, useEmbed } from "@/lib/embed-client";
 import { keys } from "@/lib/hooks";
 import type { Bootstrap } from "@/lib/types";
@@ -27,7 +27,7 @@ function Bridge() {
   const pathname = usePathname();
   // Query-only moves count too (`/r/x?settings=1`), so a reload of the Hub keeps them.
   const search = useSearchParams().toString();
-  const { confirmed, sharedSurfaces } = useEmbed();
+  const { confirmed, sharedSurfaces, desktopHost } = useEmbed();
   const title = useHostTitle(pathname);
 
   useEffect(() => {
@@ -71,6 +71,22 @@ function Bridge() {
       document.removeEventListener("click", onClick, true);
     };
   }, [router, sharedSurfaces]);
+
+  // Ensemble's desktop app zooms its whole window, and its own shortcuts cannot hear keys pressed in this frame: pass
+  // them on. Node's own handlers come first (one that takes the key keeps it). Browsers zoom by themselves: nothing here.
+  useEffect(() => {
+    if (!desktopHost) return;
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const change = zoomKey(event, mac);
+      if (!change) return;
+      event.preventDefault();
+      postToHost(guestMessage.zoom(change));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [desktopHost]);
 
   // Say hello until the Hub answers: its listener may attach after the frame's first paint.
   useEffect(() => {

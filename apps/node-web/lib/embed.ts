@@ -29,7 +29,11 @@ export type GuestMessage =
   | Guest<"open", { path: string }>
   | Guest<"attention", Attention>
   | Guest<"assistant-conversation", { id: string }>
-  | Guest<"signed-out">;
+  | Guest<"signed-out">
+  | Guest<"zoom", { change: ZoomChange }>;
+
+/** A zoom shortcut, for the window of Ensemble's desktop app (the Hub decides; Node never zooms itself). */
+export type ZoomChange = "in" | "out" | "reset";
 
 type Host<T extends string, P = object> = { source: typeof HOST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
 export type HostMessage =
@@ -50,7 +54,23 @@ export const guestMessage = {
   attention: (value: Attention): GuestMessage => ({ ...head, type: "attention", needsYou: count(value.needsYou), working: count(value.working), unread: count(value.unread) }),
   signedOut: (): GuestMessage => ({ ...head, type: "signed-out" }),
   assistantConversation: (id: string): GuestMessage => ({ ...head, type: "assistant-conversation", id }),
+  zoom: (change: ZoomChange): GuestMessage => ({ ...head, type: "zoom", change }),
 };
+
+type ZoomKeyEvent = { key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
+
+/**
+ * The browsers' zoom shortcuts: Cmd on a Mac, Ctrl elsewhere, with = or + (the keypad's too) to zoom in, - to zoom out
+ * and 0 for 100%. Read by the key as typed and by its position, as the desktop app's own pages read them.
+ */
+export function zoomKey(event: ZoomKeyEvent, mac: boolean): ZoomChange | null {
+  if (event.altKey || (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey)) return null;
+  const { key, code } = event;
+  if (key === "=" || key === "+" || code === "Equal" || code === "NumpadAdd") return "in";
+  if (key === "-" || key === "_" || code === "Minus" || code === "NumpadSubtract") return "out";
+  if (key === "0" || code === "Digit0" || code === "Numpad0") return "reset";
+  return null;
+}
 
 /** Global surfaces belong to the Hub only while Node is embedded. */
 export function sharedHubPath(path: string): string | null {

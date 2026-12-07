@@ -91,6 +91,7 @@ The Hub reuses that one frame for chats, `/settings?tab=nodes` and `/routines`. 
 | `attention {needsYou, working, unread}` | when the counts the chat list shows change |
 | `signed-out {}` | once, on a 401 |
 | `assistant-conversation {id}` | opens an assistant routine's conversation in the Hub's dock |
+| `zoom {change}` | only with `host: "desktop"`: Cmd (Mac) or Ctrl with =, + or - or 0 pressed in the frame, `in`, `out` or `reset`, which Node does not handle itself; the desktop app zooms its whole window (Node never zooms itself) |
 
 | Ensemble → Node | Node does |
 | --- | --- |

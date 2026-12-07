@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ENSEMBLE_LINKS } from "./config";
-import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, sharedHubPath, SURFACE_COLORS, themeAsked, toHubPath, withoutEmbed } from "./embed";
+import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, sharedHubPath, SURFACE_COLORS, themeAsked, toHubPath, withoutEmbed, zoomKey } from "./embed";
 import { refHref } from "./entity-text";
 import { linkTarget } from "./text";
 
@@ -215,4 +215,22 @@ test("links into Ensemble use the shapes the Hub reads today, and all of them ro
   assert.equal(linkTarget(`ensemble://person/${id}`, APP).href, `${APP}/context?tab=people&person=${id}`);
   assert.equal(toHubPath(linkTarget("ensemble://file/f1", APP).href, APP), "/files/f1");
   assert.equal(toHubPath(linkTarget("/tasks/t1", APP).href, APP), "/tasks/t1", "a server-supplied relative href");
+});
+
+test("zoom shortcuts go to the desktop Hub as steps: Cmd on a Mac, Ctrl elsewhere, never Alt", () => {
+  const key = (key: string, code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, code, ctrlKey: false, metaKey: false, altKey: false, ...mods });
+  assert.equal(zoomKey(key("=", "Equal", { ctrlKey: true }), false), "in");
+  assert.equal(zoomKey(key("+", "Equal", { ctrlKey: true }), false), "in", "Ctrl and Shift and =");
+  assert.equal(zoomKey(key("+", "NumpadAdd", { ctrlKey: true }), false), "in");
+  assert.equal(zoomKey(key("-", "Minus", { ctrlKey: true }), false), "out");
+  assert.equal(zoomKey(key("-", "NumpadSubtract", { ctrlKey: true }), false), "out");
+  assert.equal(zoomKey(key("0", "Digit0", { ctrlKey: true }), false), "reset");
+  assert.equal(zoomKey(key("=", "Equal", { metaKey: true }), true), "in");
+  assert.equal(zoomKey(key("ß", "Minus", { ctrlKey: true }), false), "out", "by position on another layout");
+  assert.equal(zoomKey(key("=", "Equal", { ctrlKey: true }), true), null, "Ctrl on a Mac is not the shortcut");
+  assert.equal(zoomKey(key("=", "Equal", { metaKey: true }), false), null);
+  assert.equal(zoomKey(key("=", "Equal", { ctrlKey: true, altKey: true }), false), null);
+  assert.equal(zoomKey(key("=", "Equal"), false), null);
+  assert.equal(zoomKey(key("k", "KeyK", { ctrlKey: true }), false), null);
+  assert.deepEqual(guestMessage.zoom("out"), { source: "ensemble-node", v: 1, type: "zoom", change: "out" });
 });

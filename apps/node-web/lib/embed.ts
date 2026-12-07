@@ -33,7 +33,7 @@ export type GuestMessage =
 
 type Host<T extends string, P = object> = { source: typeof HOST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
 export type HostMessage =
-  | Host<"init", { mode: ThemeMode; sharedSurfaces?: boolean }>
+  | Host<"init", { mode: ThemeMode; sharedSurfaces?: boolean; host?: "desktop" }>
   | Host<"theme", { mode: ThemeMode }>
   | Host<"navigate", { path: string }>
   | Host<"surface-theme", { colors: SurfaceColors }>
@@ -145,7 +145,7 @@ export function readHostMessage(event: { origin: string; source: unknown; data: 
   const message = { source: HOST_SOURCE, v: BRIDGE_VERSION } as const;
   switch (row.type) {
     case "init":
-      return row.mode === "light" || row.mode === "dark" ? { ...message, type: "init", mode: row.mode, ...(row.sharedSurfaces === true ? { sharedSurfaces: true } : {}) } : null;
+      return row.mode === "light" || row.mode === "dark" ? { ...message, type: "init", mode: row.mode, ...(row.sharedSurfaces === true ? { sharedSurfaces: true } : {}), ...(row.host === "desktop" ? { host: "desktop" as const } : {}) } : null;
     case "theme":
       return row.mode === "light" || row.mode === "dark" ? { ...message, type: row.type, mode: row.mode } : null;
     case "navigate":

@@ -456,7 +456,7 @@ Ensemble's Hub shows Node in its **Nodes** tab, directly below Agents, in a fram
 - **Light or dark** follows Ensemble from the first paint (the frame's address carries `theme`), then `init` and `theme`. Settings says so in place of the mode picker; it is never saved as this browser's choice.
 - **Shared surfaces** use Ensemble's canvas, cards, text and accent colours (`surface-theme`). Chats keep their own saved palette, accent and background; choosing them in Settings changes the chats, not the surrounding Hub.
 - **Links into Ensemble** show an in-app mark (›) instead of the new-tab mark (↗) once the Hub is confirmed: file chips, task chips, tool rows and `External` links with an icon (`LinkMark` in `components/ui.tsx`).
-- **Open in a new window** (workspace menu, a button) opens the same page on node.ensemblework.com without `embed` or `theme`; once it has opened, the frame gives it Node's one place, then shows "open in another window". A blocked window leaves the frame as it was.
+- **Open in a new window** (workspace menu, a button) opens the same page on node.ensemblework.com without `embed` or `theme`; once it has opened, the frame gives it Node's one place, then shows "open in another window". A blocked window leaves the frame as it was. Ensemble's desktop app says `host: "desktop"` in `init`: it has one window, so the menu has no Open in a new window there.
 - **Hidden in the Hub** (`visible {visible:false}`), chats are not marked read and on-screen polls pause.
 - **Signed out:** a quiet "Sign in to Ensemble" note with Check again; the frame never shows a sign-in page and the Hub signs in.
 - **The Nodes tab's badge** gets `attention` (what waits for you, nodes at work, unread) from the counts the chat list already has.

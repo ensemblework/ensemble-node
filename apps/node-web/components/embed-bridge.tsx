@@ -36,7 +36,7 @@ function Bridge() {
       const message = readHostMessage(event, { app: ENSEMBLE_APP, parent });
       if (!message) return;
       if (message.type === "init" || message.type === "theme") {
-        setEmbedState({ mode: message.mode, ...(message.type === "init" ? { confirmed: true, sharedSurfaces: message.sharedSurfaces === true } : {}) });
+        setEmbedState({ mode: message.mode, ...(message.type === "init" ? { confirmed: true, sharedSurfaces: message.sharedSurfaces === true, desktopHost: message.host === "desktop" } : {}) });
         try { sessionStorage.setItem(EMBED_THEME_KEY, message.mode); } catch { /* the mode still applies until a reload */ }
       } else if (message.type === "surface-theme") {
         setEmbedState({ colors: message.colors });

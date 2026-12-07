@@ -94,7 +94,7 @@ The Hub reuses that one frame for chats, `/settings?tab=nodes` and `/routines`. 
 
 | Ensemble → Node | Node does |
 | --- | --- |
-| `init {mode, sharedSurfaces?}` | confirms embedded mode, applies light or dark; `sharedSurfaces: true` enables the integrated settings and routines navigation, so hosts without it retain their own Node menus |
+| `init {mode, sharedSurfaces?, host?}` | confirms embedded mode, applies light or dark; `sharedSurfaces: true` enables the integrated settings and routines navigation, so hosts without it retain their own Node menus; `host: "desktop"` (Ensemble's desktop app, which has one window) hides the menu's Open in a new window |
 | `theme {mode}` | applies it, never saving it in `node.appearance.v1` (only the tab's `node.embed.theme`, for reloads) |
 | `surface-theme {colors}` | RGB triplets for the shared Settings and Routines surfaces; applied only there, without saving over Node's chat appearance |
 | `navigate {path}` | goes there with `router.replace` when it is one of Node's own pages (never `/login`): the Hub has already added the history entry. Applied even while hidden (the Hub does not send it then) |

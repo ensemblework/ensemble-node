@@ -14,7 +14,7 @@ import { messagePreview, previewIsFiles } from "@/lib/chat";
 import { recentConversations, roomKindName, waitingRooms, type ConversationFilter } from "@/lib/conversations";
 import { toastError } from "@/lib/toast";
 import { attentionCounts } from "@/lib/embed";
-import { embeddedNow, reportSignedOut, standaloneHere, useEmbedded, useHostAttention, useSharedSurfaces } from "@/lib/embed-client";
+import { embeddedNow, reportSignedOut, standaloneHere, useEmbedded, useHostAttention, useDesktopHost, useSharedSurfaces } from "@/lib/embed-client";
 import { handOffPlace } from "@/lib/active-place";
 import { ago } from "@/lib/text";
 import { nodeIsResting } from "@/lib/node-life";
@@ -97,9 +97,11 @@ function NavLink({ href, icon: Icon, label, badge, active, compact, onNavigate }
 
 function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootstrap; compact: boolean; waiting: number; onNavigate?: () => void }) {
   const pathname = usePathname();
-  // Inside Ensemble the account is Ensemble's: the menu keeps Node's own places and offers its own window.
+  // Inside Ensemble the account is Ensemble's: the menu keeps Node's own places and offers its own window,
+  // except in Ensemble's desktop app, which has one window.
   const embedded = useEmbedded();
   const sharedSurfaces = useSharedSurfaces();
+  const desktopHost = useDesktopHost();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -118,12 +120,13 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
         <NavLink href="/sessions" icon={SquareTerminal} label="Sessions" active={pathname === "/sessions"} onNavigate={navigate} />
         <NavLink href="/requests" icon={Inbox} label="Invites" badge={boot.invites?.length ?? 0} active={pathname === "/requests"} onNavigate={navigate} />
         <NavLink href="/connections" icon={Plug} label="Connections" active={pathname === "/connections"} onNavigate={navigate} />
-        <div className="mx-1 my-1 border-t border-line" />
+        {/* Each group brings its own divider, so none is left doubled or trailing. */}
         {sharedSurfaces ? null : <>
+          <div className="mx-1 my-1 border-t border-line" />
           <NavLink href="/settings#appearance" icon={Palette} label="Appearance" active={false} onNavigate={navigate} />
           <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
         </>}
-        {embedded ? <>
+        {embedded && !desktopHost ? <>
           <div className="mx-1 my-1 border-t border-line" />
           {/* Node moves to its own window: once the window has opened, this frame gives up its place, so the new
               window opens straight in. A button, not a link: a middle click or "Open in new tab" would skip the

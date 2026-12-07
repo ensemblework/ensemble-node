@@ -228,6 +228,8 @@ test("zoom shortcuts go to the desktop Hub as steps: Cmd on a Mac, Ctrl elsewher
   assert.equal(zoomKey(key("Insert", { ctrlKey: true }), false), null, "Ctrl+Insert (the keypad's 0 with Num Lock off) stays Copy");
   assert.equal(zoomKey(key("ß", { ctrlKey: true }), false), null, "a German layout's ß is not -");
   assert.equal(zoomKey(key(")", { ctrlKey: true, shiftKey: true }), false), null);
+  assert.equal(zoomKey(key("0", { ctrlKey: true, shiftKey: true }), false), null, "0 with Shift is not a reset");
+  assert.equal(zoomKey(key("0", { metaKey: true, shiftKey: true }), true), null);
   assert.equal(zoomKey(key("=", { ctrlKey: true, isComposing: true }), false), null);
   // A Mac: the app's View menu answers Cmd =, - and 0 itself.
   assert.equal(zoomKey(key("=", { metaKey: true }), true), null);

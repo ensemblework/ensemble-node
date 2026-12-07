@@ -71,7 +71,8 @@ export function zoomKey(event: ZoomKeyEvent, mac: boolean): ZoomChange | null {
   if (mac && !event.shiftKey && (key === "=" || key === "-" || key === "0")) return null;
   if (key === "=" || key === "+") return "in";
   if (key === "-" || key === "_") return "out";
-  if (key === "0") return "reset";
+  // 0 resets only as itself: with Shift it is another key (= on a German keyboard, ) on a US one).
+  if (key === "0" && !event.shiftKey) return "reset";
   return null;
 }
 

@@ -94,8 +94,8 @@ export function watchedRoom(input: PresenceInput, unknown: ReadonlySet<string>):
  * - Watching starts with `open: true` at once and repeats every 15 seconds.
  * - It stops with `open: false` when the page is hidden, the Board or the file editor hides the
  *   conversation, the room changes or the view goes away; it opens again at once when they are back.
- * - Losing Node's place stops it without `open: false`: the window that took the place reports its own
- *   presence, and this window's own mark lapses within 40 seconds.
+ * - Losing Node's place closes it at once: the chat stops counting as open here straight away, and the
+ *   close clears only this window's own mark, while the window that took the place reports for itself.
  * - A 404 (an Ensemble without this route, or a room I am not a person in) stops it for that room
  *   until the chat is opened again (a new view asks again).
  */
@@ -124,7 +124,7 @@ export function roomPresence<H>(sender: WatchLine, timers: PresenceTimers<H>) {
     const room = watchedRoom(input, unknown);
     if (room === watching) return;
     stopTimer();
-    if (watching && input.place) void close(watching, false);
+    if (watching) void close(watching, false);
     watching = room;
     if (!room) return;
     beat(room);

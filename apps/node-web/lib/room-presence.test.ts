@@ -125,16 +125,18 @@ test("nothing is sent before the room is known, the page is seen, the conversati
   assert.deepEqual(sent, []);
 });
 
-test("losing Node's place stops quietly; the window that took it reports its own presence", () => {
+test("losing Node's place closes this window's own mark at once; the window that took it reports for itself", () => {
   const { presence, sent, timers } = setup();
   presence.update({ roomId: "a", seen: true, shown: true, place: true });
   presence.update({ place: false });
-  assert.deepEqual(sent, ["a:open"], "no close that could undo the other window's mark on the same room");
-  assert.equal(timers.size, 0);
+  assert.deepEqual(sent, ["a:open", "a:close"], "the chat stops counting as open here straight away");
+  assert.equal(timers.size, 0, "and nothing more is sent on a timer");
+  presence.update({ seen: false });
+  presence.leave();
   presence.stop();
-  assert.deepEqual(sent, ["a:open"]);
+  assert.deepEqual(sent, ["a:open", "a:close"], "closed once");
   presence.update({ roomId: "a", place: true });
-  assert.deepEqual(sent, ["a:open"], "stopped: an update after unmount starts nothing");
+  assert.deepEqual(sent, ["a:open", "a:close"], "stopped: an update after unmount starts nothing");
 });
 
 test("Use here again opens at once", () => {

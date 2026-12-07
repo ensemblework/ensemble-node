@@ -15,7 +15,7 @@ const windowClient = () => (client ??= clientId(crypto.getRandomValues(new Uint8
  * for it, and an error or an older Ensemble's 404 changes nothing there. `keepalive` lets a close sent as
  * the page goes away still arrive. Opening carries this window's Node place, like every request, so a
  * window that lost the place is refused. Closing does not: on pagehide the gate releases the place at the
- * same moment, and the close must still count.
+ * same moment, and a window that lost the place still clears its own mark; the close must count either way.
  */
 async function sendWatch(roomId: string, open: boolean): Promise<number | null> {
   const init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(watchBody(open, windowClient())), keepalive: true };

@@ -336,12 +336,13 @@ try {
   // The frame hears it from its next heartbeat and shows the same screen, the app inert behind it.
   const frameScreen = node().getByRole("dialog", { name: "Ensemble Node is open in another window" });
   await frameScreen.waitFor({ timeout: 15_000 });
-  // Presence moves with the place: the new window opens the chat, and the frame that lost it stops without a close.
+  // Presence moves with the place: the new window opens the chat, and the frame that lost it closes its own mark at once.
   await watchedSince(beforeUseHere, ["dm:open"], "the window that took the place reports presence");
-  await page.waitForTimeout(500);
+  const frameClosed = () => state.watches.slice(beforeUseHere).some(row => row.room === "dm" && !row.open && row.client === frameClient);
+  for (let wait = 0; wait < 30 && !frameClosed(); wait += 1) await page.waitForTimeout(100);
   const afterUseHere = state.watches.slice(beforeUseHere);
   assert.ok(afterUseHere.some(row => row.open && row.place === state.places.holder && row.client !== frameClient), "the new window reports with a client of its own");
-  assert.deepEqual(afterUseHere.filter(row => !row.open && row.client === frameClient), [], "no close from the frame that lost the place");
+  assert.deepEqual(afterUseHere.filter(row => !row.open && row.client === frameClient).map(row => ({ room: row.room, place: row.place })), [{ room: "dm", place: null }], `the frame that lost the place closes its own mark once, without the place: ${JSON.stringify(afterUseHere)}`);
   assert.equal(await node().locator("[inert]").count() > 0, true, "the app stays mounted and inert");
   await shot("use-here-embedded-light-1280");
   await frameScreen.getByRole("button", { name: "Go to Today", exact: true }).click();

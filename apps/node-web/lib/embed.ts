@@ -29,7 +29,11 @@ export type GuestMessage =
   | Guest<"open", { path: string }>
   | Guest<"attention", Attention>
   | Guest<"assistant-conversation", { id: string }>
-  | Guest<"signed-out">;
+  | Guest<"signed-out">
+  | Guest<"zoom", { change: ZoomChange }>;
+
+/** A zoom shortcut, for the window of Ensemble's desktop app (the Hub decides; Node never zooms itself). */
+export type ZoomChange = "in" | "out" | "reset";
 
 type Host<T extends string, P = object> = { source: typeof HOST_SOURCE; v: typeof BRIDGE_VERSION; type: T } & P;
 export type HostMessage =
@@ -50,7 +54,27 @@ export const guestMessage = {
   attention: (value: Attention): GuestMessage => ({ ...head, type: "attention", needsYou: count(value.needsYou), working: count(value.working), unread: count(value.unread) }),
   signedOut: (): GuestMessage => ({ ...head, type: "signed-out" }),
   assistantConversation: (id: string): GuestMessage => ({ ...head, type: "assistant-conversation", id }),
+  zoom: (change: ZoomChange): GuestMessage => ({ ...head, type: "zoom", change }),
 };
+
+type ZoomKeyEvent = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean };
+
+/**
+ * The browsers' zoom shortcuts, for Ensemble's desktop app: Cmd on a Mac, Ctrl elsewhere, with = or + (the keypad's
+ * too) to zoom in, - to zoom out and 0 for 100%, read by the key as typed (Ctrl+Insert, the keypad's 0 with Num Lock
+ * off, stays Copy). On a Mac the app's View menu answers Cmd =, - and 0 by itself once the frame leaves them alone, so
+ * only + and the Shift forms (= is Shift+0 on a German keyboard) are passed on; the app counts one step a press.
+ */
+export function zoomKey(event: ZoomKeyEvent, mac: boolean): ZoomChange | null {
+  if (event.altKey || event.isComposing || (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey)) return null;
+  const { key } = event;
+  if (mac && !event.shiftKey && (key === "=" || key === "-" || key === "0")) return null;
+  if (key === "=" || key === "+") return "in";
+  if (key === "-" || key === "_") return "out";
+  // 0 resets only as itself: with Shift it is another key (= on a German keyboard, ) on a US one).
+  if (key === "0" && !event.shiftKey) return "reset";
+  return null;
+}
 
 /** Global surfaces belong to the Hub only while Node is embedded. */
 export function sharedHubPath(path: string): string | null {

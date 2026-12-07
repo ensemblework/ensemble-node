@@ -233,7 +233,7 @@ test("zoom shortcuts go to the desktop Hub as steps: Cmd on a Mac, Ctrl elsewher
   assert.equal(zoomKey(key("=", { metaKey: true }), true), null);
   assert.equal(zoomKey(key("-", { metaKey: true }), true), null);
   assert.equal(zoomKey(key("0", { metaKey: true }), true), null);
-  assert.equal(zoomKey(key("=", { metaKey: true, shiftKey: true }), true), null, "a German keyboard's Cmd =: the menu's");
+  assert.equal(zoomKey(key("=", { metaKey: true, shiftKey: true }), true), "in", "a German keyboard's Cmd = (Shift and 0), which the menu does not answer");
   assert.equal(zoomKey(key("+", { metaKey: true, shiftKey: true }), true), "in");
   assert.equal(zoomKey(key("+", { metaKey: true }), true), "in", "the keypad's +");
   assert.equal(zoomKey(key("_", { metaKey: true, shiftKey: true }), true), "out");

@@ -62,13 +62,13 @@ type ZoomKeyEvent = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: b
 /**
  * The browsers' zoom shortcuts, for Ensemble's desktop app: Cmd on a Mac, Ctrl elsewhere, with = or + (the keypad's
  * too) to zoom in, - to zoom out and 0 for 100%, read by the key as typed (Ctrl+Insert, the keypad's 0 with Num Lock
- * off, stays Copy). On a Mac the app's View menu answers Cmd =, - and 0 by itself once the frame leaves them alone, with
- * Shift or without (= is Shift+0 on a German keyboard), so only + and _ are passed on and each press is one step.
+ * off, stays Copy). On a Mac the app's View menu answers Cmd =, - and 0 by itself once the frame leaves them alone, so
+ * only + and the Shift forms (= is Shift+0 on a German keyboard) are passed on; the app counts one step a press.
  */
 export function zoomKey(event: ZoomKeyEvent, mac: boolean): ZoomChange | null {
   if (event.altKey || event.isComposing || (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey)) return null;
   const { key } = event;
-  if (mac && (key === "=" || key === "-" || key === "0")) return null;
+  if (mac && !event.shiftKey && (key === "=" || key === "-" || key === "0")) return null;
   if (key === "=" || key === "+") return "in";
   if (key === "-" || key === "_") return "out";
   if (key === "0") return "reset";

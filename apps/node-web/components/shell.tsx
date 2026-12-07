@@ -120,8 +120,9 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
         <NavLink href="/sessions" icon={SquareTerminal} label="Sessions" active={pathname === "/sessions"} onNavigate={navigate} />
         <NavLink href="/requests" icon={Inbox} label="Invites" badge={boot.invites?.length ?? 0} active={pathname === "/requests"} onNavigate={navigate} />
         <NavLink href="/connections" icon={Plug} label="Connections" active={pathname === "/connections"} onNavigate={navigate} />
-        {sharedSurfaces && desktopHost ? null : <div className="mx-1 my-1 border-t border-line" />}
+        {/* Each group brings its own divider, so none is left doubled or trailing. */}
         {sharedSurfaces ? null : <>
+          <div className="mx-1 my-1 border-t border-line" />
           <NavLink href="/settings#appearance" icon={Palette} label="Appearance" active={false} onNavigate={navigate} />
           <NavLink href="/settings" icon={Settings} label="Settings" active={pathname === "/settings"} onNavigate={navigate} />
         </>}

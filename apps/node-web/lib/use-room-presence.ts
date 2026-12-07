@@ -12,13 +12,13 @@ const windowClient = () => (client ??= clientId(crypto.getRandomValues(new Uint8
 
 /**
  * One watch (`POST /api/node/rooms/:id/watch {open, client}`), never in the way: nothing on screen waits
- * for it, and an error or an older Ensemble's 404 changes nothing there. `keepalive` lets a close sent as
- * the page goes away still arrive. Opening carries this window's Node place, like every request, so a
+ * for it, and an error, a cancel (`signal`, a request that hung) or an older Ensemble's 404 changes nothing
+ * there. `keepalive` lets a close sent as the page goes away still arrive. Opening carries this window's Node place, like every request, so a
  * window that lost the place is refused. Closing does not: on pagehide the gate releases the place at the
  * same moment, and a window that lost the place still clears its own mark; the close must count either way.
  */
-async function sendWatch(roomId: string, open: boolean): Promise<number | null> {
-  const init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(watchBody(open, windowClient())), keepalive: true };
+async function sendWatch(roomId: string, open: boolean, signal?: AbortSignal): Promise<number | null> {
+  const init: RequestInit = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(watchBody(open, windowClient())), keepalive: true, signal };
   try {
     const response = open ? await nodeFetch(watchPath(roomId), init) : await fetch(`${ENSEMBLE_API}${watchPath(roomId)}`, { ...init, credentials: "include" });
     return response.status;

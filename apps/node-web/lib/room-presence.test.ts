@@ -34,14 +34,20 @@ function setup(status: number | null = 200) {
 function manual() {
   const started: string[] = [];
   const answers = new Map<string, (status: number | null) => void>();
-  const send: WatchSend = (roomId, open) => {
+  const signals = new Map<string, AbortSignal | undefined>();
+  const send: WatchSend = (roomId, open, signal) => {
     const name = `${roomId}:${open ? "open" : "close"}`;
     started.push(name);
-    return new Promise((resolve) => answers.set(name, resolve));
+    signals.set(name, signal);
+    // A cancelled request ends with no answer, as fetch does.
+    return new Promise((resolve) => {
+      answers.set(name, resolve);
+      signal?.addEventListener("abort", () => resolve(null));
+    });
   };
   const answer = (name: string, status: number | null = 200) => answers.get(name)?.(status);
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  return { send, started, answer, settle };
+  return { send, started, answer, settle, signals };
 }
 
 test("the watch address names the room", () => {
@@ -202,18 +208,26 @@ test("a window's watches go one after another: each waits for the one before to 
   assert.deepEqual(started, ["a:open", "a:close", "a:open"]);
 });
 
-test("a request that hangs holds the line back only until the settle time", async () => {
-  const { send, started, settle } = manual();
+test("a request that hangs is cancelled at the settle time, so it cannot land late, and the next goes", async () => {
+  const { send, started, answer, settle, signals } = manual();
   const waits: Array<{ ms: number; done: () => void }> = [];
   const line = inOrder(send, (ms) => new Promise((resolve) => waits.push({ ms, done: () => resolve() })));
-  void line.send("a", true);
+  const hung = line.send("a", true);
   void line.send("a", false);
   await settle();
   assert.deepEqual(started, ["a:open"]);
   assert.equal(waits[0]?.ms, WATCH_SETTLE_MS);
   waits[0]!.done();
   await settle();
+  assert.equal(signals.get("a:open")?.aborted, true, "the open that hung is cancelled");
+  assert.equal(await hung, null);
   assert.deepEqual(started, ["a:open", "a:close"]);
+  // One that answered in time is left alone when its time is up.
+  answer("a:close");
+  await settle();
+  waits[1]!.done();
+  await settle();
+  assert.equal(signals.get("a:close")?.aborted, false);
 });
 
 test("a send that fails answers null and does not stop the line", async () => {
@@ -227,18 +241,21 @@ test("a send that fails answers null and does not stop the line", async () => {
   assert.deepEqual(started, ["a:open", "a:close"]);
 });
 
-test("as the page goes away nothing waits: what is in line goes at once, then the close", async () => {
-  const { send, started, settle } = manual();
+test("as the page goes away nothing waits: the closes in line go at once, opens are dropped, then the close", async () => {
+  const { send, started, settle, signals } = manual();
   const line = inOrder(send, () => new Promise(() => undefined));
   void line.send("a", true);
   void line.send("a", false);
-  void line.send("b", true);
+  const dropped = line.send("b", true);
   assert.deepEqual(started, ["a:open"], "the open is still on its way");
   void line.now("b", false);
-  assert.deepEqual(started, ["a:open", "a:close", "b:open", "b:close"]);
+  assert.deepEqual(started, ["a:open", "a:close", "b:close"], "the open waiting for b is never sent: b is not left marked after the page has gone");
+  assert.equal(signals.get("a:open")?.aborted, true, "the open on its way is cancelled");
+  assert.equal(signals.get("a:close"), undefined, "the closes are never cancelled");
+  assert.equal(await dropped, null);
   await settle();
   line.flush();
-  assert.equal(started.length, 4, "nothing is sent twice");
+  assert.equal(started.length, 3, "nothing is sent twice");
 });
 
 test("the page going away closes through the line's way out; pageshow opens again", () => {

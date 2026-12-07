@@ -10,7 +10,7 @@
  */
 
 export const WATCH_EVERY_MS = 15_000;
-/** How long a watch may hold back the next one of its window before that one goes anyway. */
+/** How long a watch may take before it is cancelled and the next one of its window goes. */
 export const WATCH_SETTLE_MS = 10_000;
 
 export const watchPath = (roomId: string): string => `/api/node/rooms/${encodeURIComponent(roomId)}/watch`;
@@ -38,33 +38,52 @@ export type PresenceInput = { roomId: string | null; seen: boolean; shown: boole
  */
 export const conversationInView = ({ board, editorHidesChat }: { board: boolean; editorHidesChat: boolean }): boolean => !board && !editorHidesChat;
 
-/** Sends one watch and resolves with the answer's status, or null when no answer came. Never rejects. */
-export type WatchSend = (roomId: string, open: boolean) => Promise<number | null>;
+/**
+ * Sends one watch and resolves with the answer's status, or null when no answer came (also when `signal`
+ * cancelled it). Never rejects.
+ */
+export type WatchSend = (roomId: string, open: boolean, signal?: AbortSignal) => Promise<number | null>;
 
 /**
- * A window's watches, in order: each waits for the one before it to settle (or `WATCH_SETTLE_MS`, so a
- * request that hangs cannot hold back the rest), so Ensemble never applies an older open after a newer
- * close, or the reverse. As the page goes away nothing can wait: `flush` sends what still waits at once,
- * and `now` sends after it at once (the close on pagehide).
+ * A window's watches, in order: each waits for the one before it to settle, so Ensemble never applies an
+ * older open after a newer close, or the reverse. One that hangs is cancelled after `WATCH_SETTLE_MS`, so it
+ * cannot land late, and the next goes. As the page goes away nothing can wait: `flush` sends the closes
+ * still waiting at once, and drops the opens and cancels one on its way (a chat is not left marked after
+ * the page has gone); `now` sends after them at once (the close on pagehide).
  */
 export type WatchLine = { send: WatchSend; now: WatchSend; flush: () => void };
 
 export function inOrder(send: WatchSend, wait: (ms: number) => Promise<void>, settle = WATCH_SETTLE_MS): WatchLine {
-  type Waiting = { roomId: string; open: boolean; done: (result: Promise<number | null>) => void };
+  type Waiting = { roomId: string; open: boolean; done: (result: number | null | Promise<number | null>) => void };
   const waiting: Waiting[] = [];
   let busy = false;
-  const go = (item: Waiting) => {
-    const result = send(item.roomId, item.open).catch(() => null);
+  // The one on its way: an open still on its way when the page goes away is cancelled too.
+  let current: { open: boolean; cancel: AbortController; settled: boolean } | null = null;
+  const go = (item: Waiting, signal?: AbortSignal) => {
+    const result = send(item.roomId, item.open, signal).catch(() => null);
     item.done(result);
     return result;
   };
   const next = () => {
     const item = waiting.shift();
     busy = Boolean(item);
-    if (item) void Promise.race([go(item), wait(settle)]).then(next);
+    if (!item) return;
+    const sending = { open: item.open, cancel: new AbortController(), settled: false };
+    current = sending;
+    const result = go(item, sending.cancel.signal).finally(() => {
+      sending.settled = true;
+    });
+    const late = wait(settle).then(() => {
+      if (!sending.settled) sending.cancel.abort();
+    });
+    void Promise.race([result, late]).then(next);
   };
   const flush = () => {
-    for (const item of waiting.splice(0)) void go(item);
+    if (current?.open && !current.settled) current.cancel.abort();
+    for (const item of waiting.splice(0)) {
+      if (item.open) item.done(null);
+      else void go(item);
+    }
   };
   return {
     send: (roomId, open) =>

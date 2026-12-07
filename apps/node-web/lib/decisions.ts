@@ -5,7 +5,8 @@ import type { AgentDecision, ApprovalRecord, DecisionBody } from "./types";
  * How Node can answer a question from an agent.
  * - elsewhere: someone else answers it (the person whose computer runs it).
  * - in-ensemble: an editor's own multiple-choice question; answer it in Ensemble.
- * - on-computer: that computer takes this kind of approval only on itself; Deny works here.
+ * - on-computer: that computer takes this kind of approval only on itself; Ensemble refuses any answer
+ *   from here (Deny too, 403 "Approve this on <computer>."), so the card only says where to answer.
  * - question: a run asks; pick an option (the recommended one is marked) or, when allowed, type an answer.
  * - permission: Allow once or Deny; `forRun` adds Allow for this run; `confirm` asks again before allowing.
  */

@@ -26,10 +26,11 @@ async function sendWatch(roomId: string, open: boolean): Promise<number | null> 
 /**
  * Tells Ensemble while this chat is open in front of you (rules in `room-presence.ts`), so a node's
  * question here waits in the chat for a minute before it also goes to Needs me. Called once by the open
- * room view. `roomId`: null until the room is known. `place`: this window holds Node's one place
- * (`usePlaceAccess`); only that window reports, standalone or inside Ensemble's Nodes tab.
+ * room view. `roomId`: null until the room is known. `shown`: the conversation is on the page, not the
+ * room's Board or the file editor in its place (`conversationInView`). `place`: this window holds Node's
+ * one place (`usePlaceAccess`); only that window reports, standalone or inside Ensemble's Nodes tab.
  */
-export function useRoomPresence(roomId: string | null, place: boolean) {
+export function useRoomPresence(roomId: string | null, shown: boolean, place: boolean) {
   // Inside Ensemble the frame stays "visible" while the Hub hides the Nodes tab: `pageSeen` reads both.
   const hostVisible = useHostVisible();
   const presence = useRef<ReturnType<typeof roomPresence> | null>(null);
@@ -53,6 +54,6 @@ export function useRoomPresence(roomId: string | null, place: boolean) {
   }, []);
 
   useEffect(() => {
-    presence.current?.update({ roomId, place, seen: pageSeen() });
-  }, [roomId, place, hostVisible]);
+    presence.current?.update({ roomId, shown, place, seen: pageSeen() });
+  }, [roomId, shown, place, hostVisible]);
 }

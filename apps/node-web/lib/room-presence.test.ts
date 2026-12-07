@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { roomPresence, WATCH_EVERY_MS, watchedRoom, watchPath, type WatchSend } from "./room-presence";
+import { conversationInView, roomPresence, WATCH_EVERY_MS, watchedRoom, watchPath, type WatchSend } from "./room-presence";
 
 /** A presence with a recorded send (each answering `status`) and timers run by hand. */
 function setup(status: number | null = 200) {
@@ -32,23 +32,24 @@ test("the watch address names the room", () => {
 
 test("a room is watched only while it is open, seen and this window holds Node's place", () => {
   const none = new Set<string>();
-  assert.equal(watchedRoom({ roomId: "a", seen: true, place: true }, none), "a");
-  assert.equal(watchedRoom({ roomId: null, seen: true, place: true }, none), null);
-  assert.equal(watchedRoom({ roomId: "a", seen: false, place: true }, none), null, "hidden, or the Hub hides the Nodes tab");
-  assert.equal(watchedRoom({ roomId: "a", seen: true, place: false }, none), null, "another window holds Node");
-  assert.equal(watchedRoom({ roomId: "a", seen: true, place: true }, new Set(["a"])), null, "Ensemble did not know to watch it");
+  assert.equal(watchedRoom({ roomId: "a", seen: true, shown: true, place: true }, none), "a");
+  assert.equal(watchedRoom({ roomId: null, seen: true, shown: true, place: true }, none), null);
+  assert.equal(watchedRoom({ roomId: "a", seen: false, shown: true, place: true }, none), null, "hidden, or the Hub hides the Nodes tab");
+  assert.equal(watchedRoom({ roomId: "a", seen: true, shown: true, place: false }, none), null, "another window holds Node");
+  assert.equal(watchedRoom({ roomId: "a", seen: true, shown: false, place: true }, none), null, "the Board or the file editor hides the conversation");
+  assert.equal(watchedRoom({ roomId: "a", seen: true, shown: true, place: true }, new Set(["a"])), null, "Ensemble did not know to watch it");
 });
 
 test("open at once and every 15 seconds; hidden closes, visible again opens at once", () => {
   const { presence, sent, timers, tick } = setup();
-  presence.update({ roomId: "a", seen: true, place: true });
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
   assert.deepEqual(sent, ["a:open"]);
   assert.equal(timers.size, 1);
   assert.equal([...timers.values()][0]!.ms, WATCH_EVERY_MS);
   tick();
   tick();
   assert.deepEqual(sent, ["a:open", "a:open", "a:open"]);
-  presence.update({ roomId: "a", seen: true, place: true });
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
   assert.equal(sent.length, 3, "nothing changed: nothing more is sent");
 
   presence.update({ seen: false });
@@ -62,9 +63,31 @@ test("open at once and every 15 seconds; hidden closes, visible again opens at o
   assert.equal(presence.watching(), "a");
 });
 
+test("the conversation is in view unless the room's Board shows in its place or the file editor hides it", () => {
+  assert.equal(conversationInView({ board: false, editorHidesChat: false }), true, "the chat, or the chat beside the editor");
+  assert.equal(conversationInView({ board: true, editorHidesChat: false }), false, "the room's Board");
+  assert.equal(conversationInView({ board: false, editorHidesChat: true }), false, "the full editor, or a screen too narrow for both");
+});
+
+test("the Board or the file editor closes the chat; the conversation back opens it at once", () => {
+  const { presence, sent, timers, tick } = setup();
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
+  presence.update({ shown: false });
+  assert.deepEqual(sent, ["a:open", "a:close"], "the card is not on the page");
+  assert.equal(timers.size, 0);
+  tick();
+  presence.update({ seen: false });
+  presence.update({ seen: true });
+  assert.deepEqual(sent, ["a:open", "a:close"], "hidden and seen again with the conversation still away: nothing");
+  presence.update({ shown: true });
+  assert.deepEqual(sent, ["a:open", "a:close", "a:open"]);
+  assert.equal(timers.size, 1);
+  assert.equal(presence.watching(), "a");
+});
+
 test("another room closes the first and opens the next; unmount closes", () => {
   const { presence, sent, timers } = setup();
-  presence.update({ roomId: "a", seen: true, place: true });
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
   presence.update({ roomId: "b" });
   assert.deepEqual(sent, ["a:open", "a:close", "b:open"]);
   assert.equal(timers.size, 1);
@@ -74,18 +97,19 @@ test("another room closes the first and opens the next; unmount closes", () => {
   assert.equal(presence.watching(), null);
 });
 
-test("nothing is sent before the room is known, the page is seen or the place is held", () => {
+test("nothing is sent before the room is known, the page is seen, the conversation shows or the place is held", () => {
   const { presence, sent } = setup();
-  presence.update({ roomId: null, seen: true, place: true });
-  presence.update({ roomId: "a", seen: false, place: true });
+  presence.update({ roomId: null, seen: true, shown: true, place: true });
+  presence.update({ roomId: "a", seen: false, shown: true, place: true });
   presence.update({ seen: true, place: false });
+  presence.update({ place: true, shown: false });
   presence.stop();
   assert.deepEqual(sent, []);
 });
 
 test("losing Node's place stops quietly; the window that took it reports its own presence", () => {
   const { presence, sent, timers } = setup();
-  presence.update({ roomId: "a", seen: true, place: true });
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
   presence.update({ place: false });
   assert.deepEqual(sent, ["a:open"], "no close that could undo the other window's mark on the same room");
   assert.equal(timers.size, 0);
@@ -97,14 +121,14 @@ test("losing Node's place stops quietly; the window that took it reports its own
 
 test("Use here again opens at once", () => {
   const { presence, sent } = setup();
-  presence.update({ roomId: "a", seen: true, place: false });
+  presence.update({ roomId: "a", seen: true, shown: true, place: false });
   presence.update({ place: true });
   assert.deepEqual(sent, ["a:open"]);
 });
 
 test("a 404 (an older Ensemble, or not my room) stops asking for that room, and sends no close", async () => {
   const { presence, sent, timers, tick, settle, answer } = setup(404);
-  presence.update({ roomId: "a", seen: true, place: true });
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
   await settle();
   assert.equal(timers.size, 0);
   assert.equal(presence.watching(), null);
@@ -119,7 +143,7 @@ test("a 404 (an older Ensemble, or not my room) stops asking for that room, and 
 
 test("errors are ignored: the next beat tries again", async () => {
   const { presence, sent, timers, tick, settle } = setup(null);
-  presence.update({ roomId: "a", seen: true, place: true });
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
   await settle();
   assert.equal(timers.size, 1);
   tick();

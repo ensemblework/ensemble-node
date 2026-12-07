@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { conversationInView, roomPresence, WATCH_EVERY_MS, watchedRoom, watchPath, type WatchSend } from "./room-presence";
+import { CLIENT_ID, clientId, conversationInView, inOrder, roomPresence, WATCH_EVERY_MS, WATCH_SETTLE_MS, watchBody, watchedRoom, watchPath, type WatchSend } from "./room-presence";
 
-/** A presence with a recorded send (each answering `status`) and timers run by hand. */
+/**
+ * A presence with a recorded line (each send answering `status`; `now` marked "!", `flush` counted) and
+ * timers run by hand. The line here sends at once; `inOrder` has its own tests below.
+ */
 function setup(status: number | null = 200) {
   const sent: string[] = [];
   const answer = { status };
-  const send: WatchSend = (roomId, open) => {
-    sent.push(`${roomId}:${open ? "open" : "close"}`);
+  const record = (mark: string): WatchSend => (roomId, open) => {
+    sent.push(`${roomId}:${open ? "open" : "close"}${mark}`);
     return Promise.resolve(answer.status);
   };
+  const flushed = { count: 0 };
   const timers = new Map<number, { run: () => void; ms: number }>();
   let next = 1;
-  const presence = roomPresence(send, {
+  const presence = roomPresence({ send: record(""), now: record("!"), flush: () => void (flushed.count += 1) }, {
     every: (run, ms) => {
       timers.set(next, { run, ms });
       return next++;
@@ -23,7 +27,21 @@ function setup(status: number | null = 200) {
     for (const timer of [...timers.values()]) timer.run();
   };
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  return { presence, sent, timers, tick, settle, answer };
+  return { presence, sent, timers, tick, settle, answer, flushed };
+}
+
+/** A send whose answers come only when the test says, recording what started. */
+function manual() {
+  const started: string[] = [];
+  const answers = new Map<string, (status: number | null) => void>();
+  const send: WatchSend = (roomId, open) => {
+    const name = `${roomId}:${open ? "open" : "close"}`;
+    started.push(name);
+    return new Promise((resolve) => answers.set(name, resolve));
+  };
+  const answer = (name: string, status: number | null = 200) => answers.get(name)?.(status);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  return { send, started, answer, settle };
 }
 
 test("the watch address names the room", () => {
@@ -126,7 +144,7 @@ test("Use here again opens at once", () => {
   assert.deepEqual(sent, ["a:open"]);
 });
 
-test("a 404 (an older Ensemble, or not my room) stops asking for that room, and sends no close", async () => {
+test("a 404 (an older Ensemble, or not my room) stops asking for that room while its view stays open, and sends no close", async () => {
   const { presence, sent, timers, tick, settle, answer } = setup(404);
   presence.update({ roomId: "a", seen: true, shown: true, place: true });
   await settle();
@@ -150,4 +168,88 @@ test("errors are ignored: the next beat tries again", async () => {
   await settle();
   assert.deepEqual(sent, ["a:open", "a:open"]);
   assert.equal(presence.watching(), "a");
+});
+
+test("every watch carries this window's client id, in the shape Ensemble takes", () => {
+  const id = clientId(Uint8Array.from({ length: 20 }, (_, at) => at * 13));
+  assert.equal(id.length, 20);
+  assert.match(id, CLIENT_ID);
+  assert.match(clientId(new Uint8Array(20).fill(255)), CLIENT_ID, "every byte maps to a letter Ensemble takes");
+  assert.notEqual(id, clientId(Uint8Array.from({ length: 20 }, (_, at) => at * 7)));
+  assert.deepEqual(watchBody(false, id), { open: false, client: id }, "the close too");
+  assert.equal(CLIENT_ID.test(""), false);
+  assert.equal(CLIENT_ID.test("x".repeat(65)), false);
+  assert.equal(CLIENT_ID.test("a b"), false);
+});
+
+test("a window's watches go one after another: each waits for the one before to settle", async () => {
+  const { send, started, answer, settle } = manual();
+  const line = inOrder(send, () => new Promise(() => undefined));
+  const first = line.send("a", true);
+  void line.send("a", false);
+  void line.send("a", true);
+  assert.deepEqual(started, ["a:open"], "the first goes at once");
+  await settle();
+  assert.deepEqual(started, ["a:open"], "the close waits for the open before it");
+  answer("a:open", 404);
+  assert.equal(await first, 404, "each send still answers with its own status");
+  await settle();
+  assert.deepEqual(started, ["a:open", "a:close"]);
+  answer("a:close");
+  await settle();
+  assert.deepEqual(started, ["a:open", "a:close", "a:open"]);
+});
+
+test("a request that hangs holds the line back only until the settle time", async () => {
+  const { send, started, settle } = manual();
+  const waits: Array<{ ms: number; done: () => void }> = [];
+  const line = inOrder(send, (ms) => new Promise((resolve) => waits.push({ ms, done: () => resolve() })));
+  void line.send("a", true);
+  void line.send("a", false);
+  await settle();
+  assert.deepEqual(started, ["a:open"]);
+  assert.equal(waits[0]?.ms, WATCH_SETTLE_MS);
+  waits[0]!.done();
+  await settle();
+  assert.deepEqual(started, ["a:open", "a:close"]);
+});
+
+test("a send that fails answers null and does not stop the line", async () => {
+  const started: string[] = [];
+  const line = inOrder((roomId, open) => {
+    started.push(`${roomId}:${open ? "open" : "close"}`);
+    return open ? Promise.reject(new Error("offline")) : Promise.resolve(200);
+  }, () => new Promise(() => undefined));
+  assert.equal(await line.send("a", true), null);
+  assert.equal(await line.send("a", false), 200);
+  assert.deepEqual(started, ["a:open", "a:close"]);
+});
+
+test("as the page goes away nothing waits: what is in line goes at once, then the close", async () => {
+  const { send, started, settle } = manual();
+  const line = inOrder(send, () => new Promise(() => undefined));
+  void line.send("a", true);
+  void line.send("a", false);
+  void line.send("b", true);
+  assert.deepEqual(started, ["a:open"], "the open is still on its way");
+  void line.now("b", false);
+  assert.deepEqual(started, ["a:open", "a:close", "b:open", "b:close"]);
+  await settle();
+  line.flush();
+  assert.equal(started.length, 4, "nothing is sent twice");
+});
+
+test("the page going away closes through the line's way out; pageshow opens again", () => {
+  const { presence, sent, timers, flushed } = setup();
+  presence.update({ roomId: "a", seen: true, shown: true, place: true });
+  presence.leave();
+  assert.deepEqual(sent, ["a:open", "a:close!"], "the close skips the line");
+  assert.equal(flushed.count, 1, "what waits in the line goes first");
+  assert.equal(timers.size, 0);
+  presence.update({ seen: true });
+  assert.deepEqual(sent, ["a:open", "a:close!", "a:open"]);
+  presence.update({ seen: false });
+  presence.leave();
+  assert.deepEqual(sent, ["a:open", "a:close!", "a:open", "a:close"], "already closed when the page hid: pagehide sends nothing more");
+  assert.equal(flushed.count, 2, "but the close still waiting in the line goes at once");
 });

@@ -126,9 +126,10 @@ try {
       if (state.places.holder === body.id) state.places.holder = null;
       return [204, null];
     }
-    // Room presence (`POST /api/node/rooms/:id/watch {open}`), recorded with the place it carried before that check.
+    // Room presence (`POST /api/node/rooms/:id/watch {open, client}`), recorded with the place it carried before that
+    // check and the window's client id, which tells the windows apart (a close carries no place).
     const watch = /^\/api\/node\/rooms\/([^/]+)\/watch$/.exec(path);
-    if (watch && method === "POST") state.watches.push({ room: watch[1], open: body.open === true, place: headers["x-ensemble-place"] ?? null });
+    if (watch && method === "POST") state.watches.push({ room: watch[1], open: body.open === true, place: headers["x-ensemble-place"] ?? null, client: body.client ?? null });
     // Every other Node request is checked against the one live place, as Ensemble's API does.
     const place = headers["x-ensemble-place"];
     if (place && place !== state.places.holder) return [409, { error: "Choose an open place to continue here.", code: "PLACE_REPLACED", places: [] }];
@@ -327,6 +328,8 @@ try {
   if (shots) { await standalone.waitForTimeout(400); await standalone.screenshot({ path: `${shots}/use-here-standalone-1280.png` }); }
   assert.equal(state.watches.filter(row => row.place && row.place !== state.places.holder).length, 0, "a waiting window reports no presence");
   const beforeUseHere = state.watches.length;
+  const frameClient = state.watches.filter(row => row.open && row.place === state.places.holder).at(-1)?.client;
+  assert.ok(frameClient, "the frame reports with its own client");
   await standaloneScreen.getByRole("button", { name: "Use here", exact: true }).click();
   await standalone.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
 
@@ -335,9 +338,10 @@ try {
   await frameScreen.waitFor({ timeout: 15_000 });
   // Presence moves with the place: the new window opens the chat, and the frame that lost it stops without a close.
   await watchedSince(beforeUseHere, ["dm:open"], "the window that took the place reports presence");
-  // In development React mounts the new window's chat twice, which closes and opens it again at once; nothing else closes.
+  await page.waitForTimeout(500);
   const afterUseHere = state.watches.slice(beforeUseHere);
-  assert.ok(afterUseHere.every((row, at) => row.open || (afterUseHere[at + 1]?.open && afterUseHere[at + 1]?.place === state.places.holder)), `no close from the frame that lost the place: ${JSON.stringify(afterUseHere)}`);
+  assert.ok(afterUseHere.some(row => row.open && row.place === state.places.holder && row.client !== frameClient), "the new window reports with a client of its own");
+  assert.deepEqual(afterUseHere.filter(row => !row.open && row.client === frameClient), [], "no close from the frame that lost the place");
   assert.equal(await node().locator("[inert]").count() > 0, true, "the app stays mounted and inert");
   await shot("use-here-embedded-light-1280");
   await frameScreen.getByRole("button", { name: "Go to Today", exact: true }).click();
@@ -356,9 +360,11 @@ try {
   // The live tab navigates away: its place is free at once, and a new standalone window opens straight in.
   const leaving = state.places.holder;
   const beforeLeaving = state.watches.length;
+  const leavingClient = state.watches.filter(row => row.open && row.place === leaving).at(-1)?.client;
   await standalone.goto("about:blank");
   assert.ok(await freedWithin(leaving, 3000), "a navigation away releases the place");
   await watchedSince(beforeLeaving, ["dm:close"], "a page going away closes its chat, with a request that outlives it");
+  assert.ok(state.watches.slice(beforeLeaving).some(row => !row.open && row.client === leavingClient), "the close is that window's own");
   const fresh = await context.newPage();
   await fresh.goto(`${WEB}/r/dm`);
   await fresh.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor({ timeout: 8000 });
@@ -479,6 +485,7 @@ try {
   assert.equal(response.headers()["content-security-policy"], `frame-ancestors 'self' ${HOST} http://localhost:3000`);
   assert.equal(response.headers()["x-content-type-options"], "nosniff", "the other headers stay");
 
+  assert.deepEqual(state.watches.filter(row => !/^[A-Za-z0-9_-]{1,64}$/.test(row.client ?? "")), [], "every watch names its window's client");
   assert.deepEqual(unexpected.filter(path => !path.startsWith("/api/node/rooms/")), [], "every request mocked");
   assert.deepEqual(errors, []);
   console.log("embed: handshake, open, navigated, theme, chrome, one live place, room presence, signed out, framing and headers all pass");

@@ -214,11 +214,17 @@ test("a stuck plan step's card offers Ensemble's two answers, one press each, wi
   for (const row of [choices, conflict]) for (const text of [row.approve.label, row.approve.hint, row.discard.label, row.discard.hint]) assert.doesNotMatch(text, /\u2014|--/);
 });
 
-test("after a gap in the stream, the cards still open in what is loaded are read again, newest first", () => {
-  const card = (id: string, seq: number, status?: string) => ({ id, kind: "approval", seq, data: { type: "computer", ...(status ? { status } : {}) } });
-  const all = [card("old", 3), card("done", 5, "allowed"), { id: "text", kind: "text", seq: 6, data: {} }, card("new", 9, "pending"), card("local-1", 10)];
-  const nodes = [card("new", 9, "pending"), card("applying", 7, "applying")];
+test("after a gap in the stream, the cards still open in what is loaded are read again: the chat on screen's first, newest first", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 12, minute)).toISOString();
+  const card = (id: string, roomId: string, minute: number, status?: string) => ({ id, kind: "approval", roomId, createdAt: at(minute), data: { type: "computer", ...(status ? { status } : {}) } });
+  const all = [card("old", "a", 3), card("done", "a", 5, "allowed"), { id: "text", kind: "text", roomId: "a", createdAt: at(6), data: {} }, card("new", "a", 9, "pending"), card("local-1", "a", 10)];
+  const nodes = [card("new", "a", 9, "pending"), card("applying", "a", 7, "applying")];
   assert.deepEqual(openCardIds([all, nodes, undefined]), ["new", "applying", "old"], "each card once, answered and local ones left out");
-  assert.deepEqual(openCardIds([all], 1), ["new"]);
+  // A busy room has higher seq numbers; time decides across rooms, and the chat on screen comes first.
+  const busy = [card("busy-1", "b", 1), card("busy-2", "b", 20)];
+  const quiet = [card("quiet", "q", 2)];
+  assert.deepEqual(openCardIds([busy, quiet]), ["busy-2", "quiet", "busy-1"], "newest first by time, not by each room's seq");
+  assert.deepEqual(openCardIds([busy, quiet], "q", 1), ["quiet"], "the cap never drops the chat on screen's card");
+  assert.deepEqual(openCardIds([all], null, 1), ["new"]);
   assert.deepEqual(openCardIds([]), []);
 });

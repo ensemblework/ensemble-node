@@ -1136,7 +1136,9 @@ export function useNodeEvents(enabled: boolean) {
     let opened = streamed.current;
     source.onopen = () => {
       if (opened) {
-        rereadCards(client, openCardIds(client.getQueriesData<Message[]>({ queryKey: ["messages"] }).map(([, list]) => list)));
+        // The chat on screen's open cards first, so the cap never drops them.
+        const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
+        rereadCards(client, openCardIds(client.getQueriesData<Message[]>({ queryKey: ["messages"] }).map(([, list]) => list), onScreen));
         void client.invalidateQueries({ queryKey: ["messages"] });
         void client.invalidateQueries({ queryKey: ["plan"] });
         void client.invalidateQueries({ queryKey: ["requests"] });

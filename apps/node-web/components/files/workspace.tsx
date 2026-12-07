@@ -173,6 +173,9 @@ function UnsavedFileDialog({ fileKey, onKeep, onRemove }: { fileKey: string | nu
 
 type Controls = { ratio: number; resize: (ratio: number) => void; filesWidth: number; setFilesWidth: (value: number) => void; collapse: () => void };
 const ControlsContext = createContext<Controls | null>(null);
+/** Whether the conversation shows: false while the file editor hides it (full editor, or a screen too narrow for both). */
+const ConversationShown = createContext(true);
+export const useConversationShown = () => useContext(ConversationShown);
 function LayoutControls({ accountId, onAutoCollapse, children }: { accountId: string; onAutoCollapse: (value: boolean) => void; children: ReactNode }) {
   const { filesOpen, mode, roomId } = useFileWorkspace();
   const [compressed, setCompressed] = useState(false);
@@ -233,7 +236,7 @@ export function FileWorkspaceSurface({ children }: { children: ReactNode }) {
     else controls.resize(next.ratio);
   };
   return <div ref={surface} className="file-workspace relative flex h-full min-h-0 min-w-0 overflow-hidden" data-mode={showEditor ? hideChat ? "editor" : "split" : "chat"}>
-    <section aria-label="Conversation" hidden={hideChat} inert={listOverlay || undefined} className={`min-h-0 min-w-0 ${showEditor ? "shrink-0" : "flex-1"}`} style={showEditor && !hideChat ? { width: `calc((100% - ${listSpace + SPLIT_DIVIDER}px) * ${1 - ratio})` } : undefined}>{children}</section>
+    <section aria-label="Conversation" hidden={hideChat} inert={listOverlay || undefined} className={`min-h-0 min-w-0 ${showEditor ? "shrink-0" : "flex-1"}`} style={showEditor && !hideChat ? { width: `calc((100% - ${listSpace + SPLIT_DIVIDER}px) * ${1 - ratio})` } : undefined}><ConversationShown value={!hideChat}>{children}</ConversationShown></section>
     {showEditor && !hideChat ? <div role="separator" aria-label="Resize chat and editor" aria-orientation="vertical" aria-valuemin={30} aria-valuemax={70} aria-valuenow={Math.round(ratio * 100)} tabIndex={0} className="file-divider relative z-10 w-1 shrink-0 cursor-col-resize touch-none bg-line hover:bg-accent/50 focus-visible:bg-accent"
       onPointerDown={event => {
         event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); controls.collapse();

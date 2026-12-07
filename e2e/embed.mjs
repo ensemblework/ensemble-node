@@ -100,7 +100,7 @@ function fixture() {
     limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍"], declineBlockDays: 30 },
     models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
   // Node is live in one place: the first window to ask holds it until another takes it with Use here.
-  return { boot, messages, places: { holder: null }, signedOut: false, placeCalls: [], reads: [], released: [] };
+  return { boot, messages, places: { holder: null }, signedOut: false, placeCalls: [], reads: [], released: [], watches: [] };
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });
@@ -126,6 +126,10 @@ try {
       if (state.places.holder === body.id) state.places.holder = null;
       return [204, null];
     }
+    // Room presence (`POST /api/node/rooms/:id/watch {open, client}`), recorded with the place it carried before that
+    // check and the window's client id, which tells the windows apart (a close carries no place).
+    const watch = /^\/api\/node\/rooms\/([^/]+)\/watch$/.exec(path);
+    if (watch && method === "POST") state.watches.push({ room: watch[1], open: body.open === true, place: headers["x-ensemble-place"] ?? null, client: body.client ?? null });
     // Every other Node request is checked against the one live place, as Ensemble's API does.
     const place = headers["x-ensemble-place"];
     if (place && place !== state.places.holder) return [409, { error: "Choose an open place to continue here.", code: "PLACE_REPLACED", places: [] }];
@@ -138,6 +142,12 @@ try {
     if (path === "/api/node/routines") return [200, { routines: [] }];
     const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
     if (read) { state.reads.push({ room: read[1], seq: body.seq }); return [200, {}]; }
+    if (watch && method === "POST") return [200, { watching: body.open === true }];
+    const one = /^\/api\/node\/messages\/([^/]+)$/.exec(path);
+    if (one && method === "GET") {
+      const found = Object.values(state.messages).flat().find(row => row.id === one[1]);
+      return found ? [200, { message: found }] : [404, { error: "That message is not available." }];
+    }
     if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return [200, { requests: [] }];
     const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
     if (messages && method === "GET") return [200, { messages: state.messages[messages[1]] ?? [] }];
@@ -197,6 +207,12 @@ try {
     assert.ok(await freedWithin(id, 3000), "the place is released when its window goes away");
     await target.close();
   };
+  // Room presence as "dm:open", "crew:close", from a point on (`state.watches.length` before a step).
+  const watchesSince = mark => state.watches.slice(mark).map(row => `${row.room}:${row.open ? "open" : "close"}`);
+  const watchedSince = async (mark, wanted, what) => {
+    for (let wait = 0; wait < 80 && !wanted.every(item => watchesSince(mark).includes(item)); wait += 1) await page.waitForTimeout(100);
+    assert.ok(wanted.every(item => watchesSince(mark).includes(item)), `${what}: ${JSON.stringify(watchesSince(mark))}`);
+  };
   const emit = async (type, data) => frameOf(page).evaluate(({ type, data }) => { for (const source of window.__nodeEvents) source.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) })); }, { type, data });
 
   // The first paint already has the Hub's mode from the address (`theme=dark`, the device prefers light), before `init`.
@@ -213,6 +229,9 @@ try {
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.title === "Scout"), "the chat's title");
   await waitFor(() => window.__guest.some(message => message.type === "attention"), "attention");
   assert.deepEqual(await lastOfType("attention"), { source: "ensemble-node", v: 1, type: "attention", needsYou: 0, working: 0, unread: 1 });
+  // The open chat says you are in it, with the frame's place, so a question here waits in the chat first.
+  await watchedSince(0, ["dm:open"], "presence for the open chat");
+  assert.equal(state.watches.find(row => row.room === "dm" && row.open)?.place, state.places.holder, "presence carries the live place");
 
   // The theme follows the Hub, and is never saved as this browser's choice.
   const theme = () => node().locator("html").getAttribute("data-theme");
@@ -265,8 +284,10 @@ try {
   assert.deepEqual(await opened(), ["/files/f-brief", "/tasks/brief"], "a third-party link is not routed into the Hub");
 
   // navigated mirrors Node's routes, and the Hub can move Node.
+  const beforeCrew = state.watches.length;
   await sidebar.locator('[data-conversation="crew"]').click();
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/r/crew" && message.title === "Launch crew"), "navigated to the crew");
+  await watchedSince(beforeCrew, ["dm:close", "crew:open"], "another chat closes the first and opens the next");
   // The Hub's navigate replaces Node's history entry: the Hub has already added one for the move.
   const frameHistory = () => frameOf(page).evaluate(() => history.length);
   const historyBefore = await frameHistory();
@@ -274,11 +295,15 @@ try {
   await waitFor(() => window.__guest.at(-1)?.type === "navigated" && window.__guest.at(-1)?.path === "/r/crew?probe=1", "a query-only move is mirrored");
   assert.equal(await frameHistory(), historyBefore, "no second history entry for the Hub's navigate");
   // While the Hub hides the tab, a navigate still applies.
+  const beforeSettings = state.watches.length;
   await page.evaluate(() => { window.hub("visible", { visible: false }); window.hub("navigate", { path: "/settings" }); });
   await node().getByRole("heading", { name: "Settings", exact: true }).waitFor();
   assert.equal(await frameHistory(), historyBefore, "still no second history entry");
   await page.evaluate(() => window.hub("visible", { visible: true }));
   await waitFor(() => window.__guest.some(message => message.type === "navigated" && message.path === "/settings" && message.title === "Settings"), "navigated to Settings");
+  await watchedSince(beforeSettings, ["crew:close"], "hidden in the Hub, the chat is closed");
+  await page.waitForTimeout(500);
+  assert.deepEqual(watchesSince(beforeSettings), ["crew:close"], "once, and nothing opens on a page without a chat");
   await page.evaluate(() => window.hub("navigate", { path: "/login" }));
   await page.waitForTimeout(300);
   assert.equal(new URL(page.frames().find(frame => frame.parentFrame())?.url() ?? WEB).pathname, "/settings", "the Hub cannot send Node to a sign-in page");
@@ -301,12 +326,23 @@ try {
   assert.equal(await standalone.getByText(/three/i).count(), 0, "no three-places copy");
   assert.deepEqual(await standaloneScreen.getByRole("button").allTextContents(), ["Use here", "Go to Today"]);
   if (shots) { await standalone.waitForTimeout(400); await standalone.screenshot({ path: `${shots}/use-here-standalone-1280.png` }); }
+  assert.equal(state.watches.filter(row => row.place && row.place !== state.places.holder).length, 0, "a waiting window reports no presence");
+  const beforeUseHere = state.watches.length;
+  const frameClient = state.watches.filter(row => row.open && row.place === state.places.holder).at(-1)?.client;
+  assert.ok(frameClient, "the frame reports with its own client");
   await standaloneScreen.getByRole("button", { name: "Use here", exact: true }).click();
   await standalone.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
 
   // The frame hears it from its next heartbeat and shows the same screen, the app inert behind it.
   const frameScreen = node().getByRole("dialog", { name: "Ensemble Node is open in another window" });
   await frameScreen.waitFor({ timeout: 15_000 });
+  // Presence moves with the place: the new window opens the chat, and the frame that lost it closes its own mark at once.
+  await watchedSince(beforeUseHere, ["dm:open"], "the window that took the place reports presence");
+  const frameClosed = () => state.watches.slice(beforeUseHere).some(row => row.room === "dm" && !row.open && row.client === frameClient);
+  for (let wait = 0; wait < 30 && !frameClosed(); wait += 1) await page.waitForTimeout(100);
+  const afterUseHere = state.watches.slice(beforeUseHere);
+  assert.ok(afterUseHere.some(row => row.open && row.place === state.places.holder && row.client !== frameClient), "the new window reports with a client of its own");
+  assert.deepEqual(afterUseHere.filter(row => !row.open && row.client === frameClient).map(row => ({ room: row.room, place: row.place })), [{ room: "dm", place: null }], `the frame that lost the place closes its own mark once, without the place: ${JSON.stringify(afterUseHere)}`);
   assert.equal(await node().locator("[inert]").count() > 0, true, "the app stays mounted and inert");
   await shot("use-here-embedded-light-1280");
   await frameScreen.getByRole("button", { name: "Go to Today", exact: true }).click();
@@ -324,8 +360,12 @@ try {
 
   // The live tab navigates away: its place is free at once, and a new standalone window opens straight in.
   const leaving = state.places.holder;
+  const beforeLeaving = state.watches.length;
+  const leavingClient = state.watches.filter(row => row.open && row.place === leaving).at(-1)?.client;
   await standalone.goto("about:blank");
   assert.ok(await freedWithin(leaving, 3000), "a navigation away releases the place");
+  await watchedSince(beforeLeaving, ["dm:close"], "a page going away closes its chat, with a request that outlives it");
+  assert.ok(state.watches.slice(beforeLeaving).some(row => !row.open && row.client === leavingClient), "the close is that window's own");
   const fresh = await context.newPage();
   await fresh.goto(`${WEB}/r/dm`);
   await fresh.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor({ timeout: 8000 });
@@ -334,13 +374,17 @@ try {
 
   // The live window closes; the Hub shows its Nodes tab again: the frame takes the free place, its draft back.
   await closeWindow(fresh);
+  const beforeRejoin = state.watches.length;
   await page.evaluate(() => { window.hub("visible", { visible: false }); window.hub("visible", { visible: true }); });
   await composer.waitFor();
   assert.equal(await composer.inputValue(), "A draft that must survive", "the draft comes back");
   assert.equal(state.placeCalls.at(-1)?.replace, null, "a plain join, not a takeover");
+  await watchedSince(beforeRejoin, ["dm:open"], "the frame that took the free place opens its chat");
 
-  // Hidden in the Hub, a new message is not marked read; shown again, it is.
+  // Hidden in the Hub, a new message is not marked read, and the chat is closed; shown again, it is read and opened.
+  const beforeHidden = state.watches.length;
   await page.evaluate(() => window.hub("visible", { visible: false }));
+  await watchedSince(beforeHidden, ["dm:close"], "hidden in the Hub closes the chat");
   const dm = state.boot.rooms.find(room => room.id === "dm");
   const incoming = { ...state.messages.dm[1], id: "dm-3", seq: 3, body: "One more thing.", createdAt: stamp(9) };
   state.messages.dm.push(incoming); dm.lastSeq = 3; dm.last = incoming; dm.unread = 1;
@@ -349,9 +393,11 @@ try {
   await timeline.getByText("One more thing.", { exact: true }).waitFor();
   await page.waitForTimeout(1500);
   assert.equal(state.reads.filter(read => read.room === "dm" && read.seq >= 3).length, readsBefore, "not read while the Hub hides the Nodes tab");
+  const beforeShown = state.watches.length;
   await page.evaluate(() => window.hub("visible", { visible: true }));
   for (let wait = 0; wait < 30 && !state.reads.some(read => read.room === "dm" && read.seq >= 3); wait += 1) await page.waitForTimeout(100);
   assert.ok(state.reads.some(read => read.room === "dm" && read.seq >= 3), "read once the Nodes tab is shown");
+  await watchedSince(beforeShown, ["dm:open"], "shown again, the chat opens at once");
 
   // A blocked window: the frame keeps its place and says nothing beyond what the browser shows.
   const holderBefore = state.places.holder;
@@ -363,6 +409,13 @@ try {
   assert.equal(state.places.holder, holderBefore);
   await composer.waitFor();
   await frameOf(page).evaluate(() => { window.open = window.__open; });
+
+  // A question asked here, then answered elsewhere (Needs me, a phone) while the frame waits for Node's place.
+  const ask = { ...state.messages.dm[1], id: "dm-4", seq: 4, kind: "approval", body: "", createdAt: stamp(10), data: { type: "computer", status: "pending", decisionId: "decision-1", label: "launch-site", deviceName: "Laptop", call: "npm test", options: ["Once"] } };
+  state.messages.dm.push(ask); dm.lastSeq = 4; dm.last = ask;
+  await emit("node.message", ask);
+  const questions = node().getByRole("region", { name: "Questions for you", exact: true });
+  await questions.waitFor();
 
   // Open in a new window: the frame gives the place to the new window, which opens straight in.
   await sidebar.getByRole("button", { name: "Node settings menu", exact: true }).click();
@@ -377,8 +430,11 @@ try {
   await page.waitForTimeout(1500);
   await frameScreen.waitFor();
   assert.equal(state.places.holder, null, "a frame that handed Node on waits for Use here, even with the place free");
+  state.messages.dm[state.messages.dm.length - 1] = { ...ask, data: { ...ask.data, status: "allowed", answer: "Once", answeredAt: stamp(11) } };
   await frameScreen.getByRole("button", { name: "Use here", exact: true }).click();
   await composer.waitFor();
+  // Its stream opens again and catches up: the card answered meanwhile does not stay pending here.
+  await questions.waitFor({ state: "detached", timeout: 10_000 });
 
   // A phone-width Hub.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -430,9 +486,10 @@ try {
   assert.equal(response.headers()["content-security-policy"], `frame-ancestors 'self' ${HOST} http://localhost:3000`);
   assert.equal(response.headers()["x-content-type-options"], "nosniff", "the other headers stay");
 
+  assert.deepEqual(state.watches.filter(row => !/^[A-Za-z0-9_-]{1,64}$/.test(row.client ?? "")), [], "every watch names its window's client");
   assert.deepEqual(unexpected.filter(path => !path.startsWith("/api/node/rooms/")), [], "every request mocked");
   assert.deepEqual(errors, []);
-  console.log("embed: handshake, open, navigated, theme, chrome, one live place, signed out, framing and headers all pass");
+  console.log("embed: handshake, open, navigated, theme, chrome, one live place, room presence, signed out, framing and headers all pass");
 } catch (error) {
   failures.push(error);
   console.error(error);

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, ApiError, eventsUrl, evidence, liveFrame, messageById, ownerSettings, ownSpaces, peerRequests, peopleRooms, planById, roomWork, routines, sessions, shareToRoom } from "./api";
 import { keepOlder, matchesAuthor, optimisticMessage, reactionsOf, sendBody, toggleReaction, type SendInput } from "./chat";
-import type { LocalAnswer } from "./checkpoints";
+import { openCardIds, type LocalAnswer } from "./checkpoints";
 import { live, type LiveCall } from "./live";
 import { waitingLoginCard } from "./login";
 import type { OwnerSettings } from "./owner-settings";
@@ -1006,6 +1006,8 @@ export function markRead(client: QueryClient, roomId: string, seq: number, left 
 export function useNodeEvents(enabled: boolean) {
   const client = useQueryClient();
   const refresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Whether this window had a stream before: one opened again (after the window waited for Node's place) catches up like a reconnect.
+  const streamed = useRef(false);
   useEffect(() => {
     if (!enabled || typeof EventSource === "undefined") return;
     const later = () => {
@@ -1120,6 +1122,7 @@ export function useNodeEvents(enabled: boolean) {
       else void client.invalidateQueries({ queryKey: keys.live(data.jobId) });
     }) as EventListener);
     // A question or approval changed (a run asks, or one was answered anywhere): re-read them now, not at the next poll.
+    // `keys.decisions` covers the recent answers too, which a run card on screen shows as its checkpoints.
     source.addEventListener("node.needs", () => {
       void client.invalidateQueries({ queryKey: keys.approvals });
       void client.invalidateQueries({ queryKey: keys.decisions });
@@ -1128,10 +1131,14 @@ export function useNodeEvents(enabled: boolean) {
       void client.invalidateQueries({ queryKey: keys.invites });
       later();
     });
-    // After a reconnect, fetch what was said while the stream was down.
-    let opened = false;
+    // After a reconnect, fetch what was said while the stream was down: also when this window's stream opens again after
+    // it waited for Node's place, so a card answered meanwhile (in Needs me, on a phone) does not stay pending here.
+    let opened = streamed.current;
     source.onopen = () => {
       if (opened) {
+        // The chat on screen's open cards first, so the cap never drops them.
+        const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
+        rereadCards(client, openCardIds(client.getQueriesData<Message[]>({ queryKey: ["messages"] }).map(([, list]) => list), onScreen));
         void client.invalidateQueries({ queryKey: ["messages"] });
         void client.invalidateQueries({ queryKey: ["plan"] });
         void client.invalidateQueries({ queryKey: ["requests"] });
@@ -1144,9 +1151,11 @@ export function useNodeEvents(enabled: boolean) {
         void client.invalidateQueries({ queryKey: keys.invites });
         void client.invalidateQueries({ queryKey: keys.approvals });
         void client.invalidateQueries({ queryKey: keys.decisions });
+        void client.invalidateQueries({ queryKey: keys.activity });
         later();
       }
       opened = true;
+      streamed.current = true;
     };
     return () => {
       source.close();

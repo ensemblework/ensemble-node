@@ -90,8 +90,9 @@ function EnsembleWebSetting() {
 
 /**
  * Whether the requests your nodes' agent sessions raise also wait in Ensemble's Needs me and bell
- * (Ensemble's `node.needsInEnsemble`, on by default). Either way they are asked here, in the chat; a
- * request answered, expired or stopped anywhere leaves everywhere at once.
+ * (Ensemble's `node.needsInEnsemble`, on by default). Either way they are asked here, in the chat; while
+ * its chat is open in front of you, one waits there a minute first. A request answered, expired or stopped
+ * anywhere leaves everywhere at once.
  */
 function NeedsSetting() {
   const settings = useOwnerSettings();
@@ -114,7 +115,7 @@ function NeedsSetting() {
     <Switch
       label="Show my nodes' requests in Ensemble"
       hint={value === null ? "Your Ensemble does not offer this yet." : value ? "On: they also wait in Ensemble's Needs me." : "Off: your nodes ask only in their chats."}
-      info="A question or permission a node's session asks is always asked in its chat. On, it also waits in Ensemble's Needs me and bell, and can be answered there. Answered, expired or stopped anywhere, it leaves everywhere at once."
+      info="A question or permission a node's session asks is always asked in its chat. On, it also waits in Ensemble's Needs me and bell, and can be answered there; while you have its chat open, it waits a minute in the chat first. Answered, expired or stopped anywhere, it leaves everywhere at once."
       checked={value !== false}
       disabled={value === null || save.isPending}
       onChange={change}

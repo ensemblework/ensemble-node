@@ -47,9 +47,12 @@ import { RunCard } from "./run-card";
 import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../work/work-store";
 import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
-import { useFileWorkspace } from "../files/workspace";
+import { useConversationShown, useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
 import { pageSeen, useHostVisible } from "@/lib/embed-client";
+import { conversationInView } from "@/lib/room-presence";
+import { useRoomPresence } from "@/lib/use-room-presence";
+import { usePlaceAccess } from "../active-place-gate";
 
 const SUGGESTIONS: Record<Room["kind"], string[]> = {
   dm: ["What's on my plate today?", "Add a task to review the onboarding flow next Monday", "Make a page with notes from what I tell you next", "Fix the failing tests in my repo on my laptop"],
@@ -118,6 +121,9 @@ export function RoomView({ roomId }: { roomId: string }) {
   const [tab, setTab] = useState<RoomTab>("room");
   // The room's Board: its space's tasks, pages and decisions, in place of the conversation.
   const [boardOpen, setBoardOpen] = useState(false);
+  // While this conversation is in front of you, a node's question here waits in it for a minute before Needs me.
+  const editorHidesChat = !useConversationShown();
+  useRoomPresence(room ? roomId : null, conversationInView({ board: isPeople && boardOpen, editorHidesChat }), usePlaceAccess());
   const meId = boot.data?.me.id ?? "";
   const quoteKey = `${meId}:${roomId}${isPeople ? `:${tab}` : ""}`;
   useEffect(() => {

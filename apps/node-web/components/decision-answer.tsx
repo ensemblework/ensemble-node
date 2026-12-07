@@ -91,15 +91,8 @@ export function DecisionActions({ decision, size = "md", view: given, cardId, de
       </div>
     );
   } else if (view.kind === "on-computer") {
-    body = (
-      <div className="space-y-2">
-        <p className={`${text} text-muted`}>Approve this on {view.computer}: it takes this kind of approval only on itself. You can deny it from here.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {deny(denyLabel)}
-          <InEnsemble size={size} />
-        </div>
-      </div>
-    );
+    // That computer takes this kind of approval only on itself: Ensemble refuses any answer from here, Deny too.
+    body = <p className={`${text} text-muted`}>Approve this on {view.computer}.</p>;
   } else if (confirming) {
     body = (
       <div className="space-y-2 rounded-xl border border-transparent bg-danger/10 p-3" role="alertdialog" aria-label="Confirm">

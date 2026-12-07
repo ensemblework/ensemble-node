@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { approvalCheckpoint, cardCheckpoint, cardOpen, choiceHint, computerAnswered, computerAskInfo, computerChoices, computerDecision, computerOptions, decisionCheckpoint, planDecisionChoices, planDecisionStep, runDecisionAnswered, siteName, withLocalAnswer } from "./checkpoints";
+import { approvalCheckpoint, cardCheckpoint, cardOpen, choiceHint, computerAnswered, computerAskInfo, computerChoices, computerDecision, computerOptions, decisionCheckpoint, openCardIds, planDecisionChoices, planDecisionStep, runDecisionAnswered, siteName, withLocalAnswer } from "./checkpoints";
 import type { AgentDecision } from "./types";
 
 const where = { handle: "assistant-3", roomTitle: "Launch" };
@@ -170,6 +170,18 @@ test("a computer card's ⓘ says how far each answer goes: the plan's work, else
   for (const data of [write, program, address, { ...write, ...step }, { type: "computer", scope: "app", options: ["This mission"] }]) assert.doesNotMatch(computerAskInfo(data) ?? "", /\u2014|--|until this run ends/);
 });
 
+test("a once-only ask about the agent's own folder or address (a push, a publish) never says \"from now on\"", () => {
+  const push = { type: "computer", capability: "run", scope: "folder", label: "~/projects/site", own: { kind: "write" }, options: ["Allow once"], call: "git push" };
+  const post = { type: "computer", capability: "http", scope: "origin", label: "https://api.example.com", own: { kind: "origin" }, options: ["Allow once"], call: "curl -X POST https://api.example.com" };
+  for (const data of [push, post]) {
+    assert.equal(choiceHint("Allow once", data), "Only this call", "the tooltip: this call only");
+    assert.equal(computerAskInfo(data), "This call sends something out of your computer, so it is allowed once at a time: Allow once covers just this call.");
+    assert.doesNotMatch(`${choiceHint("Allow once", data)} ${computerAskInfo(data)}`, /from now on|for this run/i, "only the answers the card offers");
+  }
+  // Offered once and for this run, but nothing lasting: the ⓘ names just those.
+  assert.equal(computerAskInfo({ ...push, options: ["Allow once", "Allow changes and commands for this run"] }), "Your agent's own tools, on your AI plan, want to change files or run commands here. Allow for this run covers this chat, for up to 30 days.");
+});
+
 test("an answer about the agent's own calls or an app folds into who was allowed what, and for how long", () => {
   const program = { type: "computer", capability: "run", scope: "folder", label: "crontab", options: ["Allow once", "Allow for this run"], call: "crontab -e" };
   assert.deepEqual(cardCheckpoint({ ...program, status: "allowed", answer: "Allow for this run" }, where), { text: "Allowed @assistant-3 to run crontab · For this run", tone: "ok", icon: "check" });
@@ -212,4 +224,19 @@ test("a stuck plan step's card offers Ensemble's two answers, one press each, wi
   assert.deepEqual([planDecisionChoices({ why: "conflict" }).approve.label, planDecisionChoices({ why: "conflict" }).discard.label], ["Redo with the new version", "Keep the result"], "a card without its labels reads by why it was asked");
   assert.equal(words({ type: "plan_decision", why: "conflict", question: "@writer's step in @lead's plan: x changed", status: "discarded" }), "Chose “Keep the result” for @writer's step");
   for (const row of [choices, conflict]) for (const text of [row.approve.label, row.approve.hint, row.discard.label, row.discard.hint]) assert.doesNotMatch(text, /\u2014|--/);
+});
+
+test("after a gap in the stream, the cards still open in what is loaded are read again: the chat on screen's first, newest first", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 12, minute)).toISOString();
+  const card = (id: string, roomId: string, minute: number, status?: string) => ({ id, kind: "approval", roomId, createdAt: at(minute), data: { type: "computer", ...(status ? { status } : {}) } });
+  const all = [card("old", "a", 3), card("done", "a", 5, "allowed"), { id: "text", kind: "text", roomId: "a", createdAt: at(6), data: {} }, card("new", "a", 9, "pending"), card("local-1", "a", 10)];
+  const nodes = [card("new", "a", 9, "pending"), card("applying", "a", 7, "applying")];
+  assert.deepEqual(openCardIds([all, nodes, undefined]), ["new", "applying", "old"], "each card once, answered and local ones left out");
+  // A busy room has higher seq numbers; time decides across rooms, and the chat on screen comes first.
+  const busy = [card("busy-1", "b", 1), card("busy-2", "b", 20)];
+  const quiet = [card("quiet", "q", 2)];
+  assert.deepEqual(openCardIds([busy, quiet]), ["busy-2", "quiet", "busy-1"], "newest first by time, not by each room's seq");
+  assert.deepEqual(openCardIds([busy, quiet], "q", 1), ["quiet"], "the cap never drops the chat on screen's card");
+  assert.deepEqual(openCardIds([all], null, 1), ["new"]);
+  assert.deepEqual(openCardIds([]), []);
 });

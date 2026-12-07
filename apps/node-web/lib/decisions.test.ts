@@ -23,7 +23,9 @@ test("a run's permission: once, for this run only off a computer, and never for 
   assert.deepEqual(decisionView(decision({}, { command: "npm i", deviceId: "d", deviceName: "MacBook" })), { kind: "permission", forRun: false, confirm: false });
   assert.deepEqual(decisionView(decision({ toolName: "git push" }, { command: "git push" })), { kind: "permission", forRun: false, confirm: false });
   assert.deepEqual(decisionView(decision({}, { deviceId: "d", confirm: true })), { kind: "permission", forRun: false, confirm: true });
+  // Only that computer may approve it, and Ensemble refuses every answer from here (Deny too): the card says where, with no buttons.
   assert.deepEqual(decisionView(decision({}, { deviceId: "d", deviceName: "MacBook", tier: "high_risk" })), { kind: "on-computer", computer: "MacBook" });
+  assert.deepEqual(decisionView(decision({}, { deviceId: "d", tier: "run_branch_push" })), { kind: "on-computer", computer: "that computer" });
   assert.deepEqual(decisionView(decision({ canAnswer: false })), { kind: "elsewhere" });
   // An editor's own cards keep Allow once and Deny; their multiple-choice questions go to Ensemble.
   assert.deepEqual(decisionView(decision({ source: "claude" }, { command: "rm -rf build" })), { kind: "permission", forRun: false, confirm: false });

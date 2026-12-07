@@ -116,6 +116,9 @@ ensemble-node/
 │   │   │                        Node inside Ensemble: messages and their checks, Hub paths from links, frame-ancestors,
 │   │   │                        the Nodes tab's badge (tested); the browser's embedded state and the one link choke point
 │   │   ├── work-tree.ts         a conversation's work from the loaded messages: questions, plans, sessions, helpers (tested)
+│   │   ├── room-presence.ts, use-room-presence.ts
+│   │   │                        room presence: tells Ensemble while a chat is open in front of you, so its questions
+│   │   │                        wait there a minute before Needs me (rules tested); the hook the open chat runs
 │   │   ├── link-label.ts        a bare link's chip label, GitHub pull requests and issues as owner/repo #N (tested)
 │   │   ├── environment.ts       testing or production; refuses a build that mixes them (tested)
 │   │   ├── appearance.ts, node-life.ts, sidebar.ts
@@ -144,8 +147,9 @@ ensemble-node/
 │   │   │                        pixels per module and its quiet zone (tested)
 │   │   ├── sudo.ts              a command run as administrator: the password sealed for the computer, bound to the
 │   │   │                        card and the command's hash, and its words (tested)
-│   │   ├── checkpoints.ts       which owner cards are still open, each settled card's one line, a computer's answer,
-│   │   │                        the agent's own calls' and a stuck plan step's answers (tested)
+│   │   ├── checkpoints.ts       which owner cards are still open (and read again after a gap in the stream), each
+│   │   │                        settled card's one line, a computer's answer, the agent's own calls' and a stuck plan
+│   │   │                        step's answers (tested)
 │   │   ├── trace.ts, memory.ts  a turn's trace in words (its line, parts, calls and own calls, what it was given,
 │   │   │                        decisions, the answer check, the report); a node's memories and their markers (tested)
 │   │   ├── file-types.ts        what a file is by its name, else its type: its family (icon) and label (tested)

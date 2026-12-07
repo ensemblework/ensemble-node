@@ -95,13 +95,25 @@ export function runReach(data: CardData): { covers: string; within: string } {
   return text(data?.plan?.id) ? { covers: "this plan's work", within: "for this plan's work" } : { covers: "this chat, for up to 30 days", within: "in this chat for up to 30 days" };
 }
 
-/** What a computer card's answers mean, for its ⓘ: the agent's own calls and an app on a screen; none for the node's computer tools. */
+/** An answer that covers this call only: "Once", "Allow once". */
+const onceAnswer = (option: string): boolean => /^(allow )?once$/i.test(option.trim());
+
+/**
+ * What a computer card's answers mean, for its ⓘ: the agent's own calls and an app on a screen; none for
+ * the node's computer tools. It names only the answers the card offers: a push, a publish or a call out of
+ * the computer is offered once only, never for good.
+ */
 export function computerAskInfo(data: CardData): string | null {
   const kind = computerAskKind(data);
-  const run = `Allow for this run covers ${runReach(data).covers}.`;
-  if (kind === "own_folder") return `Your agent's own tools, on your AI plan, want to change files or run commands here. Allow covers them in this folder from now on. ${run}`;
-  if (kind === "own_address") return `Your agent's own tools, on your AI plan, want to call this address. Allow covers it from now on. ${run}`;
-  if (kind === "own_call") return `A program that can change your system, or a tool Ensemble does not know, is never allowed for good. ${run}`;
+  const reach = `Allow for this run covers ${runReach(data).covers}.`;
+  const offered = computerOptions(data);
+  const onceOnly = offered.every(onceAnswer);
+  const run = offered.some((option) => /for this (run|task)$/i.test(option)) ? ` ${reach}` : "";
+  const lasting = offered.some((option) => !onceAnswer(option) && !/for this (run|task)$/i.test(option));
+  if ((kind === "own_folder" || kind === "own_address") && onceOnly) return "This call sends something out of your computer, so it is allowed once at a time: Allow once covers just this call.";
+  if (kind === "own_folder") return `Your agent's own tools, on your AI plan, want to change files or run commands here.${lasting ? " Allow covers them in this folder from now on." : ""}${run}`;
+  if (kind === "own_address") return `Your agent's own tools, on your AI plan, want to call this address.${lasting ? " Allow covers it from now on." : ""}${run}`;
+  if (kind === "own_call") return `A program that can change your system, or a tool Ensemble does not know, is never allowed for good.${run}`;
   if (kind === "own_unnamed") return "A call that names no file or folder is asked about each time.";
   if (kind === "own") return "Your agent's own tools, on your AI plan, want to make this call. Each answer allows just what it says.";
   if (kind === "app") return "Password managers, system settings, terminals, banking or wallet apps, and your own pointer and keyboard are asked about once per app for this piece of work, never for good.";
@@ -114,9 +126,10 @@ export function choiceHint(option: string, data: CardData): string {
   const label = text(data?.label);
   const run = /for this run$/i.test(option);
   const reach = runReach(data);
+  // Once is this call only, whatever the question is about: never "from now on".
+  if (onceAnswer(option)) return "Only this call";
   if (kind === "own_folder") return `Changes and commands in ${label || "this folder"}, ${run ? reach.within : "from now on"}`;
   if (kind === "own_address") return `Calls to ${label || "this address"}, ${run ? reach.within : "from now on"}`;
-  if (/^(allow )?once$/i.test(option)) return "Only this call";
   if (run) return `Covers ${reach.covers}`;
   if (/mission/i.test(option)) return "Until this piece of work ends";
   if (/^always/i.test(option)) {

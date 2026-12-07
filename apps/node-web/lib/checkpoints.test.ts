@@ -170,6 +170,18 @@ test("a computer card's ⓘ says how far each answer goes: the plan's work, else
   for (const data of [write, program, address, { ...write, ...step }, { type: "computer", scope: "app", options: ["This mission"] }]) assert.doesNotMatch(computerAskInfo(data) ?? "", /\u2014|--|until this run ends/);
 });
 
+test("a once-only ask about the agent's own folder or address (a push, a publish) never says \"from now on\"", () => {
+  const push = { type: "computer", capability: "run", scope: "folder", label: "~/projects/site", own: { kind: "write" }, options: ["Allow once"], call: "git push" };
+  const post = { type: "computer", capability: "http", scope: "origin", label: "https://api.example.com", own: { kind: "origin" }, options: ["Allow once"], call: "curl -X POST https://api.example.com" };
+  for (const data of [push, post]) {
+    assert.equal(choiceHint("Allow once", data), "Only this call", "the tooltip: this call only");
+    assert.equal(computerAskInfo(data), "This call sends something out of your computer, so it is allowed once at a time: Allow once covers just this call.");
+    assert.doesNotMatch(`${choiceHint("Allow once", data)} ${computerAskInfo(data)}`, /from now on|for this run/i, "only the answers the card offers");
+  }
+  // Offered once and for this run, but nothing lasting: the ⓘ names just those.
+  assert.equal(computerAskInfo({ ...push, options: ["Allow once", "Allow changes and commands for this run"] }), "Your agent's own tools, on your AI plan, want to change files or run commands here. Allow for this run covers this chat, for up to 30 days.");
+});
+
 test("an answer about the agent's own calls or an app folds into who was allowed what, and for how long", () => {
   const program = { type: "computer", capability: "run", scope: "folder", label: "crontab", options: ["Allow once", "Allow for this run"], call: "crontab -e" };
   assert.deepEqual(cardCheckpoint({ ...program, status: "allowed", answer: "Allow for this run" }, where), { text: "Allowed @assistant-3 to run crontab · For this run", tone: "ok", icon: "check" });

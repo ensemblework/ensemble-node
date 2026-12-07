@@ -27,6 +27,17 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 /** Whether a card stays open in the chat: it waits for an answer, or the answer is being carried out; a live session's card while it lasts. */
 export const cardOpen = (data: CardData): boolean => (data?.type === "live" ? liveOpen(data) : OPEN.has(text(data?.status) || "pending"));
 
+/**
+ * The owner cards still open in the loaded lists, newest first, at most `limit`. After a gap in the live
+ * stream each is read again, so one answered meanwhile elsewhere (Needs me, a phone) settles here, also
+ * when it is older than the newest page a refetch brings.
+ */
+export function openCardIds(lists: Iterable<ReadonlyArray<{ id: string; kind: string; seq: number; data?: CardData }> | undefined>, limit = 20): string[] {
+  const open = new Map<string, number>();
+  for (const list of lists) for (const row of list ?? []) if (row.kind === "approval" && !row.id.startsWith("local-") && cardOpen(row.data)) open.set(row.id, row.seq);
+  return [...open].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([id]) => id);
+}
+
 /** An answer given here that the card does not show yet: the server updates the card soon after. A run's question also keeps allow or deny and its scope. */
 export type LocalAnswer = { status: string; answer?: string | null; answeredAt: string; decision?: "allow" | "deny"; scope?: string };
 

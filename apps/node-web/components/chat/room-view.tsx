@@ -50,6 +50,8 @@ import { AgentMark, WorkTree } from "../work/work-tree";
 import { useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
 import { pageSeen, useHostVisible } from "@/lib/embed-client";
+import { useRoomPresence } from "@/lib/use-room-presence";
+import { usePlaceAccess } from "../active-place-gate";
 
 const SUGGESTIONS: Record<Room["kind"], string[]> = {
   dm: ["What's on my plate today?", "Add a task to review the onboarding flow next Monday", "Make a page with notes from what I tell you next", "Fix the failing tests in my repo on my laptop"],
@@ -104,6 +106,8 @@ export function RoomView({ roomId }: { roomId: string }) {
   const client = useQueryClient();
   const boot = useBootstrap();
   const room = boot.data?.rooms.find((row) => row.id === roomId);
+  // While this chat is in front of you, a node's question here waits in it for a minute before Needs me.
+  useRoomPresence(room ? roomId : null, usePlaceAccess());
   const [filter, setFilter] = useState<ViewFilter>("all");
   const author: Author = serverAuthor(filter);
   const messages = useMessages(roomId, author);

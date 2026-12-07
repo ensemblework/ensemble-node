@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { approvalCheckpoint, cardCheckpoint, cardOpen, choiceHint, computerAnswered, computerAskInfo, computerChoices, computerDecision, computerOptions, decisionCheckpoint, planDecisionChoices, planDecisionStep, runDecisionAnswered, siteName, withLocalAnswer } from "./checkpoints";
+import { approvalCheckpoint, cardCheckpoint, cardOpen, choiceHint, computerAnswered, computerAskInfo, computerChoices, computerDecision, computerOptions, decisionCheckpoint, openCardIds, planDecisionChoices, planDecisionStep, runDecisionAnswered, siteName, withLocalAnswer } from "./checkpoints";
 import type { AgentDecision } from "./types";
 
 const where = { handle: "assistant-3", roomTitle: "Launch" };
@@ -212,4 +212,13 @@ test("a stuck plan step's card offers Ensemble's two answers, one press each, wi
   assert.deepEqual([planDecisionChoices({ why: "conflict" }).approve.label, planDecisionChoices({ why: "conflict" }).discard.label], ["Redo with the new version", "Keep the result"], "a card without its labels reads by why it was asked");
   assert.equal(words({ type: "plan_decision", why: "conflict", question: "@writer's step in @lead's plan: x changed", status: "discarded" }), "Chose “Keep the result” for @writer's step");
   for (const row of [choices, conflict]) for (const text of [row.approve.label, row.approve.hint, row.discard.label, row.discard.hint]) assert.doesNotMatch(text, /\u2014|--/);
+});
+
+test("after a gap in the stream, the cards still open in what is loaded are read again, newest first", () => {
+  const card = (id: string, seq: number, status?: string) => ({ id, kind: "approval", seq, data: { type: "computer", ...(status ? { status } : {}) } });
+  const all = [card("old", 3), card("done", 5, "allowed"), { id: "text", kind: "text", seq: 6, data: {} }, card("new", 9, "pending"), card("local-1", 10)];
+  const nodes = [card("new", 9, "pending"), card("applying", 7, "applying")];
+  assert.deepEqual(openCardIds([all, nodes, undefined]), ["new", "applying", "old"], "each card once, answered and local ones left out");
+  assert.deepEqual(openCardIds([all], 1), ["new"]);
+  assert.deepEqual(openCardIds([]), []);
 });

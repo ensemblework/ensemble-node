@@ -5,10 +5,11 @@ import { EMBED_THEME_KEY, EMBED_VALUE, guestMessage, originOf, plainClick, toHub
 /**
  * Node inside Ensemble's Nodes tab, in the browser (rules in lib/embed.ts). `embedded` comes from
  * `<html data-embed>`, which the pre-hydration script sets; `confirmed` once the Hub answered `init`.
- * Until then links into Ensemble open a new tab, as on the standalone site.
+ * Until then links into Ensemble open a new tab, as on the standalone site. `desktopHost`: the Hub is in
+ * Ensemble's desktop app (`init {host: "desktop"}`), which has one window.
  */
-export type EmbedState = { embedded: boolean; confirmed: boolean; sharedSurfaces: boolean; mode: ThemeMode | null; colors: SurfaceColors | null; signedOut: boolean; hostVisible: boolean };
-const SERVER: EmbedState = { embedded: false, confirmed: false, sharedSurfaces: false, mode: null, colors: null, signedOut: false, hostVisible: true };
+export type EmbedState = { embedded: boolean; confirmed: boolean; sharedSurfaces: boolean; desktopHost: boolean; mode: ThemeMode | null; colors: SurfaceColors | null; signedOut: boolean; hostVisible: boolean };
+const SERVER: EmbedState = { embedded: false, confirmed: false, sharedSurfaces: false, desktopHost: false, mode: null, colors: null, signedOut: false, hostVisible: true };
 /** The Hub showed the Nodes tab again (`visible {visible:true}`): the gate may rejoin a free place. */
 export const HOST_SHOWN_EVENT = "node:host-shown";
 function initial(): EmbedState {
@@ -35,6 +36,8 @@ export function useEmbed(): EmbedState {
 }
 export const useEmbedded = () => useSyncExternalStore(subscribe, () => state.embedded, () => false);
 export const useSharedSurfaces = () => useSyncExternalStore(subscribe, () => state.sharedSurfaces, () => false);
+/** The Hub is in Ensemble's desktop app: there is no other window to open Node in. */
+export const useDesktopHost = () => useSyncExternalStore(subscribe, () => state.desktopHost, () => false);
 /** Whether the Hub shows the Nodes tab (always true outside the Hub). */
 export const useHostVisible = () => useSyncExternalStore(subscribe, () => state.hostVisible, () => true);
 /** For effects and handlers: no render subscription. */

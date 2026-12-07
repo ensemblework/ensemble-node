@@ -27,6 +27,15 @@ test("shared-surface colours accept only RGB triplets from the actual host, neve
   assert.equal(read({ ...message, colors: { bg: "16 40 43" } }), null);
 });
 
+test("init says when the Hub is Ensemble's desktop app, and nothing else counts as that", () => {
+  const read = (data: unknown) => readHostMessage({ origin: APP, source: parent, data }, { app: APP, parent });
+  const init = { source: "ensemble-hub", v: 1, type: "init", mode: "dark" };
+  assert.deepEqual(read({ ...init, sharedSurfaces: true, host: "desktop" }), { ...init, sharedSurfaces: true, host: "desktop" });
+  assert.deepEqual(read(init), init, "a browser's Hub says nothing: Node keeps Open in a new window");
+  assert.deepEqual(read({ ...init, host: "Desktop" }), init);
+  assert.deepEqual(read({ ...init, host: true }), init);
+});
+
 test("the embed flag is the Hub's own query and only counts inside a frame", () => {
   assert.equal(embedAsked("?embed=ensemble"), true);
   assert.equal(embedAsked("?a=1&embed=ensemble"), true);

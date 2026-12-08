@@ -486,6 +486,14 @@ Also open: whether a board attached to a room should appear on the room Board (`
 
 Also open: maximum scene size and maximum collaborators. Propose a soft cap (for example a few megabytes of scene JSON, eight live cursors) and measure before freezing it.
 
+### Format X schema
+
+The export schema is undecided. [Format X](#format-x) compares image, stitched long image, PDF, raw scene JSON, and a custom structured format, and recommends a phased pair (picture plus scene JSON) until real questions show what that pair cannot carry. The custom format's fields stay open on purpose. Do not freeze a schema in the first export milestone.
+
+### Interactive output spike
+
+Generating in the person's style needs a prototype spike before it is a milestone. The spike has to insert real Excalidraw elements, including freedraw points, and show that those elements erase, move, resize, and accept new ink. A raster reply from the model fails the spike. Privacy, how many drawings are enough, and opt-in / deletion are still open inside [Style learning and interactive output](#style-learning-and-interactive-output).
+
 ## Suggested build sequence
 
 Each milestone is reviewable on its own. None of them starts until this plan is accepted. The spike is the first code; it is still behind that review.
@@ -535,3 +543,91 @@ Each milestone is reviewable on its own. None of them starts until this plan is 
 - A drawing pinned on the room Board, if product wants it.
 
 Manual device passes ride along with milestones 1, 2, and 5. Automated tests stay on the pure helpers; stylus behaviour is checked on hardware, not mocked as a green unit test.
+
+## Format X
+
+Format X is an export of any drawing — a notes page, a diagram, a whiteboard, or an annotation — made so an AI agent can answer a question about it or transform it. The call on 8 December 2026 is recorded in [stylus-drawing-conversation-transcript-2.md](stylus-drawing-conversation-transcript-2.md). This section is the engineering shape of that call. It does not add a route or a dependency.
+
+The export is a layer in front of the agent, not a new file format the canvas edits. The scene in Ensemble storage stays the source of truth. Format X is a view of that scene, chosen for the question, with the person's context and their query attached. The same layer covers every surface, because every surface is already one Excalidraw scene per page.
+
+### Options
+
+Five candidates. They can be combined. The table is the comparison the call asked for.
+
+| Option | Fidelity | Token cost | How well models read it | Editability | Size | Privacy |
+| --- | --- | --- | --- | --- | --- | --- |
+| Flat image | One page as pixels. Pressure, ids, and "this sentence is a text element" are gone. Typed text is only as readable as the raster. | One vision image per page. Moderate for a single page. A notebook of separate images multiplies it. | Vision models see layout and rough handwriting. They miss small writing and they invent words when the ink is ambiguous. They cannot point at an element id. | A picture cannot be erased or moved on the canvas. Round-trip is a new drawing. | A PNG at the thumbnail size we already plan is small. A page at the annotation pixel cap (`MAX_PIXELS` in `packages/document-viewers/src/pdf-viewer.tsx`) is large. | The drawing content goes to the model provider. Little extra metadata, unless we leave EXIF. Easy to send one page and hold the rest back. |
+| High-res long image | Pages stitched in order into one tall image. Cross-page flow is visible. Fine strokes shrink or the file becomes enormous. | The worst of the set. One giant image is often downscaled by the model, so the resolution we paid for is discarded. Tiling it is many images again. | Useful for "what is this notebook about" at a glance. Poor for a word in the margin on page 7. | Pixels. The stitch is not a scene. | Largest visual artifact. A 30-page note can exceed what Files and the model both accept. | The whole notebook leaves in one blob. Harder to minimise. A shared board stitched this way mixes every author's ink. |
+| PDF | Page order kept. Text elements can be real PDF text. Ink is vectors or an embedded image of the strokes. Annotation backgrounds can be the page images we already render. | Often better than a long image: the agent reads extracted text and only rasters pages it must see. Depends on the agent's PDF tool. Some pipelines turn every page into an image anyway, and then the cost matches flat images. | Strong for summaries and for typed notes. Weak for "move the third box" and for handwriting we did not transcribe. Ensemble already knows how to show a PDF (`pdf-viewer.tsx`); that does not mean the model sees the same canvas. | A PDF is a handoff file. It is not the live scene. Importing it back into Excalidraw loses groups, bindings, pressure, and our text-ink attachments. | Moderate when text is text and ink is compressed. Large when every page is a full-resolution scan plus ink. | Same content as the drawing, plus document metadata (titles, page count). Strip author and account ids from PDF info. |
+| Raw Excalidraw scene JSON | The editor's own elements: text, shapes, arrows, freedraw points, pressures, ids, bindings. Wrapped with page order, this is a complete copy of what we store. | High on ink-heavy pages. A freedraw stroke is dozens or hundreds of points, and a notes page can hold thousands. Shape-and-text diagrams are cheap. Viewport chrome and binary `dataURL`s add cost and must be omitted. | A capable model can follow a short schema we document in the prompt. It reads text elements and arrow bindings well. It does not "see" a stroke from coordinates the way a vision model sees a PNG, so handwriting questions fail unless we also send a picture or a transcription. Our own agent can be taught the wrapper. A general model will drift from the schema. | The best of the set for a transform. The agent can return elements in the same shape, and we insert them. A lossy rewrite of points still comes back as elements, which the person can fix with the pen. | Small for diagrams. Large for notebooks. Still smaller than a high-res stitch if we drop deleted elements and files. | The full structured drawing, including wording in text elements and the shape of someone's handwriting as points. Tombstones and file ids must be stripped so we do not send deleted content or storage keys. |
+| Custom structured format | Whatever we decide to lift out: page order, typed text, recognised handwriting, shapes, which arrows connect which shapes, colours, annotation targets (source file, page index, the text element an ink stroke marks). Recognition is an interpretation and can be wrong. | Lowest when it is a summary. Rises if we keep geometry and recognition together. This is the format to use when the question is semantic and the points are noise. | Best for questions a person would ask in words ("what points at the database", "summarise page 2"). Worst when the schema is unstable or the model trusts a bad transcription. Handwriting recognition has to be labelled as uncertain in the payload. | A graph of meanings is not a canvas. Turning it back into elements is a second generation step. It complements scene JSON. It cannot be the only artifact when the agent is supposed to draw. | Smallest. | The most sensitive derived form. Building it may send ink to a model once to recognise it and again to answer. The result is easy to log. It also describes how the person draws, which is the input to style learning. Treat it as derived personal data. |
+
+### Phased recommendation
+
+The schema of a custom format stays undecided until we have seen real questions. Shipping it first would freeze the wrong fields.
+
+1. **Ask path, first.** For a question, send one PNG per page the person included (the same `exportToBlob` path as thumbnails, at a reading size, not the annotation pixel cap) plus the typed text elements in order, verbatim. Attach the context envelope below and the query. Vision covers layout and handwriting-as-a-picture. The text list covers words the model would otherwise misread. Do not stitch pages. A multi-page question sends several images with their titles, or asks the person to narrow the selection when the count is high.
+2. **Transform path, beside it.** When the person wants the agent to add or change drawing, send a compact scene JSON (elements we would store via `toStoredScene`, deleted elements removed, files referenced by id and not inlined) and accept element JSON back. The PNG can ride along so the model sees what the points look like. Insertion is specified in [Style learning and interactive output](#style-learning-and-interactive-output) and is the same pipe for a one-off transform that does not use a style profile.
+3. **PDF, when a file is the point.** A downloadable PDF of a notebook or of an annotated document, for a person or an agent that already takes PDF. Build it after annotation can raster a page, so notes and markup share one renderer. It is a handoff, not the edit format.
+4. **Long image, on request only.** Offer a stitched image if a specific agent has no per-page vision and no PDF tool. It is not the default. Cap height and page count, and refuse the stitch past the cap with a clear message.
+5. **Custom structure, after evidence.** Add it when ask-path failures are about relationships the JSON already has but the model is not using, or about handwriting we need as text. Likely fields, still not a schema: page order and titles, text elements verbatim, arrow `startBinding` / `endBinding` as named endpoints, shape labels, annotation target (`source_file_id`, page index), text-ink attachments from `drawing_pages.attachments`, and an optional handwriting transcription marked uncertain. Freedraw points stay out of this format. They remain in the scene JSON for anything that must draw.
+
+### Pipeline
+
+The person is on a drawing, or has selected pages in the list. They choose Ask or Transform and type a query. The host builds Format X from the live buffer when the page is open, otherwise from the stored scene (`GET /api/node/drawings/pages/:pageId`). A pure helper in `apps/node-web/lib/draw.ts` builds the payload and is unit-tested. It does not import `@excalidraw/excalidraw`.
+
+The context envelope is small and always present:
+
+- Surface (`notes`, `diagram`, `board`, `annotation`) and document title.
+- Pages in list order: id, title, index. Only the pages in scope.
+- For an annotation: the source file name and id, and the page index inside that file. The original PDF bytes are not attached unless the query cannot be answered from the ink plus the page image.
+- The person's query, unchanged.
+- Who is asking: the signed-in account. On a room board, the agent sees only what that account may see. The visibility rule in [01 · Implementation guide](01_IMPLEMENTATION_GUIDE.md) applies to drawings the same way it applies to messages.
+
+The envelope and the artifact go to Ensemble as a node turn. This website still has no model of its own. The call uses the account's included AI through the existing assistant path (hub-api `runAssistantTurn`), with credentials, the way a node turn already does. The browser does not post the drawing to a new vendor.
+
+Two results:
+
+- **Answer.** Text comes back. It is shown beside the canvas, or as a message when the drawing is attached to a room. The scene revision does not change. The answer may name page titles. It does not write elements.
+- **Transform.** Element JSON comes back. It is validated and inserted as live objects, one undo step, and only after the person confirms. A transform that fails validation is shown as an error and leaves the page untouched. The details of validation and insertion are in the next section, so Ask and Transform share one door and do not grow two parsers.
+
+Minimisation is part of the pipeline. A question about the open page sends that page. Sending the whole notebook is a choice the person makes. Room drawings do not include another member's private notebook. Binary files in Ensemble Files are fetched only when the chosen format needs those pixels.
+
+## Style learning and interactive output
+
+The second half of the 8 December call: the agent studies how a person draws, then produces notes and diagrams in that style. The output has to be the drawing, alive on the canvas. The person erases a stroke, moves a box, resizes it, and draws over it with the pen. Those are ordinary Excalidraw elements. A static image, a PDF, or a flattened PNG from the model is the wrong output, including when the picture looks right. The agent emits Excalidraw element JSON. Handwriting-like marks are `freedraw` elements with `points` and, when we have a pressure habit, `pressures`. Shapes, arrows, and typed labels are the matching element types. The canvas inserts that JSON. It does not paint pixels the person cannot pick up.
+
+This depends on Format X's transform path and on scenes already stored per page. It waits on a prototype spike ([Interactive output spike](#interactive-output-spike)). It is not one of milestones 0–6.
+
+### Data flow
+
+**1. Historical drawings.** The corpus is `drawing_pages.scene` for documents the account owns and has included. Notes and diagrams are the useful body of work: they show handwriting, shape choices, and layout. Whiteboard pages are included when the person says so. Annotation ink is a weak sample (the marks follow someone else's page) and stays out unless they opt in per document. Private notebooks are never read to style a drawing on a shared room board.
+
+**2. Feature and style extraction.** A job reads the included scenes and writes a profile. It prefers counts it can compute from the JSON without a model:
+
+- Strokes: typical width, whether pressure varies or falls back to simulated taper, point density, stroke length, highlighter opacity, how often the pen is locked.
+- Shapes: which primitives they reach for, fill versus stroke, arrowhead, how often a label is a text element inside a container versus freehand inside the box.
+- Colours: a short palette in rank order, separate from the highlighter colour.
+- Layout: where titles sit, spacing between shapes, alignment, whether a page is a column of writing or a scattered board.
+- Handwriting samples: a capped set of freedraw elements that look like words (short, mostly horizontal). Store the element JSON, not a render. Keep the typed text from the same pages so a later prompt can see words they are willing to type as well as strokes they drew.
+
+Handwriting recognition, if we add it, is a label on the sample ("uncertain text"), produced by the included model, and stored only when the person has agreed to that extra pass. Extraction that can be done with arithmetic stays in hub-api and does not send strokes out.
+
+**3. Style profile storage.** One profile per account, in hub-api, versioned, with `user_id` so account export and deletion include it (the rule in [01](01_IMPLEMENTATION_GUIDE.md)). The row holds the summary stats, the palette, and the capped samples (or Files ids for samples if the JSON is awkward in the row). It does not duplicate every scene. Scenes remain the notes. The profile records which page revisions it was built from, so a rebuild is repeatable. A size cap on the sample set is part of the schema we have not picked. A number to test, not to promise: on the order of a few dozen strokes and one palette, small enough to put in a prompt.
+
+**4. Generation.** The person asks for a diagram or a note on the open page (or a new page). The request carries the query, the compact style profile, and the current page's elements so the agent adds to the page instead of inventing a second coordinate space. The prompt tells the agent the element types it may return and tells it to match width, colour, roughness, and layout from the profile. Handwriting in the reply is freedraw point lists, coloured and sized like the samples. The prompt refuses image URLs, SVG files, and PNG output. Format X's transform envelope is the request. The reply is a JSON array of elements, nothing else.
+
+**5. Validation.** A pure function, tested in `lib/draw.test.ts`, accepts or rejects the array before the canvas sees it. It checks: the value is an array under a max length, every item has a known Excalidraw `type`, coordinates and dimensions are finite numbers inside a bound, freedraw `points` are pairs of finite numbers and the point count is under a bound, `pressures` is absent or the same length as `points`, ids are new and do not collide with the open page, `fileId` is present only for an image we already have, and the payload contains no binary `dataURL`. On any failure the whole payload is refused. We do not insert the valid prefix of a broken reply. The error on screen is the first check that failed, in words.
+
+**6. Insertion.** On confirm, the host assigns ids if the model left them empty, sets `version` and `versionNonce`, and adds the elements through the imperative API (`updateScene`) in a single history entry. They sit in the same scene as the person's ink. Selection, eraser, resize, and the pen work because they are normal elements. The text-and-ink rule applies: a freedraw circle the agent placed on an existing text element can run through `attachmentForStroke` so it stays with that text. The person can draw over the new marks immediately. Autosave then stores the page the usual way, with `baseRevision`, so a rejected race does not drop their drawing.
+
+The spike that has to succeed before this is scheduled: a fixture of element JSON, including one freedraw word and one rectangle with an arrow, inserted on a dev canvas, then erased, moved, resized, and drawn over with the pen. No model in that half. The second half of the spike sends one prompt with a tiny hand-built profile and checks that validation accepts the reply and the canvas can host it. Screenshots of both halves belong in the spike note.
+
+### Open questions on privacy, samples, and consent
+
+**Privacy.** A style profile is a description of how a particular person writes and lays out a page. It is personal data even when the summary is a few numbers. Default: only that account can read it, and a node acting in a shared room does not apply one member's hand to the shared board. Stats are computed in hub-api from scenes the account already stored. Raw strokes go to the model provider when, and only when, the person asks for a generation and the prompt includes the capped samples. Recognition of handwriting is a separate send and stays off until they opt into it. Logs of node turns must not grow a second copy of the profile. Retention matches the profile row: delete the row and the samples are gone.
+
+**How many samples.** Unknown, and the plan will not invent a minimum that we have not measured. Working hypothesis for the spike: palette, stroke width, and shape preferences settle after a handful of real pages (think on the order of ten pages, or a few hundred strokes), and imitating handwriting needs more and may stay approximate. The spike should show the same prompt against an empty profile, a small profile, and a large one. If the large one is not visibly closer, we stop claiming handwriting and keep the profile to colours, widths, and layout. The product copy should say "in the style of your drawings" only after that comparison exists.
+
+**Opt-in, consent, and deletion.** The feature is off until the person turns it on. The control sits with account settings (the Node settings page already links account matters to Ensemble). The copy names both effects: existing drawings they include will be read to build a profile, and a generation sends that profile to the included model. They choose which documents are in the corpus. Turning the feature off stops new extractions and stops putting the profile in prompts. Deleting the profile removes the row and the samples and leaves the drawings themselves, which are their notes. Account export includes the profile because it is a Node table with `user_id`. Account deletion removes it with the rest. None of this runs in the background on drawings they have not included.
+

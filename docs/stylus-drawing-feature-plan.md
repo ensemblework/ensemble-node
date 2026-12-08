@@ -1,6 +1,6 @@
 # Stylus-first drawing
 
-Status: plan for review. No implementation in this change. Written 7 December 2026 alongside the [design conversation notes](stylus-drawing-conversation-notes.md).
+Status: plan for review. No implementation in this change. Written 7 December 2026.
 
 This is a plan for engineers and product. It says where the feature sits in this repository, what each surface must do, what `@excalidraw/excalidraw` already provides, and what Ensemble has to build around it.
 
@@ -546,7 +546,7 @@ Manual device passes ride along with milestones 1, 2, and 5. Automated tests sta
 
 ## Format X
 
-Format X is an export of any drawing — a notes page, a diagram, a whiteboard, or an annotation — made so an AI agent can answer a question about it or transform it. The call on 8 December 2026 is recorded in [stylus-drawing-conversation-transcript-2.md](stylus-drawing-conversation-transcript-2.md). This section is the engineering shape of that call. It does not add a route or a dependency.
+Format X is an export of any drawing — a notes page, a diagram, a whiteboard, or an annotation — made so an AI agent can answer a question about it or transform it. This section is the engineering shape of the 8 December 2026 call. It does not add a route or a dependency.
 
 The export is a layer in front of the agent, not a new file format the canvas edits. The scene in Ensemble storage stays the source of truth. Format X is a view of that scene, chosen for the question, with the person's context and their query attached. The same layer covers every surface, because every surface is already one Excalidraw scene per page.
 

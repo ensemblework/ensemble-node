@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FolderOpen, Pause, Play, SquareTerminal, Trash2 } from "lucide-react";
+import { browserModeMemory, nodePermissionMode, PERMISSION_MODES, permissionModePatch, type PermissionMode } from "@/lib/agent-permission";
 import { api, ApiError } from "@/lib/api";
 import { CLI_COMMAND, ENSEMBLE_LINKS } from "@/lib/config";
 import { liveDevices } from "@/lib/ensemble";
@@ -124,6 +125,10 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
   const computerWork = node.autonomy?.computerWork ?? "auto";
   const createNodes = node.autonomy?.createNodes ?? "ask";
   const helpers = typeof node.autonomy?.helpers === "number" ? node.autonomy.helpers : 4;
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>(() => nodePermissionMode(node, browserModeMemory()));
+  useEffect(() => {
+    setPermissionMode(nodePermissionMode(node, browserModeMemory()));
+  }, [node]);
   const helperCounts = [...new Set([...HELPER_COUNTS, ...(helpers > 0 ? [helpers] : [])])].sort((a, b) => a - b);
   const paused = node.status === "paused";
   const folders = liveDevices(devices.data ?? []).flatMap((device) => device.folders.map((folder) => `${folder} (${device.name})`));
@@ -236,6 +241,24 @@ export function NodeSettings({ node, onExport }: { node: NodeFull; onExport?: ()
             onChange={(effort) => void change({ effort }, "Thinking saved.")}
             options={[{ id: "low", label: "Low · fast" }, { id: "medium", label: "Medium" }, { id: "high", label: "High" }]}
           />
+        </Field>
+        <Field label="Agent permissions" group hint="How this node treats a tool call and a decision. Review only is the default, including for a node that has never chosen.">
+          <div className="flex flex-col gap-2" role="radiogroup" aria-label="Agent permissions">
+            {PERMISSION_MODES.map((option) => (
+              <Choice
+                key={option.id}
+                name={`permission-mode-${node.id}`}
+                checked={permissionMode === option.id}
+                onChange={() => {
+                  setPermissionMode(option.id);
+                  const patch = permissionModePatch(node.id, option.id, browserModeMemory());
+                  void change({ autonomy: { ...node.autonomy, ...patch.autonomy } }, "Agent permissions saved.");
+                }}
+                title={option.title}
+                hint={option.hint}
+              />
+            ))}
+          </div>
         </Field>
         <AgentSessions node={node} />
       </Section>

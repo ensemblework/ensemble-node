@@ -8,7 +8,8 @@ import { Check, CircleSlash, Cpu } from "lucide-react";
 import { useState } from "react";
 import { cardWords, runAgent, runCardAgent } from "@/lib/cards";
 import { formatEntityText, messageRefs } from "@/lib/entity-text";
-import { useSettle } from "@/lib/hooks";
+import { useLocalAnswer, useSettle } from "@/lib/hooks";
+import { cardWaits, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
 import { loginBadge, loginCommand } from "@/lib/login";
 import { TOOL_LABEL } from "@/lib/text";
 import type { HeldCall, Message, NodePublic } from "@/lib/types";
@@ -49,6 +50,11 @@ const STATUS_PILL: Record<string, { label: string; tone: "warn" | "ok" | "muted"
 
 /** An owner-only card, open while it waits and folded into its checkpoint once settled. */
 export function ApprovalCard({ message: original, ctx, node }: { message: Message; ctx: MessageContext; node?: NodePublic }) {
+  const local = useLocalAnswer(original.id);
+  useQuietEpoch();
+  usePermissionEpoch();
+  // A mode that already decided this card does not show it. An answer given here still folds into its checkpoint.
+  if (!local && !cardWaits(node, original.data)) return null;
   // A run's question names the agent that asks, from the run's own card when Ensemble's card does not.
   const jobId = original.data.type === "run_decision" && typeof original.data.jobId === "string" ? original.data.jobId : null;
   const agent = jobId && !runAgent(original.data) ? runCardAgent(ctx.runCardOf?.(jobId)?.data) : null;

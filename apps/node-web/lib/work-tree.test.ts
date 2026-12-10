@@ -50,6 +50,14 @@ test("other people's plans and answered questions are not mine to follow", () =>
   assert.deepEqual(roomWork([theirs, answered], "me", owner), { plans: [], sessions: [], asks: [] });
 });
 
+test("a question the node's permission mode already answered is not waiting", () => {
+  const shell = message("approval", { type: "run_decision", event: "permission", status: "pending", command: "python3 search.py" });
+  const decision = message("approval", { type: "run_decision", event: "question", status: "pending", title: "Which branch?" });
+  const work = roomWork([shell, decision], "me", owner, (row) => row.id !== shell.id);
+  assert.deepEqual(work.asks, [decision.id]);
+  assert.deepEqual(roomWork([shell], "me", owner).asks, [shell.id], "without a filter the shell still waits, as before");
+});
+
 test("a live view or a device code is shown in the chat, not asked in the tray", () => {
   const live = message("approval", { type: "live", status: "pending", state: "running" });
   const code = message("approval", { type: "device_code", status: "pending" });

@@ -84,10 +84,11 @@ export function stepState(step: PlanStep, steps: readonly PlanStep[], asking: bo
  * The tree for one conversation. `ownerOf` names the account a node belongs to: only my own nodes' plans
  * and sessions are mine to follow. A plan's steps keep their order; plans and sessions are newest first.
  * Live plans show; an ended one shows only while nothing else is going on, so its result stays in view.
+ * `keep` drops a card the node's permission mode already answered, so it does not read as waiting.
  */
-export function roomWork(messages: readonly Message[], meId: string, ownerOf: (nodeId: string | null) => string | null | undefined): RoomWork {
+export function roomWork(messages: readonly Message[], meId: string, ownerOf: (nodeId: string | null) => string | null | undefined, keep: (message: Message) => boolean = () => true): RoomWork {
   // A live session or a device code is shown, not asked: it stays a card in the chat.
-  const asks = messages.filter((row) => row.kind === "approval" && cardOpen(row.data) && !SHOWN.has(String(row.data?.type))).sort((a, b) => a.seq - b.seq);
+  const asks = messages.filter((row) => row.kind === "approval" && cardOpen(row.data) && !SHOWN.has(String(row.data?.type)) && keep(row)).sort((a, b) => a.seq - b.seq);
   const askingJobs = new Set(asks.map((row) => (typeof row.data?.jobId === "string" ? row.data.jobId : null)).filter(Boolean));
   const askingSteps = new Set(asks.map((row) => (typeof row.data?.plan?.step === "string" && typeof row.data?.plan?.id === "string" ? `${row.data.plan.id}:${row.data.plan.step}` : null)).filter(Boolean));
   const runsByStep = new Map<string, Message>();

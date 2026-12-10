@@ -43,6 +43,7 @@ import { SearchPanel } from "./search";
 import { TraceView } from "./trace-view";
 import { ApprovalCard } from "./approval-card";
 import { AskTray } from "./ask-tray";
+import { cardWaits, QuietAsks, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
 import { RunCard } from "./run-card";
 import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../work/work-store";
 import { WorkPanel } from "../work/work-panel";
@@ -453,7 +454,13 @@ export function RoomView({ roomId }: { roomId: string }) {
   }, [author, client, loadingOlder, roomId]);
 
   // The conversation's work as a tree: the chat list nests it under this chat, the work panel opens it.
-  const work = useMemo(() => roomWork(whole, meId, (id) => (id ? (nodes.get(id)?.ownerId ?? null) : null)), [whole, meId, nodes]);
+  // A card the node's permission mode already answered is not waiting.
+  const quietEpoch = useQuietEpoch();
+  const modeEpoch = usePermissionEpoch();
+  const work = useMemo(
+    () => roomWork(whole, meId, (id) => (id ? (nodes.get(id)?.ownerId ?? null) : null), (message) => cardWaits(message.authorNodeId ? nodes.get(message.authorNodeId) : undefined, message.data)),
+    [whole, meId, nodes, quietEpoch, modeEpoch],
+  );
   const busyNodes = useBusyNodes();
   const workHelpers = useMemo(() => helperRows.map((row) => ({ ...row, working: Boolean(row.thread.helper && busyNodes.has(row.thread.helper.id)) })), [helperRows, busyNodes]);
   const focus = useWorkFocus(roomId);
@@ -940,6 +947,7 @@ export function RoomView({ roomId }: { roomId: string }) {
 
       {isPeople && boardOpen ? null : (
       <div className="relative">
+      <QuietAsks messages={whole} nodes={nodes} />
       <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
       {dmNode?.status === "paused" ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status">

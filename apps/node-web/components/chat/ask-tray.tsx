@@ -10,6 +10,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cardWords } from "@/lib/cards";
 import { useLocalAnswer } from "@/lib/hooks";
+import { cardWaits, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
 import type { Message, NodePublic } from "@/lib/types";
 import { NodeGlyph } from "../node-avatar";
 import { ApprovalCard } from "./approval-card";
@@ -26,7 +27,10 @@ export function askTitle(message: Message, node: NodePublic | undefined, roomTit
 /** The quiet line a waiting question leaves in the chat; answered here, it becomes the card's checkpoint. */
 export function AskLine({ message, ctx, node }: { message: Message; ctx: MessageContext; node?: NodePublic }) {
   const local = useLocalAnswer(message.id);
+  useQuietEpoch();
+  usePermissionEpoch();
   if (local || !ctx.onAsk) return <ApprovalCard message={message} ctx={ctx} node={node} />;
+  if (!cardWaits(node, message.data)) return null;
   const title = askTitle(message, node, ctx.roomTitle);
   return (
     <button type="button" onClick={() => ctx.onAsk?.(message.id)} data-ask-line={message.id}

@@ -23,9 +23,16 @@ export type NodeFull = NodePublic & {
    * crews it makes are proposed on a card (ask, the default) or made at once (auto). `helpers`: helpers
    * working at once (4 when not said; 0: no limit; the account allows twice this).
    */
-  autonomy: { sharedRooms?: "ask" | "auto"; computerFiles?: boolean; computerWork?: "auto" | "ask"; answerAgentQuestions?: boolean; grant?: HelperGrant; createNodes?: "ask" | "auto"; helpers?: number };
+  autonomy: { sharedRooms?: "ask" | "auto"; computerFiles?: boolean; computerWork?: "auto" | "ask"; answerAgentQuestions?: boolean; grant?: HelperGrant; createNodes?: "ask" | "auto"; helpers?: number; permissionMode?: "ask" | "review" | "unattended" };
   /** How long its chat model thinks, when the model takes a level (default low: nodes answer fast). */
   effort?: "low" | "medium" | "high";
+  /**
+   * How this node treats agent permissions. Ask: every significant permission waits.
+   * Review only: tool calls go ahead and only a decision waits (the default).
+   * Run unattended: it takes the recommended path unless it is truly blocked.
+   * Set per node, beside its model. Absent means Review only.
+   */
+  permissionMode?: "ask" | "review" | "unattended";
   templateId: string | null;
   createdAt: string;
 };

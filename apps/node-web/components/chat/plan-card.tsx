@@ -22,6 +22,7 @@ import { ENSEMBLE_APP } from "@/lib/config";
 import { formatEntityText } from "@/lib/entity-text";
 import { evidenceCount, evidenceOfCards } from "@/lib/evidence";
 import { attemptLabel, attemptsToShow, checkTally, isWorkCard, ledgerSummary, missionView, outcomeBadge, planAsks, planNote, planProgress, requirementBadge, stepBadges, stepKindLine, stepName, stepOutcome, stepRequirements } from "@/lib/plan";
+import { cardWaits, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
 import { attemptVerb, integratedSteps, planFacts, staleNote } from "@/lib/plan-facts";
 import { settingsLine } from "@/lib/session";
 import { ago, clock } from "@/lib/text";
@@ -146,8 +147,15 @@ function NoteLine({ plan }: { plan: PlanData }) {
  */
 function PlanAsks({ cards, plan, ctx }: { cards: Message[]; plan: PlanData; ctx: MessageContext }) {
   const [earlier, setEarlier] = useState(false);
+  useQuietEpoch();
+  usePermissionEpoch();
   const asks = planAsks(cards);
-  if (!asks.open.length && !asks.settled.length) return null;
+  const waiting = asks.open.filter((id) => {
+    const card = cards.find((row) => row.id === id);
+    if (!card) return false;
+    return cardWaits(card.authorNodeId ? ctx.nodes.get(card.authorNodeId) : undefined, card.data);
+  });
+  if (!waiting.length && !asks.settled.length) return null;
   const byId = new Map(cards.map((row) => [row.id, row]));
   const hidden = earlier ? 0 : Math.max(0, asks.settled.length - 3);
   const ask = (id: string, waiting: boolean) => {
@@ -163,14 +171,14 @@ function PlanAsks({ cards, plan, ctx }: { cards: Message[]; plan: PlanData; ctx:
     );
   };
   return (
-    <section className="space-y-1.5" aria-label={asks.open.length ? "Needs you" : "Answered questions"}>
-      {asks.open.length ? (
+    <section className="space-y-1.5" aria-label={waiting.length ? "Needs you" : "Answered questions"}>
+      {waiting.length ? (
         <p className="flex items-center gap-1.5 text-xs font-medium text-warn">
           <span className="h-1.5 w-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
-          Needs you{asks.open.length > 1 ? ` · ${asks.open.length}` : ""}
+          Needs you{waiting.length > 1 ? ` · ${waiting.length}` : ""}
         </p>
       ) : null}
-      {asks.open.map((id) => ask(id, true))}
+      {waiting.map((id) => ask(id, true))}
       {hidden ? (
         <button type="button" onClick={() => setEarlier(true)} className="rounded-md px-1 text-xs text-ink hover:bg-raised">
           Show {hidden} earlier {hidden === 1 ? "answer" : "answers"}

@@ -52,9 +52,12 @@ export function PinnedBar({ room, ctx, onAll }: { room: Room; ctx: MessageContex
   );
 }
 
-/** Who wrote a pinned message, from the room's own members (settings have no chat context). */
-export function pinAuthors(room: Room, meId: string): Pick<MessageContext, "meId" | "nodes" | "people"> {
-  const nodes = new Map<string, NodePublic>();
+/**
+ * Who wrote a pinned message (settings have no chat context): the room's members, then my other nodes, so a
+ * pin by one of my nodes that has left the room still reads by its name.
+ */
+export function pinAuthors(room: Room, meId: string, mine: readonly NodePublic[] = []): Pick<MessageContext, "meId" | "nodes" | "people"> {
+  const nodes = new Map<string, NodePublic>(mine.map((node) => [node.id, node]));
   const people = new Map<string, Extract<Member, { kind: "person" }>>();
   for (const member of room.members) {
     if (member.kind === "node") nodes.set(member.node.id, member.node);

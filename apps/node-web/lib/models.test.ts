@@ -46,6 +46,7 @@ test("a settings row reads a model by its short name and where it runs, as the p
   assert.equal(where("ensemble", "gpt-6.1-sol"), "GPT-6.1 Sol · Included");
   assert.equal(where("anthropic", "claude-x"), "claude-x · Your key");
   assert.equal(where("claude-code", "sonnet"), "Sonnet · Claude Code", "an AI plan names its vendor");
-  assert.equal(where("openai", "gpt-9"), "gpt-9 · openai", "a model the list does not know yet names its provider");
+  assert.equal(where("openai", "gpt-9"), "gpt-9 · Your key", "without the full list, a provider's own model is a key");
+  assert.equal(where("copilot-cli", "gpt-6.1-sol"), "gpt-6.1-sol · GitHub Copilot", "and a coding agent's is its plan");
   assert.deepEqual(modelSummary(options, null, null, "x"), { name: "GPT-5 mini", where: "Included", model: "gpt-5-mini", provider: "ensemble" });
 });

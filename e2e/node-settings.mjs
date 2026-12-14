@@ -1,8 +1,10 @@
 /**
  * A node's and a crew's settings as a list (spec §8.2, §8.3), at 1280 and 390 px in dark and light, and inside a
  * stub Hub (`?embed=ensemble`, shared surfaces): the nine rows in order with what each is set to, a section
- * opened and Back (and Escape) to its row, the permission mode saved on the node, pinned memories first, a pin
- * going to its message, and the crew's rows with its lead first. Mocked API only; never a hosted account or a model.
+ * opened and Back (and Escape, wherever focus is) to its row, typed instructions kept across Back and saved alone,
+ * closing asking before it drops them, a refused name shown where Save was pressed, the permission mode saved on
+ * the node and rolled back when the save fails, pinned memories first, a pin going to its message, and the crew's
+ * rows with its lead first. No page errors and no unmocked calls. Mocked API only; never a hosted account or a model.
  *
  *   NODE_WEB=http://localhost:3392 CHROME_PATH=… NODE_CHAT_SHOTS=/tmp/node-settings node e2e/node-settings.mjs
  *
@@ -61,7 +63,8 @@ async function open({ width, theme }) {
   await context.addInitScript(() => { window.EventSource = class extends EventTarget { constructor() { super(); setTimeout(() => this.onopen?.(new Event("open")), 0); } close() {} }; });
   const page = await context.newPage();
   const unexpected = new Set();
-  page.on("pageerror", (error) => console.log(`pageerror ${width} ${theme}: ${error.message}`));
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -92,6 +95,9 @@ async function open({ width, theme }) {
     if (node && method === "PATCH") {
       const patch = body() ?? {};
       state.calls.push({ node: node[1], body: patch });
+      // A save that fails (the hub not answering), and a name another node has.
+      if (patch.autonomy?.permissionMode === "unattended") return json({ error: "Ensemble did not answer. Try again." }, 500);
+      if (patch.name && state.boot.nodes.some((item) => item.id !== node[1] && item.name === patch.name)) return json({ error: `You already have a node called “${patch.name}”. Pick another name.` }, 409);
       const row = state.boot.nodes.find((item) => item.id === node[1]);
       Object.assign(row, { ...patch, autonomy: { ...row.autonomy, ...(patch.autonomy ?? {}) } });
       return json({ node: row });
@@ -106,7 +112,11 @@ async function open({ width, theme }) {
     unexpected.add(`${method} ${path}`);
     return json({ error: `Unmocked API: ${path}` }, 404);
   });
-  return { page, context, state, unexpected };
+  const clean = (where) => {
+    assert.deepEqual(errors, [], `no page errors (${where})`);
+    assert.deepEqual([...unexpected], [], `no unmocked API calls (${where})`);
+  };
+  return { page, context, state, clean };
 }
 
 /** A stub Hub: Node framed beside a rail, answering hello with init and shared surfaces (lib/embed.ts). */
@@ -132,7 +142,7 @@ const passes = (process.env.NODE_SETTINGS_PASSES ?? "standalone,embedded").split
 let hub = null;
 try {
   for (const theme of passes.includes("standalone") ? ["dark", "light"] : []) for (const width of [1280, 390]) {
-    const { page, context, state, unexpected } = await open({ width, theme });
+    const { page, context, state, clean } = await open({ width, theme });
     const shot = async (name, target = page) => { await settle(page); await target.screenshot({ path: `${shots}/${name}-${width}-${theme}.png` }); };
 
     // A node's settings: nine rows, in order, each with what it is set to now.
@@ -160,8 +170,13 @@ try {
     await shot("node-permissions", settings.locator("[data-drawer-panel]"));
     await modes.getByRole("radio", { name: /Ask permissions/ }).check();
     await until(() => state.calls.some((call) => call.body.autonomy?.permissionMode === "ask"), "the mode is sent to the node");
+    // A save that fails puts the mode back: the radio, the row and this browser's copy.
+    await modes.getByRole("radio", { name: /Run unattended/ }).check();
+    await page.getByText("Ensemble did not answer. Try again.").first().waitFor();
+    await until(async () => await modes.getByRole("radio", { name: /Ask permissions/ }).isChecked(), "the radio goes back");
+    assert.equal(await page.evaluate(() => localStorage.getItem("node.permission-mode.v1:scout")), "ask", "this browser's copy goes back");
     await settings.getByRole("button", { name: "Back from Permissions" }).click();
-    await until(async () => (await valueOf(settings, "permissions")) === "Ask permissions", "the row says the new mode");
+    await until(async () => (await valueOf(settings, "permissions")) === "Ask permissions", "the row says the saved mode");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-settings-row")), "permissions", "Back returns to the row");
 
     // Escape goes back to the list first, then closes.
@@ -180,11 +195,42 @@ try {
     await shot("node-memory", settings.locator("[data-drawer-panel]"));
     await settings.getByRole("button", { name: "Back from Memory" }).click();
 
-    // Profile and instructions keep what was typed across sections until saved.
+    // Instructions: typed, then Escape with focus outside the field goes Back and keeps them, marked on the row.
+    await settings.locator('[data-settings-row="instructions"]').click();
+    const instructions = settings.getByRole("textbox", { name: "Instructions", exact: true });
+    await instructions.fill("Check every source twice.\nCite every claim.");
+    await settings.getByText("Private guidelines for this node").click();
+    await page.keyboard.press("Escape");
+    await settings.locator('[data-settings-row="instructions"]').waitFor();
+    assert.equal(await valueOf(settings, "instructions"), "Unsaved");
+    // Closing asks first; No keeps the drawer and the draft.
+    let asked = null;
+    page.once("dialog", (dialog) => { asked = dialog.message(); void dialog.dismiss(); });
+    await page.keyboard.press("Escape");
+    await until(() => asked !== null, "closing asks about unsaved instructions");
+    assert.match(asked, /unsaved changes to Scout's instructions/);
+    assert.ok(await settings.isVisible(), "the drawer stays");
+    await settings.locator('[data-settings-row="instructions"]').click();
+    assert.equal(await instructions.inputValue(), "Check every source twice.\nCite every claim.", "the draft is kept");
+    const before = state.calls.length;
+    await settings.getByRole("button", { name: "Save", exact: true }).click();
+    await until(() => state.calls.length > before, "instructions saved");
+    assert.deepEqual(state.calls.at(-1).body, { charter: "Check every source twice.\nCite every claim." }, "Instructions saves only the instructions");
+    await settings.getByRole("button", { name: "Back from Instructions" }).click();
+    await until(async () => (await valueOf(settings, "instructions")) === "Check every source twice.", "the row reads the saved first line");
+
+    // Profile: a name another node has is refused where Save was pressed.
     await settings.locator('[data-settings-row="profile"]').click();
     await settings.getByRole("textbox", { name: "Handle", exact: true }).waitFor();
     await shot("node-profile", settings.locator("[data-drawer-panel]"));
+    // The Name field's label wraps its input, so its accessible name carries the value: find it by its label text.
+    const nameField = settings.locator("label", { has: page.locator("span", { hasText: /^Name$/ }) }).locator("input");
+    await nameField.fill("Docs");
+    await settings.getByRole("button", { name: "Save", exact: true }).click();
+    await settings.getByText("You already have a node called “Docs”. Pick another name.").waitFor();
+    await nameField.fill("Scout");
     await settings.getByRole("button", { name: "Back from Profile" }).click();
+    assert.equal(await valueOf(settings, "profile"), "@scout · Researcher", "a draft back at the saved values is not unsaved");
 
     // Pinned messages: one goes to its message in the chat.
     await settings.locator('[data-settings-row="pins"]').click();
@@ -213,7 +259,7 @@ try {
     await crew.getByRole("radiogroup", { name: "Group answers" }).waitFor();
     await shot("crew-mode", crew.locator("[data-drawer-panel]"));
 
-    if (unexpected.size) console.log(`unmocked (${width} ${theme}): ${[...unexpected].join(", ")}`);
+    clean(`${width} ${theme}`);
     await context.close();
   }
 
@@ -224,12 +270,11 @@ try {
   }) : null;
   if (hub) await new Promise((resolve) => hub.listen(Number(new URL(HUB).port), "localhost", resolve));
   for (const [width, theme] of hub ? [[1280, "light"], [390, "dark"]] : []) {
-    const { page, context, unexpected } = await open({ width, theme });
+    const { page, context, clean } = await open({ width, theme });
     await page.goto(`${HUB}/?mode=${theme}`);
     const node = page.frameLocator("#node");
     await node.getByRole("button", { name: "Scout's settings" }).first().click({ timeout: 20_000 }).catch(async (error) => {
       await page.screenshot({ path: `${shots}/embedded-failed-${width}-${theme}.png` });
-      console.log(`unmocked: ${[...unexpected].join(", ")}`);
       throw error;
     });
     const settings = node.getByRole("dialog", { name: "Node settings", exact: true });
@@ -238,10 +283,11 @@ try {
     assert.deepEqual(await rowsOf(settings), ["profile", "instructions", "model", "thinking", "permissions", "captures", "memory", "pins"]);
     await settle(page);
     await page.screenshot({ path: `${shots}/embedded-node-list-${width}-${theme}.png` });
+    clean(`embedded ${width} ${theme}`);
     await context.close();
   }
 } finally {
   hub?.close();
   await browser.close();
 }
-console.log(`node settings: nine rows, sections, Back and Escape, permission mode saved, memory, pins, crew rows and embedded all pass (${shots})`);
+console.log(`node settings: nine rows, sections, Back and Escape, drafts and their saves, permission mode saved and rolled back, memory, pins, crew rows and embedded all pass (${shots})`);

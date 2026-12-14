@@ -26,7 +26,7 @@ import { NodeMemories } from "./node-memory";
 import { EvidenceGallery } from "./chat/evidence";
 import { PinsList, pinAuthors } from "./chat/pins";
 import { NodeRoutines } from "./routines";
-import { Button, External, Field, Input, Notice, Pill, Segmented, SettingsGroup, SettingsLink, SettingsSection, Spinner, Switch, Textarea } from "./ui";
+import { Button, External, Field, Input, Notice, Pill, Segmented, SettingsGroup, SettingsLink, SettingsSection, Spinner, Switch, Textarea, useDrawerGuard } from "./ui";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -119,7 +119,9 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
   const [role, setRole] = useState(node.role);
   const [charter, setCharter] = useState(node.charter);
   const [avatar, setAvatar] = useState<Avatar>(node.avatar);
-  const [error, setError] = useState<string | null>(null);
+  // Profile and Instructions are drafts of their own, each with its own Save and its own error.
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [charterError, setCharterError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ name?: string; slug?: string }>({});
   const [busy, setBusy] = useState<string | null>(null);
   const devices = useDevices();
@@ -144,8 +146,25 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
   const handle = slug.trim();
   const otherHandles = useMemo(() => new Set((boot.data?.nodes ?? []).filter((row) => row.id !== node.id).map((row) => row.slug)), [boot.data?.nodes, node.id]);
   const slugProblem = handle !== node.slug ? handleProblem(handle, otherHandles) : null;
-  const dirty = name.trim() !== node.name || handle !== node.slug || role.trim() !== node.role || charter !== node.charter || JSON.stringify(avatar) !== JSON.stringify(node.avatar);
+  const profileDirty = name.trim() !== node.name || handle !== node.slug || role.trim() !== node.role || JSON.stringify(avatar) !== JSON.stringify(node.avatar);
+  const charterDirty = charter !== node.charter;
   useEffect(() => setFieldError({}), [name, slug]);
+  // A change saved elsewhere (another tab, the phone) replaces a draft that was not edited here.
+  const last = useRef(node);
+  useEffect(() => {
+    const before = last.current;
+    last.current = node;
+    if (before === node) return;
+    setName((value) => (value === before.name ? node.name : value));
+    setSlug((value) => (value === before.slug ? node.slug : value));
+    setRole((value) => (value === before.role ? node.role : value));
+    setCharter((value) => (value === before.charter ? node.charter : value));
+    setAvatar((value) => (JSON.stringify(value) === JSON.stringify(before.avatar) ? node.avatar : value));
+  }, [node]);
+  // Unsaved edits are marked on their rows; closing the drawer asks before it drops them.
+  const unsaved = [profileDirty ? "profile" : null, charterDirty ? "instructions" : null].filter(Boolean).join(" and ");
+  const discardOk = () => !unsaved || confirm(`Discard your unsaved changes to ${node.name}'s ${unsaved}?`);
+  useDrawerGuard(unsaved ? discardOk : null);
   // Back puts focus on the row that opened the section.
   useEffect(() => {
     if (section || !opener.current) return;
@@ -155,41 +174,67 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
 
   const open = (id: SectionId) => {
     opener.current = id;
-    setError(null);
     setSection(id);
   };
   const back = () => setSection(null);
   const refresh = () => client.invalidateQueries({ queryKey: keys.bootstrap });
 
-  const save = async () => {
-    setError(null);
+  const saveProfile = async () => {
+    setProfileError(null);
     if (slugProblem) return setFieldError({ slug: slugProblem });
-    setBusy("save");
+    setBusy("profile");
     try {
       await api(`/api/node/nodes/${node.id}`, {
         method: "PATCH",
-        body: { name: name.trim(), role: role.trim(), charter, avatar, ...(handle !== node.slug ? { slug: handle } : {}) },
+        body: { name: name.trim(), role: role.trim(), avatar, ...(handle !== node.slug ? { slug: handle } : {}) },
       });
       await refresh();
       toast("Saved.", "ok");
     } catch (failure) {
       const field = failure instanceof ApiError ? refusedField(failure.status, failure.message) : null;
       if (field) setFieldError({ [field]: (failure as Error).message });
-      else setError(failure instanceof Error ? failure.message : String(failure));
+      else setProfileError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       setBusy(null);
     }
   };
 
-  /** The model and what the node may do save as soon as they change. */
-  const change = async (body: Record<string, unknown>, done: string) => {
+  const saveCharter = async () => {
+    setCharterError(null);
+    setBusy("charter");
+    try {
+      await api(`/api/node/nodes/${node.id}`, { method: "PATCH", body: { charter } });
+      await refresh();
+      toast("Saved.", "ok");
+    } catch (failure) {
+      setCharterError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** The model and what the node may do save as soon as they change. Whether it saved. */
+  const change = async (body: Record<string, unknown>, done: string): Promise<boolean> => {
     try {
       await api(`/api/node/nodes/${node.id}`, { method: "PATCH", body });
       await refresh();
       toast(done, "ok");
+      return true;
     } catch (failure) {
       toastError(failure);
+      return false;
     }
+  };
+
+  /** The permission mode shows at once (radio, row, this browser's copy, an open chat) and goes back if the save fails. */
+  const chooseMode = async (next: PermissionMode) => {
+    const before = permissionMode;
+    if (next === before) return;
+    setPermissionMode(next);
+    const patch = permissionModePatch(node.id, next, browserModeMemory());
+    if (await change({ autonomy: { ...node.autonomy, ...patch.autonomy } }, "Permission mode saved.")) return;
+    setPermissionMode(before);
+    permissionModePatch(node.id, before, browserModeMemory());
   };
 
   const togglePause = async () => {
@@ -198,16 +243,10 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
     setBusy(null);
   };
 
-  const saveButton = (
-    <Button onClick={() => void save()} busy={busy === "save"} disabled={!dirty || !name.trim() || !role.trim() || Boolean(slugProblem)}>
-      Save
-    </Button>
-  );
-  const errorLine = error ? <Notice tone="error">{error}</Notice> : null;
+  const unsavedMark = <span className="text-warn">Unsaved</span>;
 
   if (section === "profile") return (
     <SettingsSection title={TITLES.profile} onBack={back}>
-      {errorLine}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name" error={fieldError.name}>
           <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />
@@ -222,15 +261,20 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
       <Field label="Appearance" group>
         <AppearancePicker value={avatar} onChange={setAvatar} />
       </Field>
-      {saveButton}
+      {profileError ? <Notice tone="error">{profileError}</Notice> : null}
+      <Button onClick={() => void saveProfile()} busy={busy === "profile"} disabled={!profileDirty || !name.trim() || !role.trim() || Boolean(slugProblem)}>
+        Save
+      </Button>
     </SettingsSection>
   );
 
   if (section === "instructions") return (
     <SettingsSection title={TITLES.instructions} hint="Private guidelines for this node: how it works, what it should care about." onBack={back}>
-      {errorLine}
       <Textarea value={charter} onChange={(event) => setCharter(event.target.value)} rows={12} maxLength={8000} aria-label="Instructions" />
-      {saveButton}
+      {charterError ? <Notice tone="error">{charterError}</Notice> : null}
+      <Button onClick={() => void saveCharter()} busy={busy === "charter"} disabled={!charterDirty}>
+        Save
+      </Button>
     </SettingsSection>
   );
 
@@ -256,11 +300,7 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
               key={option.id}
               name={`permission-mode-${node.id}`}
               checked={permissionMode === option.id}
-              onChange={() => {
-                setPermissionMode(option.id);
-                const patch = permissionModePatch(node.id, option.id, browserModeMemory());
-                void change({ autonomy: { ...node.autonomy, ...patch.autonomy } }, "Permission mode saved.");
-              }}
+              onChange={() => void chooseMode(option.id)}
               title={option.title}
               hint={option.hint}
             />
@@ -352,7 +392,7 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
 
   if (section === "pins" && room) return (
     <SettingsSection title={TITLES.pins} hint="Both of you see these. Choose one to go to it in the chat." onBack={back}>
-      <PinsList room={room} who={pinAuthors(room, boot.data?.me.id ?? "")} onJump={(messageId) => onJump?.(messageId)} />
+      <PinsList room={room} who={pinAuthors(room, boot.data?.me.id ?? "", boot.data?.nodes)} onJump={(messageId) => { if (discardOk()) onJump?.(messageId); }} />
     </SettingsSection>
   );
 
@@ -361,19 +401,18 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
   const captureCount = captures.data ? evidenceItems(captures.data).length : undefined;
   const memoryCount = memories.data ? memoryGroups(memories.data).live.length : undefined;
   return (
-    <div ref={list} className="space-y-4" style={nodeTint(avatar)}>
+    <div ref={list} className="space-y-4" style={nodeTint(node.avatar)}>
       <div className="flex flex-col items-center gap-2 pb-1 pt-2 text-center">
-        <NodeCompanion node={node} avatar={avatar} size={72} profile />
+        <NodeCompanion node={node} size={72} profile />
         <div className="min-w-0 max-w-full">
           <div className="node-ink truncate text-[17px] font-semibold tracking-[-0.01em]">{node.name}</div>
           <div className="truncate text-[13px] text-faint">@{node.slug}{node.role ? ` · ${node.role}` : ""}</div>
         </div>
         {paused ? <Pill tone="warn">Paused</Pill> : null}
       </div>
-      {errorLine}
       <SettingsGroup>
-        <SettingsLink section="profile" icon={<UserRound size={16} />} label={TITLES.profile} value={`@${node.slug}${node.role ? ` · ${node.role}` : ""}`} onClick={() => open("profile")} />
-        <SettingsLink section="instructions" icon={<FileText size={16} />} label={TITLES.instructions} value={instructions ?? "None yet"} onClick={() => open("instructions")} />
+        <SettingsLink section="profile" icon={<UserRound size={16} />} label={TITLES.profile} value={profileDirty ? unsavedMark : `@${node.slug}${node.role ? ` · ${node.role}` : ""}`} onClick={() => open("profile")} />
+        <SettingsLink section="instructions" icon={<FileText size={16} />} label={TITLES.instructions} value={charterDirty ? unsavedMark : (instructions ?? "None yet")} onClick={() => open("instructions")} />
       </SettingsGroup>
       <SettingsGroup>
         <SettingsLink section="model" icon={<ModelLogo model={model.model} provider={model.provider} size={16} decorative />} label={TITLES.model} value={`${model.name} · ${model.where}`} onClick={() => open("model")} />

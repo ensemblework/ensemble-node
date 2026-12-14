@@ -1,4 +1,5 @@
 /** The model picker's pure parts: groups, names and the detail line under each model. */
+import { agentName } from "./session";
 import type { ModelOption } from "./types";
 
 export const INCLUDED_PROVIDER = "ensemble";
@@ -68,7 +69,9 @@ export function modelSummary(options: readonly ModelOption[], provider: string |
   const preset = options.find((row) => row.default);
   const current = model ? options.find((row) => sameModel(row, provider, model)) : preset;
   const name = current ? shortModelName(current.label) : model ?? fallback;
-  const group = current ? groupOf(current) : !provider || provider === INCLUDED_PROVIDER ? "included" : null;
-  const where = group === "included" ? "Included" : group === "keys" ? "Your key" : (current?.vendor ?? current?.provider ?? provider ?? "Included");
+  // Without the full list (it is slow: keys and plans are looked up), a coding agent's id names an AI plan.
+  const agent = provider && agentName(provider) !== provider ? agentName(provider) : null;
+  const group = current ? groupOf(current) : !provider || provider === INCLUDED_PROVIDER ? "included" : agent ? "plans" : "keys";
+  const where = group === "included" ? "Included" : group === "keys" ? "Your key" : (current?.vendor ?? agent ?? current?.provider ?? provider ?? "Included");
   return { name, where, model: model ?? preset?.model ?? fallback, provider: model ? (provider ?? null) : (preset?.provider ?? null) };
 }

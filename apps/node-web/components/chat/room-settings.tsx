@@ -18,7 +18,7 @@ import { NodeAvatar, PersonAvatar } from "../node-avatar";
 import { NodeSettings } from "../node-settings";
 import { RoomAvatar } from "../room-avatar";
 import { RoutineRow } from "../routines";
-import { Button, Drawer, External, Field, Input, Notice, Pill, Segmented, SettingRow, SettingsGroup, SettingsLink, SettingsSection, Spinner } from "../ui";
+import { Button, Drawer, DrawerGuard, External, Field, Input, Notice, Pill, Segmented, SettingRow, SettingsGroup, SettingsLink, SettingsSection, Spinner } from "../ui";
 import { PinsList, pinAuthors } from "./pins";
 import { useKeepHelper } from "./helper-thread";
 import { PresenceDot } from "./room-cards";
@@ -317,7 +317,7 @@ export function RoomSettings({
   const footer = (
     <section className="flex flex-wrap gap-2 border-t border-line pt-4">
       <Button tone="ghost" onClick={onExport}>
-        <Download size={15} /> Export as Markdown
+        <Download size={16} aria-hidden /> Export chat
       </Button>
       {room.kind === "room" && !creator ? (
         <Button tone="danger" busy={busy === "leave"} onClick={leave}>
@@ -367,7 +367,7 @@ export function RoomSettings({
           <section className="flex flex-wrap gap-2 border-t border-line pt-4">
             {!kept && helper ? <KeepHelperButton helper={helper.node} /> : null}
             <Button tone="ghost" onClick={onExport}>
-              <Download size={15} /> Export as Markdown
+              <Download size={16} aria-hidden /> Export chat
             </Button>
             <Button
               tone="danger"
@@ -396,6 +396,8 @@ export function RoomSettings({
     const modeLabel = GROUP_MODES.find((row) => row.id === mode)?.label;
     const routineCount = crewRoutines.data?.filter((row) => row.roomId === room.id).length;
     const shown = (n: number | undefined) => (n === undefined ? null : n === 0 ? "None" : String(n));
+    // A typed name stays across Back, marked on its row; closing asks before dropping it.
+    const nameDirty = creator && title.trim() !== room.title;
     const body =
       crewSection === "name" ? (
         <SettingsSection title="Name" onBack={back}>
@@ -408,7 +410,7 @@ export function RoomSettings({
             {members.map((member) => (
               <li key={member.id} className="flex min-h-14 items-center gap-2.5 px-3 py-2">
                 <NodeAvatar node={member.node} size={28} dim={member.node.status === "paused"} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1" title={`${member.node.name} · @${member.handle}${member.node.role ? ` · ${member.node.role}` : ""}`}>
                   <span className="flex items-center gap-1.5 truncate text-[14px] font-medium">
                     {member.node.name}
                     {member.lead ? (
@@ -437,7 +439,7 @@ export function RoomSettings({
                 {outside.map((node) => (
                   <li key={node.id} className="flex min-h-12 items-center gap-2.5 px-3 py-1.5">
                     <NodeAvatar node={node} size={24} dim={node.status === "paused"} />
-                    <span className="min-w-0 flex-1 truncate text-[13.5px]">
+                    <span className="min-w-0 flex-1 truncate text-[13.5px]" title={`${node.name} · @${node.slug}${node.role ? ` · ${node.role}` : ""}`}>
                       {node.name} <span className="text-[12.5px] text-muted">@{node.slug}</span>
                     </span>
                     <SmallButton onClick={() => void addNode(node)} disabled={Boolean(busy) || nodeMembers.length >= limits.crewNodes} title={nodeMembers.length >= limits.crewNodes ? `A crew holds up to ${limits.crewNodes} nodes` : `Add @${node.slug} to the crew`}>
@@ -462,7 +464,7 @@ export function RoomSettings({
         </SettingsSection>
       ) : crewSection === "pins" ? (
         <SettingsSection title="Pinned messages" hint={`Everyone in this crew sees these. Up to ${limits.pins}. Choose one to go to it in the chat.`} onBack={back}>
-          <PinsList room={room} who={pinAuthors(room, me)} onJump={(messageId) => onJump?.(messageId)} />
+          <PinsList room={room} who={pinAuthors(room, me, boot.nodes)} onJump={(messageId) => onJump?.(messageId)} />
         </SettingsSection>
       ) : (
         <div ref={crewList} className="space-y-4">
@@ -475,7 +477,7 @@ export function RoomSettings({
           </div>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <SettingsGroup>
-            <SettingsLink section="name" icon={<Pencil size={16} />} label="Name" value={room.title} onClick={() => openCrew("name")} />
+            <SettingsLink section="name" icon={<Pencil size={16} />} label="Name" value={nameDirty ? <span className="text-warn">Unsaved</span> : room.title} onClick={() => openCrew("name")} />
             <SettingsLink section="members" icon={<UsersRound size={16} />} label="Members" value={`${nodeMembers.length} ${nodeMembers.length === 1 ? "node" : "nodes"}`} onClick={() => openCrew("members")} />
             {mode ? <SettingsLink section="mode" icon={<Reply size={16} />} label="Group answers" value={modeLabel} onClick={() => openCrew("mode")} /> : null}
           </SettingsGroup>
@@ -507,6 +509,7 @@ export function RoomSettings({
       );
     return (
       <Drawer open={open} onClose={onClose} title="Crew settings">
+        <DrawerGuard ask={nameDirty ? () => confirm(`Discard the unsaved name “${title.trim()}”?`) : null} />
         {body}
       </Drawer>
     );

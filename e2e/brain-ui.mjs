@@ -364,7 +364,8 @@ try {
       await row("deploys from main").getByLabel("About this memory").getByText("Pinned").waitFor();
       assert.deepEqual(state.calls.find((call) => call.memory === "m3"), { memory: "m3", body: { pinned: true } });
       assert.ok(await unpin.isDisabled(), "the first row stays busy while its own request runs");
-      await page.keyboard.press("Escape");
+      // Close, not Escape: Escape in a settings section goes back to the list first.
+      await settings.getByRole("button", { name: "Close", exact: true }).click();
       await settings.waitFor({ state: "detached" });
       release();
       await page.getByText("That memory changed while you were saving; it was not replaced.").waitFor();

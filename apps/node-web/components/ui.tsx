@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ExternalLink, Info, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type RefObject, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type MutableRefObject, type RefObject, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { dismissToast, TOAST_MS, toastError, useToasts, type Toast } from "@/lib/toast";
 import { LocalSpinner } from "./motion/loading";
 import { routeHubClick, useOpensInHub } from "@/lib/embed-client";
@@ -213,9 +213,10 @@ export function SettingsSection({ title, hint, onBack, children }: { title: stri
     back.current?.focus({ preventScroll: true });
     back.current?.closest("[data-drawer-body]")?.scrollTo({ top: 0 });
   }, []);
-  // Escape goes back first; a menu or picker inside that handles it keeps it.
+  // In a drawer, Escape anywhere in it goes back first (wherever focus is); a menu or picker that is open keeps it.
+  const inDrawer = useDrawerBack(onBack);
   return (
-    <section className="space-y-4" aria-label={title} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); onBack(); } }}>
+    <section className="space-y-4" aria-label={title} onKeyDown={inDrawer ? undefined : (event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); onBack(); } }}>
       <div className="-ml-1.5 flex items-center gap-1">
         <button ref={back} type="button" onClick={onBack} aria-label={`Back from ${title}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
           <ChevronLeft size={18} aria-hidden />
@@ -346,7 +347,46 @@ function syncDrawerLayers() {
   }
 }
 
+/** What a drawer's content asks of it: Escape goes back from an open section; closing asks first while work is unsaved. */
+type DrawerHooks = { back: (() => void) | null; guard: (() => boolean) | null };
+const DrawerHooksContext = createContext<MutableRefObject<DrawerHooks> | null>(null);
+
+/** While mounted in a drawer, Escape calls `back` instead of closing it. Returns whether it is in a drawer. */
+export function useDrawerBack(back: () => void): boolean {
+  const hooks = useContext(DrawerHooksContext);
+  const latest = useRef(back);
+  latest.current = back;
+  useEffect(() => {
+    if (!hooks) return;
+    const call = () => latest.current();
+    hooks.current.back = call;
+    return () => { if (hooks.current.back === call) hooks.current.back = null; };
+  }, [hooks]);
+  return Boolean(hooks);
+}
+
+/** While `guard` is set, closing the drawer (Close, Escape, the scrim) asks it first: it returns whether to close. */
+export function useDrawerGuard(guard: (() => boolean) | null) {
+  const hooks = useContext(DrawerHooksContext);
+  const latest = useRef(guard);
+  latest.current = guard;
+  const active = guard !== null;
+  useEffect(() => {
+    if (!hooks || !active) return;
+    const call = () => latest.current?.() ?? true;
+    hooks.current.guard = call;
+    return () => { if (hooks.current.guard === call) hooks.current.guard = null; };
+  }, [hooks, active]);
+}
+
+/** For content that renders its own drawer: asks before the drawer closes while `ask` is set. */
+export function DrawerGuard({ ask }: { ask: (() => boolean) | null }) {
+  useDrawerGuard(ask);
+  return null;
+}
+
 export function Drawer({ open, onClose, title, children, side = "right" }: { open: boolean; onClose: () => void; title: string; children: ReactNode; side?: "left" | "right" | "center" | "top" }) {
+  const hooks = useRef<DrawerHooks>({ back: null, guard: null });
   const ref = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(460);
@@ -390,6 +430,10 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
   };
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const requestClose = () => {
+    if (hooks.current.guard && !hooks.current.guard()) return;
+    closeRef.current();
+  };
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -409,7 +453,12 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
       if ([...drawerLayers].at(-1) !== panel || !panel) return;
       const focusedDialog = document.activeElement?.closest('[role="dialog"]');
       if (focusedDialog && focusedDialog !== panel) return;
-      if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (hooks.current.back) hooks.current.back();
+        else if (!hooks.current.guard || hooks.current.guard()) closeRef.current();
+        return;
+      }
       if (event.key !== "Tab" || !panel) return;
       const controls = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]')].filter(node => node.tabIndex >= 0);
       const first = controls[0], last = controls.at(-1);
@@ -429,7 +478,7 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div ref={ref} tabIndex={-1} className="fixed inset-x-0 top-0 z-50 flex h-[var(--node-viewport-height,100dvh)] outline-none" role="dialog" aria-modal aria-label={title}>
-      <button type="button" tabIndex={-1} className="drawer-scrim absolute inset-0 bg-black/45" aria-label="Dismiss overlay" onClick={onClose} />
+      <button type="button" tabIndex={-1} className="drawer-scrim absolute inset-0 bg-black/45" aria-label="Dismiss overlay" onClick={requestClose} />
       <div
         ref={panelRef}
         data-drawer-panel
@@ -446,11 +495,13 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
       >
         <div data-drawer-header className={`z-10 flex shrink-0 items-center justify-between gap-2 ${side === "right" ? "border-b border-line bg-sidebar px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]" : side === "left" ? "bg-sidebar px-3 pt-3" : "sticky top-0 mb-3 bg-panel"}`}>
           <h2 className="min-w-0 truncate text-[15px] font-semibold">{title}</h2>
-          <IconButton label="Close" onClick={onClose}>
+          <IconButton label="Close" onClick={requestClose}>
             <X size={18} />
           </IconButton>
         </div>
-        {side === "left" ? <div className="min-h-0 flex-1">{children}</div> : side === "right" ? <div data-drawer-body className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4">{children}</div> : children}
+        <DrawerHooksContext.Provider value={hooks}>
+          {side === "left" ? <div className="min-h-0 flex-1">{children}</div> : side === "right" ? <div data-drawer-body className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4">{children}</div> : children}
+        </DrawerHooksContext.Provider>
         {side === "right" && viewport >= 768 ? <div role="separator" aria-label="Settings panel width" aria-orientation="vertical" aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={shownWidth} tabIndex={0}
           title="Drag or use arrow keys to resize. Double-click to reset."
           className="sidebar-resize absolute -left-1 inset-y-0 z-20 w-2 cursor-col-resize touch-none"

@@ -4,7 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { useBootstrap, useModels } from "@/lib/hooks";
-import { filterModels, INCLUDED_PROVIDER, modelDetail, modelName, modelSections, modelSummary, sameModel, shortModelName } from "@/lib/models";
+import { filterModels, modelDetail, modelName, modelSections, modelSummary, sameModel, shortModelName } from "@/lib/models";
 import type { ModelOption } from "@/lib/types";
 import { External, InfoTip, Spinner } from "./ui";
 import { ModelLogo } from "./model-logo";
@@ -20,10 +20,9 @@ export function useModelOptions(full: boolean): { options: ModelOption[]; fallba
   return { options, fallback: models.data?.default ?? boot.data?.models.default ?? "gpt-5-mini", loading: full && models.isFetching && !models.data, problems: models.data?.problems ?? [] };
 }
 
-/** A node's model in a settings row ("GPT-5 mini · Included"); see `modelSummary`. */
+/** A node's model in a settings row ("GPT-5 mini · Included"); see `modelSummary`. Never asks for the slow full list. */
 export function useModelSummary(value: ModelChoice): ReturnType<typeof modelSummary> {
-  // Included models are in the bootstrap; only a key's or a plan's model needs the full list to say which.
-  const { options, fallback } = useModelOptions(Boolean(value.model && value.provider && value.provider !== INCLUDED_PROVIDER));
+  const { options, fallback } = useModelOptions(false);
   return modelSummary(options, value.provider, value.model, fallback);
 }
 
@@ -77,6 +76,8 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
 
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
+      // A closed picker leaves Escape to the drawer or page around it.
+      if (!open) return;
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);

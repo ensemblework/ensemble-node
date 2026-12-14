@@ -41,6 +41,12 @@ function fixture() {
     row.readSeq = 2;
     row.last = messages[row.id][1];
   }
+  // Rich content in the crew (spec §6): a reply with a number table and code, then the files a node changed.
+  const report = ["## Results", "| Page | Visitors | Change | Notes |", "| --- | --- | --- | --- |", ...["Pricing", "Home", "Docs", "Blog"].map((page, at) => `| ${page} | ${(1204 + at * 2311).toLocaleString("en-GB")} | ${at % 2 ? "+" : "−"}${3 + at}% | ${"A longer note about what changed on this page. ".repeat(2)} |`), "", "```ts", "export const price = { monthly: 12, yearly: 120 };", "```"].join("\n");
+  messages.crew.push(message("crew", 3, report), { ...message("crew", 4, ""), kind: "files", data: { deviceId: "dev", sources: [{ fileId: "f1", path: "apps/web/pricing.tsx", folder: "website" }, { fileId: "f2", path: "apps/web/plans/yearly.tsx", folder: "website" }, { fileId: "f3", path: "apps/web/old-banner.tsx", folder: "website", deleted: true }] } });
+  rooms[1].lastSeq = 4;
+  rooms[1].readSeq = 4;
+  rooms[1].last = messages.crew[3];
   const boot = {
     me: { id: "me", name: "Mira Chen", email: "mira@fieldnote.example", verified: true },
     nodes, rooms, computers: [], credits: null, invites: [], templates: { nodes: [], crews: [] },
@@ -278,6 +284,32 @@ try {
       await page.goto(`${WEB}/r/crew`);
       const crewBox = page.getByRole("textbox", { name: "Message your crew", exact: true });
       await crewBox.waitFor();
+      // Rich content (spec §6): the table in its frame with its toolbar, code with Copy, the files card.
+      const table = timeline.locator("[data-rich-table]");
+      await table.waitFor();
+      assert.deepEqual(await table.getByRole("columnheader").allTextContents(), ["Page", "Visitors", "Change", "Notes"]);
+      assert.equal(await table.getByRole("cell", { name: "1,204", exact: true }).evaluate((el) => getComputedStyle(el).textAlign), "right", "numbers read right-aligned");
+      assert.ok(await table.getByRole("button", { name: "Download CSV" }).isVisible());
+      await table.getByRole("button", { name: "Copy", exact: true }).click();
+      await table.getByRole("menuitem", { name: "Copy as CSV" }).waitFor();
+      await page.keyboard.press("Escape");
+      await table.getByRole("button", { name: "Copy", exact: true }).click();
+      assert.equal(await timeline.locator('[data-language="ts"]').getByRole("button", { name: "Copy code" }).count(), 1);
+      const changed = timeline.locator("[data-file-changes]");
+      assert.equal(await changed.getByText("3 files changed").count(), 1);
+      assert.equal(await changed.getByRole("button", { name: /^Open / }).count(), 3);
+      assert.equal(await changed.getByText("Deleted", { exact: true }).count(), 1);
+      if (width < 768) assert.ok(await table.getByRole("region", { name: "Table" }).evaluate((el) => el.scrollWidth > el.clientWidth + 2), "a wide table scrolls sideways on a phone");
+      await table.scrollIntoViewIfNeeded();
+      await shot("rich-table");
+      await changed.scrollIntoViewIfNeeded();
+      await shot("file-changes");
+      await table.getByRole("button", { name: "Full screen" }).click();
+      const full = page.getByRole("dialog", { name: "Table" });
+      await full.getByRole("columnheader", { name: "Notes" }).waitFor();
+      await shot("table-full-screen");
+      await full.getByRole("button", { name: "Close" }).click();
+      await full.waitFor({ state: "hidden" });
       await crewBox.fill("Plan the launch");
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await working.getByText("Scout", { exact: true }).waitFor();

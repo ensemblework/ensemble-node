@@ -12,6 +12,7 @@ import { linkTarget, pieces } from "@/lib/text";
 import { linkLabel } from "@/lib/link-label";
 import { Globe, Square, SquareCheck } from "lucide-react";
 import { CodeBlock } from "./code-block";
+import { RichTable } from "./rich-table";
 
 /** Who a handle is in the open conversation, so its mentions show its face and colour (GrokBot). */
 export type MentionLook = { avatar?: Avatar; person?: boolean };
@@ -111,37 +112,11 @@ export function RichText({
           const Heading = (["h1", "h2", "h3", "h4"] as const)[block.level - 1] ?? "h4";
           return <Heading key={index} className={`font-semibold ${block.level === 1 ? "text-2xl" : block.level === 2 ? "text-xl" : "text-lg"}`}><Inline text={block.text} handles={handles} /></Heading>;
         }
-        if (block.kind === "heading") return <p key={index} className="font-semibold">{<Inline text={block.text} handles={handles} />}</p>;
-        if (block.kind === "code") return <CodeBlock key={index} code={block.text} lang={block.lang} />;
-        if (block.kind === "quote") return <blockquote key={index} className="rounded-lg bg-ink/[.04] px-3 py-1.5 text-muted"><Inline text={block.text} handles={handles} /></blockquote>;
-        if (block.kind === "table") {
-          return (
-            <div key={index} className="scroll-thin max-w-full overflow-x-auto rounded-lg shadow-[inset_0_0_0_1px_rgb(var(--line))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink/50" role="region" aria-label="Table" tabIndex={0}>
-              <table className="w-full min-w-max border-collapse text-left text-sm">
-                <thead>
-                  <tr>
-                    {block.header.map((cell, column) => (
-                      <th key={column} scope="col" className="bg-ink/[.04] px-3 py-2 text-[13px] font-medium" style={{ textAlign: block.align[column] ?? undefined }}>
-                        <Inline text={cell} handles={handles} />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row, at) => (
-                    <tr key={at} className="border-t border-line">
-                      {row.map((cell, column) => (
-                        <td key={column} className="px-3 py-2 align-top" style={{ textAlign: block.align[column] ?? undefined }}>
-                          <Inline text={cell} handles={handles} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        }
+        // Headings (spec §6.1): 18 and 16 px, then body size, all semibold, with room above.
+        if (block.kind === "heading") return <p key={index} className={`font-semibold ${index ? "!mt-3.5" : ""} ${small ? "" : block.level === 1 ? "text-[18px] leading-6" : block.level === 2 ? "text-[16px] leading-[22px]" : ""}`}>{<Inline text={block.text} handles={handles} />}</p>;
+        if (block.kind === "code") return <CodeBlock key={index} code={block.text} lang={block.lang} streaming={streaming} />;
+        if (block.kind === "quote") return <blockquote key={index} className="border-l-2 border-line pl-3 text-muted"><Inline text={block.text} handles={handles} /></blockquote>;
+        if (block.kind === "table") return <RichTable key={index} table={block} cell={(cell) => <Inline text={cell} handles={handles} />} streaming={streaming} />;
         if (block.kind === "list") {
           const first = block.items[0];
           const flat = block.items.every((item, at) => !item.depth && item.task === null && item.ordered === block.ordered && (!item.ordered || item.number === (first?.number ?? 1) + at));

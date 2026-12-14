@@ -118,3 +118,15 @@ test("lists nest by indentation, keep their numbers and checklists, and continue
   ]);
   assert.deepEqual(blocks("• a\n  ◦ b\n    ▪ c"), [{ kind: "list", ordered: false, items: [item("a"), item("b", 1), item("c", 2)] }]);
 });
+
+test("a table copies as CSV and as Markdown, and knows its number columns", async () => {
+  const { tableCsv, tableMarkdown, numericColumn, plainCell } = await import("./markdown");
+  const table = { header: ["Task", "Owner", "Cost"], align: [null, "center", "right"] as Array<"left" | "center" | "right" | null>, rows: [["[Draft brief](/tasks/brief)", "**@writer**", "$1,200"], ["Review, \"final\"", "`team`", "12%"], ["Escaped \\| pipe", "", "~3B"]] };
+  assert.equal(plainCell("[Draft brief](/tasks/brief) is **ready** and `done`"), "Draft brief is ready and done");
+  assert.equal(tableCsv(table), 'Task,Owner,Cost\r\nDraft brief,@writer,"$1,200"\r\n"Review, ""final""",team,12%\r\nEscaped | pipe,,~3B');
+  assert.equal(tableMarkdown(table).split("\n")[1], "| --- | :---: | ---: |");
+  assert.equal(tableMarkdown(table).split("\n")[4], "| Escaped \\| pipe |  | ~3B |");
+  assert.equal(numericColumn(table, 2), true);
+  assert.equal(numericColumn(table, 0), false);
+  assert.equal(numericColumn({ rows: [["12 tok/s"], ["940 tok/s"]] }, 0), true);
+});

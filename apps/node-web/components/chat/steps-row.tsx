@@ -1,4 +1,5 @@
 "use client";
+/** @jsxRuntime automatic */
 
 import { ChevronRight, CircleAlert, Download, FileText, FolderOpen, Globe, Image as ImageIcon, ListChecks, Pencil, Search, SquareTerminal, Wrench } from "lucide-react";
 import { useState } from "react";

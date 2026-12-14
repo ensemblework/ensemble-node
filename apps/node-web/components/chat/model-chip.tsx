@@ -1,4 +1,5 @@
 "use client";
+/** @jsxRuntime automatic */
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";

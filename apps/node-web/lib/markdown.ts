@@ -145,3 +145,43 @@ export function boldParts(text: string): Array<{ text: string; bold: boolean }> 
   if (last < text.length) out.push({ text: text.slice(last), bold: false });
   return out.length ? out : [{ text, bold: false }];
 }
+
+export type TableBlock = Extract<Block, { kind: "table" }>;
+
+/** A cell's words without Markdown: links keep their label, code its text, emphasis its words. */
+export function plainCell(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|[^\w*])\*(?!\s)([^*]+?)\*(?!\w)/g, "$1$2")
+    .replace(/~~(.+?)~~/g, "$1")
+    .replace(/\\\|/g, "|")
+    .trim();
+}
+
+/** A table as CSV (RFC 4180: quoted where needed, CRLF between rows), cells as plain words. */
+export function tableCsv(table: Pick<TableBlock, "header" | "rows">): string {
+  const cell = (text: string) => {
+    const plain = plainCell(text);
+    return /[",\r\n]/.test(plain) ? `"${plain.replace(/"/g, '""')}"` : plain;
+  };
+  return [table.header, ...table.rows].map((row) => row.map(cell).join(",")).join("\r\n");
+}
+
+/** A table as GFM Markdown, as written: its alignment kept and its pipes escaped. */
+export function tableMarkdown(table: Pick<TableBlock, "header" | "align" | "rows">): string {
+  const line = (cells: readonly string[]) => `| ${cells.map((cell) => cell.replace(/(?<!\\)\|/g, "\\|")).join(" | ")} |`;
+  const divider = table.header.map((_, column) => {
+    const align = table.align[column];
+    return align === "center" ? ":---:" : align === "right" ? "---:" : align === "left" ? ":---" : "---";
+  });
+  return [line(table.header), `| ${divider.join(" | ")} |`, ...table.rows.map(line)].join("\n");
+}
+
+/** A column of numbers (amounts, counts, percentages, sizes): it reads right-aligned, with even figures. */
+export function numericColumn(table: Pick<TableBlock, "rows">, column: number): boolean {
+  const cells = table.rows.map((row) => plainCell(row[column] ?? "")).filter(Boolean);
+  return cells.length > 0 && cells.every((cell) => /^[~≈<>+−-]?\s?[$€£¥]?\s?\d[\d,.\s]*(?:%|[kKmMbB]|tok\/s|ms|s|x|×|[kKMG]?B)?$/.test(cell));
+}

@@ -471,7 +471,9 @@ Tactile and restrained: they press, they do not glow.
 - **Border:** none; the inset ring is the edge.
 - **Internal Padding:** 14px.
 - **Owner cards** (what only their owner sees) share the frame: a 28px round shield mark (amber wash while waiting), the title, "Only you" and a state pill. Docked in the ask tray (20px corners, `panel`, inset hairline), the tray is their frame: a 40px head with "Needs you · node", "1 of 3" and a fold.
-- **Code blocks:** the canvas tone under an inset hairline, 12px corners, the language in 11px mono and a copy button whose icon cross-fades to a green tick; diff lines wash green or red at 12%.
+- **Code blocks:** the canvas tone under an inset hairline, 12px corners, the language in 11px mono ("Code" when none) and "Copy", which turns to a green tick and "Copied"; diff lines wash green or red at 12%; at most 420px tall.
+- **Tables:** an inset hairline frame with 12px corners, headers on Raised in 12.5px muted, cells 13.5/20 with a hairline between rows and no zebra, numbers right-aligned in tabular figures; a 32px fade at the right edge while more scrolls; Copy, Download CSV and Full screen as quiet 12px text buttons under the frame.
+- **Changed files:** a card (18px, Surface, hairline) with "3 files changed" and `+n −m` in mono green and red, then 44px rows: FilePen, FilePlus or FileMinus at 16px, the name in 13.5px medium (struck through when deleted), the folder in faint, ArrowUpRight to open.
 - **Plan progress:** an 80px bar 6px tall, ink 10% track, green fill.
 
 ### Inputs / Fields

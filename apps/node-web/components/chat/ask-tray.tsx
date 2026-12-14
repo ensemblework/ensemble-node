@@ -63,6 +63,7 @@ export function AskTray({ asks: loaded, ctx, nodes, current, onCurrent, request 
   const [open, setOpen] = useState(false);
   // The entry the open strip shows: an answer given in it keeps it there while it is on its way.
   const shownKey = useRef<string | null>(null);
+  const mountedKey = useRef<string | null>(null);
   const { cards, orphans, runs } = useMemo(() => {
     const loadedById = new Map<string, Message>();
     for (const [, list] of client.getQueriesData<Message[]>({ queryKey: ["messages"] })) for (const row of list ?? []) loadedById.set(row.id, row);
@@ -104,6 +105,8 @@ export function AskTray({ asks: loaded, ctx, nodes, current, onCurrent, request 
     if (!items.length) setOpen(false);
   }, [items.length]);
   shownKey.current = open && item ? item.key : null;
+  // The card last opened here stays mounted while folded (its reason or confirmation is kept).
+  if (open && item) mountedKey.current = item.key;
   if (!item) return null;
   const shown = item.message ?? null;
   const decision = item.decision ?? null;
@@ -121,7 +124,7 @@ export function AskTray({ asks: loaded, ctx, nodes, current, onCurrent, request 
       <div className="overflow-hidden rounded-[20px] bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]">
         <div className="flex h-10 items-center gap-1.5 pl-3.5 pr-1.5">
           <span className="needs-you-dot" aria-hidden />
-          <button type="button" onClick={() => (open ? setOpen(false) : answer())} aria-expanded={open} title={title} className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-0.5 text-left text-[12.5px] font-medium">
+          <button type="button" onClick={() => (open ? setOpen(false) : answer())} disabled={item.sending} aria-expanded={open} title={title} className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-0.5 text-left text-[12.5px] font-medium">
             <span className="shrink-0 text-warn">{item.sending ? "Sending…" : "Needs you"}</span>
             {node ? (
               <span className="hidden min-w-0 shrink-0 items-center gap-1.5 text-muted sm:flex">
@@ -134,21 +137,23 @@ export function AskTray({ asks: loaded, ctx, nodes, current, onCurrent, request 
           </button>
           {asks.length > 1 ? (
             <span className="flex shrink-0 items-center">
-              <button type="button" onClick={() => go(-1)} aria-label="Previous question" className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronLeft size={15} /></button>
+              <button type="button" onClick={() => go(-1)} disabled={item.sending} aria-label="Previous question" className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink disabled:opacity-40"><ChevronLeft size={15} /></button>
               <span className="min-w-[2.75rem] text-center text-[11px] tabular-nums text-faint" aria-live="polite">{index + 1} of {asks.length}</span>
-              <button type="button" onClick={() => go(1)} aria-label="Next question" className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronRight size={15} /></button>
+              <button type="button" onClick={() => go(1)} disabled={item.sending} aria-label="Next question" className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink disabled:opacity-40"><ChevronRight size={15} /></button>
             </span>
           ) : null}
           {open ? (
-            <button type="button" onClick={() => setOpen(false)} aria-label="Fold the question" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronDown size={15} /></button>
+            <button type="button" onClick={() => setOpen(false)} disabled={item.sending} aria-label="Fold the question" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink disabled:opacity-40"><ChevronDown size={15} /></button>
           ) : (
             <button type="button" onClick={answer} aria-label={`Answer: ${title}`} className="inline-flex h-7 shrink-0 items-center rounded-full bg-warn/[.12] px-3 text-[12.5px] font-medium text-warn transition-colors duration-100 hover:bg-warn/[.2]">
               Answer
             </button>
           )}
         </div>
-        {open ? (
-          <div ref={body} key={item.key} className="ask-tray-body scroll-thin max-h-[min(46dvh,440px)] overflow-y-auto overscroll-contain px-3.5 pb-3.5" aria-busy={item.sending || undefined}>
+        {/* Kept mounted while folded, so a reason or a confirmation shown after an answer is still there when it opens again.
+            While an answer is on its way (from here or from the chat) the copy here takes no press: one answer at a time. */}
+        {open || mountedKey.current === item.key ? (
+          <div ref={body} key={item.key} hidden={!open} inert={item.sending || undefined} className={`ask-tray-body scroll-thin max-h-[min(46dvh,440px)] overflow-y-auto overscroll-contain px-3.5 pb-3.5 ${item.sending ? "opacity-70" : ""}`} aria-busy={item.sending || undefined}>
             {shown ? (
               <InTray.Provider value>
                 <ApprovalCard message={shown} ctx={ctx} node={node} />

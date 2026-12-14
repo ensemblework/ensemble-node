@@ -204,8 +204,8 @@ export function previewIsFiles(message: Pick<Message, "authorKind" | "body" | "d
 }
 
 /** What I send to a room. `files` are already in my Files; only their ids go to the server. */
-/** `expect`: the node that should answer (`replyExpectedFrom`); it shows working at once. Not sent to the server. */
-export type SendInput = { body: string; private: boolean; clientId: string; replyTo?: ReplyTo; files?: MessageFile[]; fileQuotes?: FileQuote[]; fileTarget?: FileTarget; expect?: string };
+/** `expect`: the node that should answer and in which thread (`replyExpectedFrom`); it shows working at once. Not sent to the server. */
+export type SendInput = { body: string; private: boolean; clientId: string; replyTo?: ReplyTo; files?: MessageFile[]; fileQuotes?: FileQuote[]; fileTarget?: FileTarget; expect?: { nodeId: string; private: boolean } };
 
 /** The body of `POST /api/node/rooms/:id/messages`. */
 export function sendBody(input: SendInput): { body: string; private: boolean; clientId: string; replyToId?: string; files?: string[]; fileQuotes?: FileQuote[] } {
@@ -258,20 +258,40 @@ export function resendInput(message: Message): SendInput {
 const STOP_COMMAND = /^\/?\s*stop(?:\s+(?:all|everything|it all))?\s*[.!]*\s*$/i;
 
 /**
- * The node of mine that will answer what I send here, so its working row shows at once; null when no reply
- * of mine is sure to come (someone else's node, a room's shared thread nobody of mine was named in, a stop, a
- * file question routed elsewhere). A DM's node answers; in a crew the node I name, or the lead; in a room with
- * other people the node I name, or my lead when I ask my nodes privately. A paused node wakes only in its DM
- * or when I name it.
+ * The node of mine that will answer what I send here, and whether it answers in My crew (`private`), so its
+ * working row shows at once; null when no reply of mine is sure to come. The same rules as the API's router
+ * (Ensemble `node/router.ts` `whoSpeaks`): a DM's node, unless I name a person; in a crew the one node I
+ * name, else its lead (also when I name several, or only people); in a room with other people the node of
+ * mine I name (my lead answers in the Room, another of mine in My crew), and asking my nodes privately my
+ * lead. A paused node wakes only in its DM or when I name it. `stop`, `@leads status` and a file question
+ * routed to an editor wake nobody.
  */
-export function replyExpectedFrom(input: { kind: string; meId: string; members: ReadonlyArray<Member>; body: string; private: boolean; fileTarget?: boolean }): string | null {
-  if (input.fileTarget || STOP_COMMAND.test(input.body.trim())) return null;
-  const mine = input.members.filter((row): row is NodeMember => row.kind === "node" && row.accountId === input.meId);
+export function replyExpectedFrom(input: { kind: string; meId: string; members: ReadonlyArray<Member>; body: string; private: boolean; fileTarget?: boolean }): { nodeId: string; private: boolean } | null {
+  const body = input.body;
+  if (input.fileTarget || STOP_COMMAND.test(body.trim())) return null;
+  const names = (handle: string) => new RegExp(`(^|[^\\w@])@${handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(body);
+  const nodes = input.members.filter((row): row is NodeMember => row.kind === "node");
+  const mine = nodes.filter((row) => row.accountId === input.meId);
   if (!mine.length) return null;
-  const named = mine.find((row) => new RegExp(`(^|[^\\w@])@${row.handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(input.body));
-  const awake = (row: NodeMember | undefined) => (row && (row.node.status !== "paused" || row === named || input.kind === "dm") ? row.node.id : null);
-  if (input.kind === "dm") return awake(mine[0]);
-  if (input.kind === "crew") return awake(named ?? mine.find((row) => row.lead));
-  if (input.kind === "room") return named ? awake(named) : input.private ? awake(mine.find((row) => row.lead) ?? (mine.length === 1 ? mine[0] : undefined)) : null;
+  const namedPeople = input.members.some((row) => row.kind === "person" && names(row.handle));
+  const everyone = names("everyone");
+  const named = nodes.filter((row) => everyone || names(row.handle));
+  const awake = (row: NodeMember | undefined, wakes: boolean) => (row && (row.node.status !== "paused" || wakes) ? row.node.id : null);
+  const answer = (nodeId: string | null, isPrivate = input.private) => (nodeId ? { nodeId, private: isPrivate } : null);
+  if (input.kind === "dm") return namedPeople || (named.length && !named.includes(mine[0]!)) ? null : answer(awake(mine[0], true));
+  if (input.kind === "crew") {
+    if (named.length === 1) return answer(awake(named[0], true));
+    if (!named.length && namedPeople) return null;
+    const lead = mine.find((row) => row.lead && row.node.status !== "paused");
+    return answer(lead?.node.id ?? mine.find((row) => row.node.status !== "paused" && row.node.role.toLowerCase() === "manager")?.node.id ?? mine.find((row) => row.node.status !== "paused")?.node.id ?? null);
+  }
+  if (input.kind === "room") {
+    if (/(^|\s)@leads\s+status\b/i.test(body)) return null;
+    const own = named.filter((row) => row.accountId === input.meId);
+    if (input.private) return own.length ? answer(awake(own[0], true), true) : answer(awake(mine.find((row) => row.representative), false), true);
+    // In the Room: my lead answers there; another node of mine answers me in My crew.
+    const first = own[0];
+    return first ? answer(awake(first, true), !first.representative) : null;
+  }
   return null;
 }

@@ -156,32 +156,43 @@ test("the New divider skips what the unread count skips: status lines and cards 
   assert.equal(firstUnread(list.slice(0, 2), 4, "me"), null);
 });
 
-test("the node of mine that will answer what I send, so it shows working at once", () => {
-  const node = (id: string, handle: string, accountId = "me", extra: Partial<{ lead: boolean; status: "active" | "paused" }> = {}) => ({
-    id: `m-${id}`, kind: "node" as const, handle, accountId, representative: true, lead: extra.lead ?? false,
-    node: { id, ownerId: accountId, slug: handle, name: handle, role: "Role", avatar: { shape: "orb", color: "#000", eyes: "dot" } as never, status: extra.status ?? "active" },
+test("the node of mine that will answer what I send, as the API's router picks it", () => {
+  const node = (id: string, handle: string, accountId = "me", extra: Partial<{ lead: boolean; representative: boolean; status: "active" | "paused"; role: string }> = {}) => ({
+    id: `m-${id}`, kind: "node" as const, handle, accountId, representative: extra.representative ?? false, lead: extra.lead ?? false,
+    node: { id, ownerId: accountId, slug: handle, name: handle, role: extra.role ?? "Role", avatar: { shape: "orb", color: "#000", eyes: "dot" } as never, status: extra.status ?? "active" },
   });
   const me = { id: "p-me", kind: "person" as const, handle: "mira", accountId: "me", role: "owner", name: "Mira", responsibility: null, me: true };
+  const ben = { id: "p-ben", kind: "person" as const, handle: "ben", accountId: "ben", role: "member", name: "Ben", responsibility: null, me: false };
   const ask = (kind: string, members: Parameters<typeof replyExpectedFrom>[0]["members"], body: string, isPrivate = false, fileTarget = false) => replyExpectedFrom({ kind, meId: "me", members, body, private: isPrivate, fileTarget });
+  const who = (nodeId: string, isPrivate = false) => ({ nodeId, private: isPrivate });
 
-  assert.equal(ask("dm", [me, node("scout", "scout")], "Hello"), "scout");
-  assert.equal(ask("dm", [me, node("scout", "scout", "me", { status: "paused" })], "Wake up"), "scout", "my message wakes a paused node in its chat");
-  assert.equal(ask("dm", [me, node("scout", "scout")], "stop"), null, "a stop is not answered");
-  assert.equal(ask("dm", [me, node("scout", "scout")], "Stop all!"), null);
-  assert.equal(ask("dm", [me, node("scout", "scout")], "Stop the build when it fails"), "scout");
-  assert.equal(ask("dm", [me, node("scout", "scout")], "Open this", false, true), null, "a file question goes elsewhere");
+  const dm = [me, node("scout", "scout")];
+  assert.deepEqual(ask("dm", dm, "Hello"), who("scout"));
+  assert.deepEqual(ask("dm", dm, "@scout look"), who("scout"));
+  assert.deepEqual(ask("dm", [me, node("scout", "scout", "me", { status: "paused" })], "Wake up"), who("scout"), "my message wakes a paused node in its chat");
+  assert.equal(ask("dm", dm, "@mira note to self"), null, "naming a person wakes nobody");
+  assert.equal(ask("dm", dm, "stop"), null, "a stop is not answered");
+  assert.equal(ask("dm", dm, "Stop all!"), null);
+  assert.deepEqual(ask("dm", dm, "Stop the build when it fails"), who("scout"));
+  assert.equal(ask("dm", dm, "Open this", false, true), null, "a file question goes elsewhere");
 
   const crew = [me, node("lead", "lead", "me", { lead: true }), node("writer", "writer"), node("dozy", "dozy", "me", { status: "paused" })];
-  assert.equal(ask("crew", crew, "Plan the launch"), "lead");
-  assert.equal(ask("crew", crew, "@writer draft the post"), "writer");
-  assert.equal(ask("crew", crew, "email me@writer.example"), "lead", "an address is not a mention");
-  assert.equal(ask("crew", crew, "@dozy are you there?"), "dozy", "naming a paused node wakes it");
-  assert.equal(ask("crew", [me, node("lead", "lead", "me", { lead: true, status: "paused" })], "Plan it"), null, "a paused lead does not wake by itself");
+  assert.deepEqual(ask("crew", crew, "Plan the launch"), who("lead"));
+  assert.deepEqual(ask("crew", crew, "@writer draft the post"), who("writer"));
+  assert.deepEqual(ask("crew", crew, "@writer and @lead, together"), who("lead"), "two named: the lead answers");
+  assert.deepEqual(ask("crew", crew, "email me@writer.example"), who("lead"), "an address is not a mention");
+  assert.deepEqual(ask("crew", crew, "@dozy are you there?"), who("dozy"), "naming a paused node wakes it");
+  assert.equal(ask("crew", [...crew, ben], "@ben can you check?"), null, "only people named: nobody");
+  assert.deepEqual(ask("crew", [me, node("lead", "lead", "me", { lead: true, status: "paused" }), node("boss", "boss", "me", { role: "Manager" })], "Plan it"), who("boss"), "a paused lead: the manager");
 
-  const room = [me, node("lead", "lead", "me", { lead: true }), node("atlas", "atlas", "ben", { lead: true })];
+  const room = [me, ben, node("lead", "lead", "me", { representative: true }), node("helper", "helper"), node("atlas", "atlas", "ben", { representative: true })];
   assert.equal(ask("room", room, "Morning all"), null, "the shared thread: nobody of mine is sure to answer");
-  assert.equal(ask("room", room, "What's left?", true), "lead", "asking my nodes privately: my lead answers");
-  assert.equal(ask("room", room, "@lead summarise"), "lead");
+  assert.deepEqual(ask("room", room, "What's left?", true), who("lead", true), "asking my nodes privately: my lead answers in My crew");
+  assert.deepEqual(ask("room", room, "@helper what's left?", true), who("helper", true));
+  assert.equal(ask("room", [me, ben, node("helper", "helper")], "What's left?", true), null, "no lead of mine: nobody");
+  assert.deepEqual(ask("room", room, "@lead summarise"), who("lead"), "my lead answers in the Room");
+  assert.deepEqual(ask("room", room, "@helper summarise"), who("helper", true), "another node of mine answers me in My crew");
   assert.equal(ask("room", room, "@atlas can you check?"), null, "someone else's node");
+  assert.equal(ask("room", room, "@leads status"), null, "status cards, built by code");
   assert.equal(ask("task", room, "Hi"), null);
 });

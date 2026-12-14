@@ -31,6 +31,8 @@ export const STREAM_CHECK_EVENT = "node:stream-check";
 export const STREAM_DOWN_NOTICE_MS = 4000;
 
 let downSince: number | null = null;
+/** The stream closed because this browser is signed out: the page says so instead of "Reconnecting…". */
+let out = false;
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const listener of listeners) listener();
@@ -38,10 +40,17 @@ const tell = () => {
 
 export const streamHealth = {
   up() {
-    if (downSince === null) return;
+    if (downSince === null && !out) return;
     downSince = null;
+    out = false;
     tell();
   },
+  signedOut() {
+    if (out) return;
+    out = true;
+    tell();
+  },
+  isSignedOut: () => out,
   down(now = Date.now()) {
     if (downSince !== null) return;
     downSince = now;
@@ -53,6 +62,15 @@ export const streamHealth = {
   },
   since: () => downSince,
 };
+
+/** Whether the stream stopped because this browser is signed out. */
+export function useStreamSignedOut(): boolean {
+  return useSyncExternalStore(
+    (listener) => (listeners.add(listener), () => void listeners.delete(listener)),
+    () => out,
+    () => false,
+  );
+}
 
 /** True while the stream has been down for longer than `STREAM_DOWN_NOTICE_MS`. */
 export function useStreamDown(): boolean {

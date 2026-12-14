@@ -58,7 +58,8 @@ function setExpecting(roomId: string, next: Expecting | null, wait = EXPECT_MS) 
   if (next) {
     expecting.set(roomId, next);
     const ends = setTimeout(() => {
-      if (expecting.get(roomId) !== next) return;
+      // The same message's wait (`sent` adds its id to a copy), not a newer one's.
+      if (expecting.get(roomId)?.clientId !== next.clientId) return;
       expiry.delete(roomId);
       expecting.delete(roomId);
       notifyRoom(roomId);
@@ -69,11 +70,15 @@ function setExpecting(roomId: string, next: Expecting | null, wait = EXPECT_MS) 
   notifyRoom(roomId);
 }
 
-/** The node started (or posted) in this room: the wait ends, unless it was already working when the message went (see `Expecting`). */
-function started(roomId: string, nodeId: string | null, always: boolean) {
+/**
+ * The node waited for started or posted here (`nodeId`; null: Ensemble's own line about the room): the wait
+ * ends, unless it was already working when the message went and this is not the answer (see `Expecting`).
+ * Another node (someone else's, or another of mine) never ends it.
+ */
+function started(roomId: string, nodeId: string | null, answers: boolean) {
   const current = expecting.get(roomId);
-  if (!current) return;
-  if (always || !current.busyAtSend || (nodeId !== null && nodeId !== current.nodeId)) setExpecting(roomId, null);
+  if (!current || (nodeId !== null && nodeId !== current.nodeId)) return;
+  if (answers || !current.busyAtSend) setExpecting(roomId, null);
 }
 
 const pendingText = new Map<string, string>();
@@ -152,7 +157,7 @@ const placed = (isPrivate: boolean | undefined) => (typeof isPrivate === "boolea
 export const live = {
   /** Thinking, waiting for its owner's answer on a card (`waiting`), or done. */
   status(roomId: string, nodeId: string, thinking: boolean, isPrivate?: boolean, waiting?: { cardId: string | null } | null) {
-    if (thinking || waiting) started(roomId, null, true);
+    if (thinking || waiting) started(roomId, nodeId, true);
     else {
       // The turn that was working when the message went ended: the next one, for that message, starts within moments.
       const current = expecting.get(roomId);
@@ -228,7 +233,8 @@ export const live = {
     if (message.authorKind === "human") return;
     const current = expecting.get(message.roomId);
     if (!current) return;
-    started(message.roomId, message.authorNodeId, message.authorKind !== "node" || (current.messageId !== null && message.rootMessageId === current.messageId));
+    if (message.authorKind !== "node") return started(message.roomId, null, true);
+    started(message.roomId, message.authorNodeId, current.messageId !== null && message.rootMessageId === current.messageId);
   },
   /** Applies everything buffered now (tests, and before a reader that cannot wait a frame). */
   flush() {
@@ -262,11 +268,16 @@ export function expectSnapshot(roomId: string): Expecting | null {
  * missed it): a node's or Ensemble's message after the one sent, unless the node was busy when it went
  * and the message does not answer it.
  */
-export function answeredIn(wait: Expecting, messages: ReadonlyArray<{ id: string; seq: number; authorKind: string; rootMessageId: string | null; sending?: boolean }>): boolean {
+export function answeredIn(wait: Expecting, messages: ReadonlyArray<{ id: string; seq: number; authorKind: string; authorNodeId: string | null; rootMessageId: string | null; sending?: boolean }>): boolean {
   if (!wait.messageId) return false;
   const sent = messages.find((row) => row.id === wait.messageId);
   if (!sent) return false;
-  return messages.some((row) => row.seq > sent.seq && !row.sending && row.authorKind !== "human" && (row.authorKind !== "node" || !wait.busyAtSend || row.rootMessageId === wait.messageId));
+  return messages.some(
+    (row) =>
+      row.seq > sent.seq &&
+      !row.sending &&
+      (row.authorKind === "system" || (row.authorKind === "node" && row.authorNodeId === wait.nodeId && (!wait.busyAtSend || row.rootMessageId === wait.messageId))),
+  );
 }
 
 /** The rows for one room, the same array until that room changes. */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { answeredIn, busySnapshot, expectSnapshot, live, roomSnapshot, subscribeBusy, subscribeRoom } from "./live";
+import test, { mock } from "node:test";
+import { answeredIn, busySnapshot, EXPECT_MS, expectSnapshot, live, roomSnapshot, subscribeBusy, subscribeRoom } from "./live";
 
 test("reply text is applied once per frame, and only its own room hears about it", () => {
   live.reset();
@@ -154,13 +154,14 @@ test("sent while its node was working: its earlier answer does not end the wait,
 
 test("a reply read again with the room ends the wait", () => {
   const wait = { nodeId: "n1", clientId: "c1", private: false, since: 0, busyAtSend: false, messageId: "m2" };
-  const mine = { id: "m2", seq: 2, authorKind: "human", rootMessageId: null };
+  const mine = { id: "m2", seq: 2, authorKind: "human", authorNodeId: null, rootMessageId: null };
   assert.equal(answeredIn(wait, [mine]), false);
-  assert.equal(answeredIn({ ...wait, messageId: null }, [mine, { id: "m3", seq: 3, authorKind: "node", rootMessageId: "m2" }]), false, "not before the message is in");
-  assert.equal(answeredIn(wait, [{ id: "m1", seq: 1, authorKind: "node", rootMessageId: null }, mine]), false, "an earlier message is not the reply");
-  assert.equal(answeredIn(wait, [mine, { id: "m3", seq: 3, authorKind: "node", rootMessageId: null }]), true);
-  assert.equal(answeredIn({ ...wait, busyAtSend: true }, [mine, { id: "m3", seq: 3, authorKind: "node", rootMessageId: "m1" }]), false, "busy at send: only its own answer");
-  assert.equal(answeredIn({ ...wait, busyAtSend: true }, [mine, { id: "m3", seq: 3, authorKind: "system", rootMessageId: null }]), true);
+  assert.equal(answeredIn({ ...wait, messageId: null }, [mine, { id: "m3", seq: 3, authorKind: "node", authorNodeId: "n1", rootMessageId: "m2" }]), false, "not before the message is in");
+  assert.equal(answeredIn(wait, [{ id: "m1", seq: 1, authorKind: "node", authorNodeId: "n1", rootMessageId: null }, mine]), false, "an earlier message is not the reply");
+  assert.equal(answeredIn(wait, [mine, { id: "m3", seq: 3, authorKind: "node", authorNodeId: "n1", rootMessageId: null }]), true);
+  assert.equal(answeredIn(wait, [mine, { id: "m3", seq: 3, authorKind: "node", authorNodeId: "someone-elses", rootMessageId: null }]), false, "another node's message is not the reply");
+  assert.equal(answeredIn({ ...wait, busyAtSend: true }, [mine, { id: "m3", seq: 3, authorKind: "node", authorNodeId: "n1", rootMessageId: "m1" }]), false, "busy at send: only its own answer");
+  assert.equal(answeredIn({ ...wait, busyAtSend: true }, [mine, { id: "m3", seq: 3, authorKind: "system", authorNodeId: null, rootMessageId: null }]), true);
 });
 
 test("the statuses a new stream sends replace what this window still shows", () => {
@@ -175,4 +176,34 @@ test("the statuses a new stream sends replace what this window still shows", () 
   assert.deepEqual(roomSnapshot("b"), [], "a node that went quiet meanwhile stops");
   assert.deepEqual(roomSnapshot("c")[0]!.waiting, { cardId: "card" });
   assert.deepEqual([...busySnapshot()], ["n1"]);
+});
+
+test("another node's work never ends the wait for mine", () => {
+  live.reset();
+  live.expect("room", { nodeId: "mine", clientId: "c1", private: true });
+  live.status("room", "bens-lead", true);
+  live.delta("room", "bens-lead", "Hi");
+  live.arrived({ roomId: "room", authorKind: "node", authorNodeId: "bens-lead", rootMessageId: null });
+  assert.equal(expectSnapshot("room")?.nodeId, "mine", "someone else's node working or posting leaves it");
+  live.status("room", "mine", true);
+  assert.equal(expectSnapshot("room"), null);
+});
+
+test("with no sign at all, the wait ends after its limit, even once the message is in", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    live.reset();
+    live.expect("dm", { nodeId: "n1", clientId: "c1", private: false });
+    live.sent("dm", "c1", "m1");
+    mock.timers.tick(EXPECT_MS - 1);
+    assert.ok(expectSnapshot("dm"), "still waiting just before the limit");
+    mock.timers.tick(1);
+    assert.equal(expectSnapshot("dm"), null, "the limit ends it");
+    live.expect("dm", { nodeId: "n1", clientId: "c2", private: false });
+    live.expect("dm", { nodeId: "n1", clientId: "c3", private: false });
+    mock.timers.tick(EXPECT_MS);
+    assert.equal(expectSnapshot("dm"), null);
+  } finally {
+    mock.timers.reset();
+  }
 });

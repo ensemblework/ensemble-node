@@ -59,22 +59,32 @@ try {
       await context.addInitScript(() => {
         window.__nodeEvents = [];
         window.__opened = 0;
+        // Like the API's stream: connecting, then open, with a ping every 20 s.
         window.EventSource = class extends EventTarget {
-          constructor() { super(); window.__nodeEvents.push(this); window.__opened += 1; setTimeout(() => this.onopen?.(new Event("open")), 0); }
-          close() { window.__nodeEvents = window.__nodeEvents.filter((item) => item !== this); }
+          constructor() {
+            super();
+            this.readyState = 0;
+            window.__nodeEvents.push(this);
+            window.__opened += 1;
+            setTimeout(() => { if (this.readyState === 0) { this.readyState = 1; this.onopen?.(new Event("open")); } }, 0);
+            this.pinger = setInterval(() => this.dispatchEvent(new MessageEvent("ping", { data: "{}" })), 20_000);
+          }
+          close() { this.readyState = 2; clearInterval(this.pinger); window.__nodeEvents = window.__nodeEvents.filter((item) => item !== this); }
         };
       });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       const sends = [];
+      const order = [];
+      let signedIn = true;
       await page.route("**/api/**", async (route) => {
         const request = route.request();
         const path = new URL(request.url()).pathname;
         const json = (data, status = 200) => route.fulfill({ status, json: data, headers: cors });
         if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, PATCH, DELETE", "access-control-allow-headers": "content-type, accept" } });
         if (path === "/api/auth/places" || path === "/api/auth/places/continue") return json({ allowed: true, places: [] });
-        if (path === "/api/auth/me") return json({ user: state.boot.me });
+        if (path === "/api/auth/me") return signedIn ? json({ user: state.boot.me }) : json({ error: "Sign in first." }, 401);
         if (path === "/api/node/bootstrap") return json(state.boot);
         if (path === "/api/node/activity") return json({ approvals: [], runs: [], turns: [], computers: [], credits: null });
         if (path === "/api/decisions") return json({ decisions: [] });
@@ -89,7 +99,7 @@ try {
         if (path === "/api/node/routines") return json({ routines: [] });
         if (path.endsWith("/memory")) return json({ memories: [] });
         if (/^\/api\/node\/rooms\/[^/]+\/(requests)$/.test(path)) return json({ requests: [] });
-        if (/^\/api\/node\/rooms\/[^/]+\/stop$/.test(path)) return json({ stopped: 1 });
+        if (/^\/api\/node\/rooms\/[^/]+\/stop$/.test(path)) return (order.push("stop"), json({ stopped: 1 }));
         const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
         if (read) return json({});
         const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
@@ -103,6 +113,7 @@ try {
           const row = state.boot.rooms.find((room) => room.id === id);
           const sent = { ...state.message(id, ++row.lastSeq, body.body, true), private: body.private, clientId: body.clientId };
           state.messages[id].push(sent); row.last = sent; row.lastMessageAt = sent.createdAt;
+          order.push("stored");
           return json({ message: sent }, 201);
         }
         return json({ error: `Unmocked API: ${path}` }, 404);
@@ -174,16 +185,21 @@ try {
       await posted;
       const row = state.boot.rooms.find((room) => room.id === "dm");
       state.messages.dm.push(state.message("dm", ++row.lastSeq, "Nothing else for now."));
-      await page.evaluate(() => window.dispatchEvent(new CustomEvent("node:stream-check", { detail: { force: true } })));
+      // Once, the page finds it by itself (it reads the room again 12 s after sending); elsewhere a reopened stream catches up.
+      if (width === widths[0] && scheme === "dark") await timeline.getByText("Nothing else for now.").waitFor({ timeout: 16_000 });
+      else await page.evaluate(() => window.dispatchEvent(new CustomEvent("node:stream-check", { detail: { force: true } })));
       await timeline.getByText("Nothing else for now.").waitFor();
       await gone();
 
-      // Stop while it waits: the work stops and the row goes.
+      // Stop while it waits: the work stops and the row goes. Pressed while the message is still on its way, the stop
+      // waits for it to be stored (a stop before that finds nothing running and the node would go on).
       await box.fill("Start the audit");
+      order.length = 0;
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await working.waitFor();
       await page.getByRole("button", { name: "Stop", exact: true }).first().click();
       await gone();
+      assert.deepEqual(order, ["stored", "stop"], "the stop goes once the message is stored");
 
       // A crew: its lead shows working; naming another node shows that one.
       await page.goto(`${WEB}/r/crew`);
@@ -237,6 +253,12 @@ try {
       await working.waitFor();
       await emit("node.statuses", { statuses: [] });
       await gone();
+      // Signed out meanwhile: the page says so and stops trying, instead of reconnecting for ever.
+      signedIn = false;
+      await page.evaluate(() => { const source = window.__nodeEvents.at(-1); source.readyState = 2; source.onerror?.(new Event("error")); });
+      await page.getByText("You're signed out, so new replies can't arrive.").waitFor();
+      await shot("signed-out");
+      signedIn = true;
 
       assert.equal(await page.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth + 2), true, `${width}px fits`);
       assert.deepEqual(errors, [], "no page errors");

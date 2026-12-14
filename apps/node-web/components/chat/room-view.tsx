@@ -11,7 +11,7 @@ import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, u
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
 import { answeredIn, live as liveState, useBusyNodes, useExpecting, useLiveRoom, type LiveRow } from "@/lib/live";
-import { STREAM_CHECK_EVENT, useStreamDown } from "@/lib/stream";
+import { STREAM_CHECK_EVENT, useStreamDown, useStreamSignedOut } from "@/lib/stream";
 import { roomWork, workCounts } from "@/lib/work-tree";
 import { cardRunSettings, engineName } from "@/lib/work-log";
 import { isWorkCard, missionView } from "@/lib/plan";
@@ -51,7 +51,8 @@ import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useConversationShown, useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
-import { pageSeen, useHostVisible } from "@/lib/embed-client";
+import { embeddedNow, pageSeen, reportSignedOut, useHostVisible } from "@/lib/embed-client";
+import { loginPath } from "@/lib/next-path";
 import { conversationInView } from "@/lib/room-presence";
 import { useRoomPresence } from "@/lib/use-room-presence";
 import { usePlaceAccess } from "../active-place-gate";
@@ -120,6 +121,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   // The reply I wait for here (lib/live.ts `expect`): its node shows working from the moment I send.
   const expecting = useExpecting(roomId);
   const streamDown = useStreamDown();
+  const streamSignedOut = useStreamSignedOut();
   const [panel, setPanel] = useState<null | "settings" | "pins" | "trust" | "request">(null);
   // A room with other people has two tabs: the shared Room and my own My crew (rooms v2).
   const isPeople = Boolean(room && isPeopleRoom(room));
@@ -239,8 +241,16 @@ export function RoomView({ roomId }: { roomId: string }) {
       ...looseThreads(threads, new Set(under.keys()), room).map((thread) => ({ thread, messageId: null })),
     ];
   }, [attached, threads, room]);
+  // Stop pressed while the message is still on its way would find nothing running (it is not stored yet):
+  // it waits for the send to land, then stops.
+  const sendPending = send.isPending;
+  const stopAfterSend = useRef(false);
   const stopRoom = useCallback(async () => {
     setStopping(true);
+    if (sendPending) {
+      stopAfterSend.current = true;
+      return;
+    }
     try {
       const result = await api<{ stopped?: number } | undefined>(`/api/node/rooms/${roomId}/stop`, { body: {} });
       liveState.unexpect(roomId);
@@ -250,7 +260,12 @@ export function RoomView({ roomId }: { roomId: string }) {
     } finally {
       setStopping(false);
     }
-  }, [roomId]);
+  }, [roomId, sendPending]);
+  useEffect(() => {
+    if (sendPending || !stopAfterSend.current) return;
+    stopAfterSend.current = false;
+    void stopRoom();
+  }, [sendPending, stopRoom]);
   // Paging counts every message loaded, the ones shown inside plan cards too.
   const lastSeq = all.reduce((max, row) => (row.sending || row.id.startsWith("local-") ? max : Math.max(max, row.seq)), 0);
   const firstReal = all.find((row) => !row.id.startsWith("local-"));
@@ -971,7 +986,14 @@ export function RoomView({ roomId }: { roomId: string }) {
       <div className="relative">
       <QuietAsks messages={whole} nodes={nodes} />
       <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
-      {streamDown ? (
+      {streamSignedOut ? (
+        <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
+          <span className="min-w-0 flex-1">You&apos;re signed out, so new replies can&apos;t arrive.</span>
+          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-ink hover:bg-raised" onClick={() => (embeddedNow() ? reportSignedOut() : window.location.assign(loginPath(`${window.location.pathname}${window.location.search}`)))}>
+            Sign in
+          </button>
+        </div>
+      ) : streamDown ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
           <Spinner size={12} />
           <span className="min-w-0 flex-1">Connection lost. Reconnecting…</span>

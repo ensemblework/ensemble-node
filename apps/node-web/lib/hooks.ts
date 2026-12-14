@@ -7,6 +7,7 @@ import { keepOlder, matchesAuthor, optimisticMessage, reactionsOf, sendBody, tog
 import { openCardIds, type LocalAnswer } from "./checkpoints";
 import { expectSnapshot, live, type LiveCall } from "./live";
 import { retryDelay, STREAM_CHECK_EVENT, streamHealth, streamStale } from "./stream";
+import { HOST_SHOWN_EVENT } from "./embed-client";
 import { waitingLoginCard } from "./login";
 import type { OwnerSettings } from "./owner-settings";
 import { refsOf } from "./entity-text";
@@ -253,7 +254,7 @@ export function useSend(roomId: string) {
       const boot = client.getQueryData<Bootstrap>(keys.bootstrap);
       putMessage(client, optimisticMessage(roomId, boot?.me.id ?? "", input));
       // The node that should answer shows working at once, not when the stream first says so.
-      if (input.expect) live.expect(roomId, { nodeId: input.expect, clientId: input.clientId, private: input.private });
+      if (input.expect) live.expect(roomId, { nodeId: input.expect.nodeId, clientId: input.clientId, private: input.expect.private });
     },
     onSuccess: (message, input) => {
       putMessage(client, message);
@@ -1201,8 +1202,9 @@ export function useNodeEvents(enabled: boolean) {
     let attempt = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
     let ended = false;
+    let signedOut = false;
     const open = () => {
-      if (ended) return;
+      if (ended || signedOut) return;
       if (retry) clearTimeout(retry);
       retry = null;
       source?.close();
@@ -1231,9 +1233,22 @@ export function useNodeEvents(enabled: boolean) {
       };
       next.onerror = () => {
         if (!current()) return;
+        // Events may have been missed (even before a first open: a 502 on load during a deploy): the next open catches up.
+        opened = true;
         streamHealth.down();
         // Closed for good (an error answer): this page opens it again; otherwise the browser is already trying.
         if (next.readyState === 2 && !retry) {
+          // Signed out: say so once, and stop trying. Another window holding Node's place is the place gate's to say.
+          void api("/api/auth/me").then(
+            () => undefined,
+            (error: unknown) => {
+              if (!current() || !(error instanceof ApiError) || error.status !== 401) return;
+              if (retry) clearTimeout(retry);
+              retry = null;
+              signedOut = true;
+              streamHealth.signedOut();
+            },
+          );
           retry = setTimeout(open, retryDelay(attempt));
           attempt += 1;
         }
@@ -1241,13 +1256,13 @@ export function useNodeEvents(enabled: boolean) {
     };
     const check = (resumed: boolean, force = false) => {
       if (ended || !source) return;
-      // Someone asked to try now ("Try now" while it reconnects).
+      // Someone asked to try now ("Try now" while it reconnects, or after signing in again).
       if (force) {
+        signedOut = false;
         open();
         return;
       }
-      // A test's stand-in for EventSource has no readyState: it never closes or goes quiet.
-      if (typeof source.readyState !== "number") return;
+      if (signedOut) return;
       if (source.readyState === 2) {
         if (resumed || !retry) open();
         return;
@@ -1263,6 +1278,8 @@ export function useNodeEvents(enabled: boolean) {
       if (document.visibilityState === "visible") check(true);
     };
     document.addEventListener("visibilitychange", shown);
+    // Ensemble's Nodes tab was shown again (Node inside Ensemble: lib/embed-client.ts).
+    window.addEventListener(HOST_SHOWN_EVENT, resumed);
     window.addEventListener("online", resumed);
     window.addEventListener("pageshow", resumed);
     window.addEventListener(STREAM_CHECK_EVENT, resumed);
@@ -1273,6 +1290,7 @@ export function useNodeEvents(enabled: boolean) {
       if (retry) clearTimeout(retry);
       clearInterval(watchdog);
       document.removeEventListener("visibilitychange", shown);
+      window.removeEventListener(HOST_SHOWN_EVENT, resumed);
       window.removeEventListener("online", resumed);
       window.removeEventListener("pageshow", resumed);
       window.removeEventListener(STREAM_CHECK_EVENT, resumed);

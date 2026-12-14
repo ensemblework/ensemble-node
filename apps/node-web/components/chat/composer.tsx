@@ -307,7 +307,8 @@ export function Composer({
               return;
             }
             if (format.onKeyDown(event)) return;
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            // A fine pointer sends with Enter; on a touch screen Return adds a line and the button sends (spec §7).
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !(typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches && !event.ctrlKey && !event.metaKey)) {
               event.preventDefault();
               send();
             }
@@ -321,7 +322,7 @@ export function Composer({
           {format.inList ? <span className="hidden self-center whitespace-nowrap text-[11px] text-faint lg:inline" aria-live="polite">Enter for the next item · Ctrl/⌘+Enter to send</span> : null}
           {busy && !value.trim() && !attachments.items.length ? (
             <button type="button" onClick={onStop} className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-bg transition-transform duration-150 ease-out active:scale-[.96]" aria-label="Stop">
-              <Square size={14} fill="currentColor" />
+              <Square size={12} fill="currentColor" />
             </button>
           ) : (
             <button

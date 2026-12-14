@@ -440,3 +440,10 @@ input, textarea { caret-color: rgb(var(--accent)); }
     transition: opacity 0.2s ease;
   }
 }
+
+/* The activity line's words (chat spec §4.3, MausBot's shimmer): an ink copy sweeps across them every 2 s. */
+.shimmer-text { position: relative; }
+.shimmer-text::after { content: attr(data-text); position: absolute; inset: 0; overflow: hidden; white-space: nowrap; color: rgb(var(--ink)); pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 50%, transparent 70%); mask-image: linear-gradient(90deg, transparent 30%, #000 50%, transparent 70%); -webkit-mask-size: 300% 100%; mask-size: 300% 100%; animation: shimmer-sweep 2s linear infinite; }
+@keyframes shimmer-sweep { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer-text::after { display: none; } }
+:root[data-motion="off"] .shimmer-text::after { display: none; }

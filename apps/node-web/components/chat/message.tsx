@@ -1,8 +1,8 @@
 "use client";
 
-import { Activity, AlertTriangle, Check, ChevronDown, Copy, CornerUpLeft, Handshake, Lock, MessageSquareShare, Paperclip, Pin, PinOff, Reply, Send, SmilePlus, SquareCheckBig, Trash2, Wrench, X } from "lucide-react";
+import { Check, CircleAlert, Clock3, CornerUpLeft, Ellipsis, Handshake, ListTree, Lock, MessageSquareShare, Paperclip, Pin, PinOff, RefreshCw, Reply, Send, SmilePlus, SquareCheckBig, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { canDelete, canPin, canReact, isDeleted, messagePreview, reactionRows, reactionsOf } from "@/lib/chat";
+import { canDelete, canPin, canReact, isDeleted, messagePreview, reactionRows, reactionsOf, wideReply } from "@/lib/chat";
 import { ENSEMBLE_APP, ENSEMBLE_LINKS } from "@/lib/config";
 import { useDeleteMessage, usePin, useReact } from "@/lib/hooks";
 import { clock, TOOL_LABEL } from "@/lib/text";
@@ -14,17 +14,16 @@ import { toast, toastError } from "@/lib/toast";
 import { messageTurn } from "@/lib/trace";
 import type { Member, Message, MessageFile, NodePublic, PeerRequest, ReplyTo, RoomKind, ToolChip } from "@/lib/types";
 import { messageTask } from "@/lib/work";
-import { toolChipSummary } from "@/lib/work-log";
-import { nodeTint, PersonAvatar } from "../node-avatar";
-import { NodeCompanion } from "../node-companion";
-import { ToolIcon } from "../tool-icon";
+import { NodeGlyph, nodeTint, PersonAvatar } from "../node-avatar";
 import { External, LinkMark } from "../ui";
 import { useOpensInHub } from "@/lib/embed-client";
 import { EvidenceGallery } from "./evidence";
 import { MessageFiles } from "./file-chips";
 import { ApprovalCard } from "./approval-card";
 import { HelperThreadChip } from "./helper-thread";
+import { CopyButton } from "./code-block";
 import { RichText } from "./rich-text";
+import { StepsRow } from "./steps-row";
 import { RunCard } from "./run-card";
 import { PlanCard } from "./plan-card";
 import { WorkReceipt } from "./receipt";
@@ -93,36 +92,13 @@ export type MessageContext = {
   onAsk?: (messageId: string) => void;
   /** The question the strip names. */
   askOpen?: string | null;
+  /** A message of mine sent while its node was working: that node's name, until its next turn starts (spec §4.5). */
+  readsNext?: (message: Message) => string | null;
+  /** A turn that failed: send my message before it again (spec §4.2). */
+  onRetryAfter?: (message: Message) => void;
 };
 
 const appLink = (href: string | null | undefined) => (href ? (href.startsWith("http") ? href : `${ENSEMBLE_APP}${href}`) : null);
-
-function ToolRow({ tool }: { tool: ToolChip }) {
-  const link = appLink(tool.href);
-  const inHub = useOpensInHub(link);
-  const failed = tool.state === "failed";
-  // Receipts name records by title; an older one may still carry an id beside its title.
-  const summary = tool.summary ? formatEntityText(tool.summary, tool.refs, { plain: true }) : null;
-  const content = (
-    <>
-      {failed ? <X size={12} className="shrink-0 text-danger" aria-label="Failed" role="img" /> : null}
-      <ToolIcon name={tool.name} size={14} />
-      <span className="shrink-0 font-medium">{TOOL_LABEL(tool.name)}</span>
-      {summary ? <span className="min-w-0 truncate text-muted">· {summary}</span> : null}
-      {link ? <LinkMark inHub={inHub} size={11} className="text-muted" /> : null}
-    </>
-  );
-  const style = `inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md px-2 py-0.5 text-xs transition-colors duration-100 ${failed ? "bg-danger/10" : "bg-ink/[.05]"}`;
-  return link ? (
-    <External href={link} className={`${style} hover:bg-ink/10`} title={summary ?? undefined}>
-      {content}
-    </External>
-  ) : (
-    <span className={style} title={summary ?? undefined}>
-      {content}
-    </span>
-  );
-}
 
 /** The Ensemble task a node's message is about (one assigned to it), opening in Ensemble. */
 function TaskChip({ message, ctx }: { message: Message; ctx: MessageContext }) {
@@ -159,45 +135,35 @@ function MessagedLine({ tool, handles }: { tool: ToolChip; handles: ReadonlySet<
   return link ? <External href={link} className={`${style} hover:text-ink`}>{body}</External> : <span className={style} data-messaged>{body}</span>;
 }
 
-function ToolChips({ tools: every, handles }: { tools: ToolChip[]; handles: ReadonlySet<string> }) {
-  const [open, setOpen] = useState(false);
-  if (!every?.length) return null;
-  const messaged = every.filter((tool) => MESSAGING.has(tool.name));
-  const tools = every.filter((tool) => !MESSAGING.has(tool.name));
-  const lines = messaged.map((tool) => <MessagedLine key={tool.id} tool={tool} handles={handles} />);
-  if (!tools.length) return <div className="flex flex-col items-start">{lines}</div>;
-  if (tools.length === 1) {
-    return (
-      <div className="mt-1.5 flex flex-col items-start gap-0.5">
-        {lines}
-        <ToolRow tool={tools[0]!} />
-      </div>
-    );
-  }
-  const summary = toolChipSummary(tools);
+/** A reply's tool calls: the messages it sent elsewhere as quiet lines, the rest as its folded steps row (spec §4.4). */
+function Messaged({ tools, handles }: { tools: ToolChip[]; handles: ReadonlySet<string> }) {
+  const messaged = tools.filter((tool) => MESSAGING.has(tool.name));
+  if (!messaged.length) return null;
+  return <div className="flex flex-col items-start">{messaged.map((tool) => <MessagedLine key={tool.id} tool={tool} handles={handles} />)}</div>;
+}
+
+function ReplySteps({ tools }: { tools: ToolChip[] }) {
+  const steps = tools.filter((tool) => !MESSAGING.has(tool.name));
+  return steps.length ? <StepsRow steps={steps} appOrigin={ENSEMBLE_APP} /> : null;
+}
+
+/** Who wrote a message in a crew or a room (spec §4.1): a 16 px face, the name in its colour, the time; DMs have none. */
+export function NameLine({ node, name, person, asker, owner, time, pinned, onlyYou }: { node?: NodePublic; name: string; person?: boolean; asker?: boolean; owner?: string | null; time?: string; pinned?: boolean; onlyYou?: boolean }) {
   return (
-    <div className="mt-1.5 flex flex-col items-start">
-      {lines}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md px-1 text-xs text-faint transition-colors duration-100 hover:text-ink"
-      >
-        <Wrench size={12} className="shrink-0" aria-hidden />
-        <span className="shrink-0 font-medium text-muted">{summary.label}</span>
-        {summary.names ? <span className="min-w-0 truncate">· {summary.names}</span> : null}
-        {summary.failed ? <span className="shrink-0 text-danger">· {summary.failed} failed</span> : null}
-        <ChevronDown size={12} className={`shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      {open ? (
-        <ul className="mt-1 flex flex-col items-start gap-1" aria-label="Tools used">
-          {tools.map((tool) => (
-            <li key={tool.id} className="flex max-w-full">
-              <ToolRow tool={tool} />
-            </li>
-          ))}
-        </ul>
+    <div className="mb-1 flex flex-wrap items-center gap-x-1.5 px-1 text-[12.5px] leading-4">
+      {node ? <NodeGlyph avatar={node.avatar} size={16} /> : asker ? <Handshake size={14} className="text-muted" aria-hidden /> : person ? <PersonAvatar name={name} size={16} /> : null}
+      <span className={`font-medium ${node ? "node-ink" : "text-muted"}`}>{name}</span>
+      {owner ? <span className="text-faint">· {owner}&apos;s node</span> : null}
+      {time ? <span className="text-[11px] tabular-nums text-faint">{clock(time)}</span> : null}
+      {pinned ? (
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+          <Pin size={10} /> pinned
+        </span>
+      ) : null}
+      {onlyYou ? (
+        <span className="inline-flex items-center gap-1 text-[11px] text-private">
+          <Lock size={10} /> only you
+        </span>
       ) : null}
     </div>
   );
@@ -271,18 +237,20 @@ function ActionButton({ label, onClick, children, tone }: { label: string; onCli
   );
 }
 
-/** Reply, react, copy, share to room, pin and delete: on hover or focus on a computer, after a long press on a phone. */
+/** Reply, Copy and ⋯ (react, share to room, pin, show steps, delete; spec §4.6): on hover or focus on a computer, after a long press on a phone. */
 function MessageActions({ message, ctx, mine, open, setOpen, place }: { message: Message; ctx: MessageContext; mine: boolean; open: boolean; setOpen: (open: boolean) => void; place: "left" | "right" | "card" }) {
   const react = useReact();
   const pin = usePin(ctx.roomId);
   const remove = useDeleteMessage();
   const [emoji, setEmoji] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [more, setMore] = useState(false);
   const pinned = ctx.pinned.has(message.id);
   const shareable = Boolean(ctx.onShare) && canShare(message, ctx.meId) && !ctx.sharedCopyOf?.(message.id);
   const close = () => {
     setEmoji(false);
     setSharing(false);
+    setMore(false);
     setOpen(false);
   };
   const turnId = ctx.onTrace ? messageTurn(message, ctx.meId, (id) => ctx.nodes.get(id)?.ownerId) : null;
@@ -297,9 +265,9 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
   return (
     <div
       // Beside the bubble where there is room (GrokBot), on its top corner otherwise (globals.css `.msg-actions`).
-      className={`msg-actions z-20 flex items-center gap-px rounded-lg bg-panel p-0.5 shadow-float transition-opacity duration-150 ${open || emoji || sharing ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}
+      className={`msg-actions z-20 flex items-center gap-px rounded-lg bg-panel p-0.5 shadow-float transition-opacity duration-150 ${open || emoji || sharing || more ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}
       data-place={place}
-      data-wide={emoji || sharing || undefined}
+      data-wide={emoji || sharing || more || undefined}
       role="toolbar"
       aria-label="Message actions"
     >
@@ -330,36 +298,27 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
             {value}
           </button>
         ))
-      ) : (
+      ) : more ? (
+        // The rest, behind ⋯ (spec §4.6): react, share to room, pin, show steps, delete.
         <>
           {reactable ? (
-            <>
-              <ActionButton label="Add a reaction" onClick={() => setEmoji(true)}>
-                <SmilePlus size={15} />
-              </ActionButton>
-              <ActionButton label="Reply" onClick={() => (ctx.onReply(message), close())}>
-                <Reply size={15} />
-              </ActionButton>
-              {message.body ? (
-                <ActionButton label="Copy text" onClick={() => void navigator.clipboard.writeText(readableBody(message)).then(() => toast("Copied.", "ok"), toastError).finally(close)}>
-                  <Copy size={14} />
-                </ActionButton>
-              ) : null}
-              {shareable ? (
-                <ActionButton label="Share to room" onClick={() => setSharing(true)}>
-                  <MessageSquareShare size={14} />
-                </ActionButton>
-              ) : null}
-              {pinned || canPin(message) ? (
-                <ActionButton label={pinned ? "Unpin" : "Pin for everyone here"} onClick={() => (pin.mutate({ messageId: message.id, pinned: !pinned }, { onSuccess: () => toast(pinned ? "Unpinned." : "Pinned.", "ok") }), close())}>
-                  {pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                </ActionButton>
-              ) : null}
-            </>
+            <ActionButton label="Add a reaction" onClick={() => setEmoji(true)}>
+              <SmilePlus size={15} />
+            </ActionButton>
+          ) : null}
+          {reactable && shareable ? (
+            <ActionButton label="Share to room" onClick={() => setSharing(true)}>
+              <MessageSquareShare size={14} />
+            </ActionButton>
+          ) : null}
+          {reactable && (pinned || canPin(message)) ? (
+            <ActionButton label={pinned ? "Unpin" : "Pin for everyone here"} onClick={() => (pin.mutate({ messageId: message.id, pinned: !pinned }, { onSuccess: () => toast(pinned ? "Unpinned." : "Pinned.", "ok") }), close())}>
+              {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+            </ActionButton>
           ) : null}
           {turnId ? (
-            <ActionButton label="Trace" onClick={() => (ctx.onTrace?.(turnId), close())}>
-              <Activity size={14} />
+            <ActionButton label="Show steps" onClick={() => (ctx.onTrace?.(turnId), close())}>
+              <ListTree size={14} />
             </ActionButton>
           ) : null}
           {reactable && canDelete(message, ctx.meId) ? (
@@ -375,9 +334,21 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
             </ActionButton>
           ) : null}
         </>
+      ) : (
+        <>
+          {reactable ? (
+            <ActionButton label="Reply" onClick={() => (ctx.onReply(message), close())}>
+              <Reply size={15} />
+            </ActionButton>
+          ) : null}
+          {reactable && message.body ? <CopyButton text={readableBody(message)} label="Copy text" className="hover:!bg-raised" /> : null}
+          <ActionButton label="More actions" onClick={() => setMore(true)}>
+            <Ellipsis size={15} />
+          </ActionButton>
+        </>
       )}
-      {emoji || sharing ? (
-        <ActionButton label={sharing ? "Do not share" : "Close reactions"} onClick={() => (setEmoji(false), setSharing(false))}>
+      {emoji || sharing || more ? (
+        <ActionButton label={sharing ? "Do not share" : emoji ? "Close reactions" : "Fewer actions"} onClick={() => (setEmoji(false), setSharing(false), setMore(false))}>
           <X size={14} />
         </ActionButton>
       ) : null}
@@ -466,8 +437,20 @@ function SharedTo({ message, ctx }: { message: Message; ctx: MessageContext }) {
   );
 }
 
+/** True once `active` has lasted `ms`: "Sending…" shows only when the server is slow to take a message (spec §4.2). */
+function useLate(active: boolean | undefined, ms = 600): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!active) return setLate(false);
+    const timer = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(timer);
+  }, [active, ms]);
+  return Boolean(active) && late;
+}
+
 export function MessageItem({ message, ctx, grouped, tail = true, highlighted, fresh }: { message: Message; ctx: MessageContext; grouped: boolean; tail?: boolean; highlighted?: boolean; fresh?: boolean }) {
   const press = useLongPress();
+  const slow = useLate(message.sending);
   if (message.kind === "status") {
     const type = message.data?.type;
     if (type === "status_cards" || type === "space_offer" || type === "digest" || type === "room_events") {
@@ -492,7 +475,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
     if (message.data?.pageRole) return <PageRoleLine message={message} highlighted={highlighted} />;
     if (message.data?.declineNote === true || message.data?.declined === true) return <DeclinedLine message={message} ctx={ctx} highlighted={highlighted} />;
     return (
-      <div id={`m-${message.id}`} className={`py-2 text-center text-xs text-muted ${highlighted ? "rounded-lg bg-accent/10" : ""}`}>
+      <div id={`m-${message.id}`} className={`py-2 text-center text-[12px] text-faint ${highlighted ? "rounded-lg bg-accent/10" : ""}`}>
         {message.body}
       </div>
     );
@@ -515,6 +498,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
   const joined = (side: "l" | "r") => `${grouped ? `rounded-t${side}-md` : ""} ${tail ? "" : `rounded-b${side}-md`}`;
 
   if (mine && message.kind === "text") {
+    const readsNext = !message.failed ? ctx.readsNext?.(message) : null;
     return (
       <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex justify-end ${grouped ? "mt-0.5" : "mt-5"}`}>
         <div className="flex min-w-0 max-w-[86%] flex-col items-end md:max-w-[72%]">
@@ -524,7 +508,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
           {deleted || message.body ? (
             <div className="relative max-w-full">
               <MessageActions message={message} ctx={ctx} mine open={press.open} setOpen={press.setOpen} place="left" />
-              <div data-message-surface className={`chat-bubble rounded-[18px] px-3.5 py-2 ${joined("r")} ${ring} ${deleted ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : message.private ? "chat-bubble-private" : "chat-bubble-own"}`}>
+              <div data-message-surface className={`chat-bubble rounded-[18px] px-3.5 py-2 ${joined("r")} ${ring} ${message.failed ? "opacity-60" : ""} ${deleted ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : message.private ? "chat-bubble-private" : "chat-bubble-own"}`}>
                 {deleted ? <Deleted /> : <RichText text={message.body} handles={ctx.handles} />}
               </div>
             </div>
@@ -541,34 +525,39 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
             </div>
           ))}
           <Reactions message={message} ctx={ctx} mine />
-          {tail || message.failed || message.sending || pinned || privateLabel ? <div className="mt-1 flex flex-wrap justify-end gap-x-2 px-1 text-[11px] text-faint">
-            {pinned ? (
-              <span className="inline-flex items-center gap-1 text-muted">
-                <Pin size={10} /> pinned
+          {message.failed ? (
+            // Not sent (spec §4.2): the reason on hover, Retry sends it again with the same files, Edit puts it back.
+            <div data-not-sent className="mt-1 flex flex-wrap items-center justify-end gap-x-2 px-1 text-[12px] text-danger" title={message.failed}>
+              <span className="inline-flex items-center gap-1">
+                <CircleAlert size={12} aria-hidden /> Not sent<span className="sr-only">: {message.failed}</span>
               </span>
-            ) : null}
-            {deleted ? null : <SharedTo message={message} ctx={ctx} />}
-            {privateLabel ? (
-              <span className="inline-flex items-center gap-1 text-private">
-                <Lock size={10} /> only you and your nodes
-              </span>
-            ) : null}
-            {message.failed ? (
-              <span className="inline-flex flex-wrap items-center justify-end gap-x-2 text-danger">
-                <span>Not sent: {message.failed}</span>
-                <button type="button" onClick={() => ctx.onRetry(message)} className="font-medium text-ink underline-offset-2 hover:underline" title="Send it again, with the same files">
-                  Retry
-                </button>
-                <button type="button" onClick={() => ctx.onEdit(message)} className="font-medium text-ink underline-offset-2 hover:underline" title="Put it back in the message box">
-                  Edit
-                </button>
-              </span>
-            ) : message.sending ? (
-              "Sending…"
-            ) : (
-              <span className="tabular-nums">{clock(message.createdAt)}</span>
-            )}
-          </div> : null}
+              <button type="button" onClick={() => ctx.onRetry(message)} className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline" title="Send it again, with the same files">
+                <RefreshCw size={12} aria-hidden /> Retry
+              </button>
+              <button type="button" onClick={() => ctx.onEdit(message)} className="font-medium text-ink underline-offset-2 hover:underline" title="Put it back in the message box">
+                Edit
+              </button>
+            </div>
+          ) : readsNext ? (
+            <div className="mt-1 inline-flex items-center gap-1 px-1 text-[11px] text-faint">
+              <Clock3 size={12} aria-hidden /> {readsNext} reads this next
+            </div>
+          ) : tail || slow || pinned || privateLabel ? (
+            <div className="mt-1 flex flex-wrap justify-end gap-x-2 px-1 text-[11px] text-faint">
+              {pinned ? (
+                <span className="inline-flex items-center gap-1 text-muted">
+                  <Pin size={10} /> pinned
+                </span>
+              ) : null}
+              {deleted ? null : <SharedTo message={message} ctx={ctx} />}
+              {privateLabel ? (
+                <span className="inline-flex items-center gap-1 text-private">
+                  <Lock size={10} /> only you and your nodes
+                </span>
+              ) : null}
+              {message.sending ? (slow ? "Sending…" : null) : <span className="tabular-nums">{clock(message.createdAt)}</span>}
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -577,12 +566,16 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
   const authorName = node ? node.name : (asker ?? person?.name ?? (message.authorKind === "system" ? "Ensemble" : "Someone"));
   // Plain words get a bubble; cards (plans, runs, questions, files…) stand on their own.
   const bubbled = !deleted && message.kind === "text" && !["device_code", "live", "digest", "room_result"].includes(message.data.type);
+  const tools: ToolChip[] = Array.isArray(message.data.tools) ? message.data.tools : [];
+  // A DM's header names its node: its rows carry no name line, only the time under a group's last bubble (spec §4.1).
+  const dm = ctx.roomKind === "dm" && Boolean(node);
+  const width = bubbled && !wideReply(message.body) ? "max-w-[86%] md:max-w-[78%]" : "max-w-[94%] md:max-w-[86%]";
   const extras = bubbled ? (
     <>
       {message.authorKind === "node" ? <TaskChip message={message} ctx={ctx} /> : null}
       <EvidenceGallery items={media} messageId={message.id} label="Media" className="mt-1" />
       <MessageFiles message={message} meId={ctx.meId} sender={person?.name} />
-      <ToolChips tools={Array.isArray(message.data.tools) ? message.data.tools : []} handles={ctx.handles} />
+      <Messaged tools={tools} handles={ctx.handles} />
       {(ctx.threadsOf?.(message) ?? []).map((thread) => (
         <HelperThreadChip key={thread.roomId} thread={thread} />
       ))}
@@ -592,40 +585,14 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
   ) : null;
 
   return (
-    <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative flex gap-2.5 ${grouped ? "mt-0.5" : "mt-5"}`} style={node ? nodeTint(node.avatar) : undefined}>
-      <div className="flex w-[42px] shrink-0 items-end">
-        {!tail ? null : node ? (
-          <NodeCompanion node={node} size={42} compact />
-        ) : asker ? (
-          <span className="flex size-[42px] items-center justify-center rounded-full bg-raised text-muted" title={`${asker}'s request`}>
-            <Handshake size={17} aria-hidden />
-          </span>
-        ) : (
-          <PersonAvatar name={person?.name ?? "?"} size={38} />
-        )}
-      </div>
-      <div className={`relative min-w-0 flex-1 ${bubbled ? "max-w-[86%] md:max-w-[78%]" : "max-w-[94%] md:max-w-[86%]"}`}>
-        {grouped ? null : (
-          <div className="mb-1 flex flex-wrap items-baseline gap-x-1.5 px-1 text-[12.5px] leading-4">
-            <span className={`font-medium ${node ? "node-ink" : "text-muted"}`}>{authorName}</span>
-            {ownerName ? <span className="text-faint">· {ownerName}&apos;s node</span> : null}
-            <span className="text-[11px] tabular-nums text-faint">{clock(message.createdAt)}</span>
-            {pinned ? (
-              <span className="inline-flex items-center gap-1 self-center text-[11px] text-muted">
-                <Pin size={10} /> pinned
-              </span>
-            ) : null}
-            {privateLabel && message.kind === "text" ? (
-              <span className="inline-flex items-center gap-1 self-center text-[11px] text-private">
-                <Lock size={10} /> only you
-              </span>
-            ) : null}
-          </div>
-        )}
+    <div id={`m-${message.id}`} ref={press.ref} {...press.bind} data-new-message={fresh || undefined} className={`chat-message group relative ${grouped ? "mt-0.5" : "mt-5"}`} style={node ? nodeTint(node.avatar) : undefined}>
+      <div className={`relative min-w-0 ${width}`}>
+        {grouped || dm ? null : <NameLine node={node} name={authorName} person={Boolean(person)} asker={Boolean(asker)} owner={ownerName} time={message.createdAt} pinned={pinned} onlyYou={Boolean(privateLabel && message.kind === "text")} />}
         {reply ? <ReplyQuote reply={reply} onJump={ctx.onJump} mine={false} /> : null}
         {deleted ? null : <SentFileQuotes quotes={message.data.fileQuotes} own={message.authorAccountId === ctx.meId} />}
         {bubbled ? (
           <>
+            <ReplySteps tools={tools} />
             {message.body || message.data?.sharedFrom ? (
               <div className="relative w-fit max-w-full">
                 <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} place="right" />
@@ -663,14 +630,17 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
             ) : message.kind === "request" ? (
               <RequestCard message={message} ctx={ctx} />
             ) : message.kind === "error" ? (
-              <div className="flex w-fit max-w-full items-start gap-2 rounded-[18px] bg-danger/10 px-3.5 py-2 text-[15px] leading-[22px]">
-                <AlertTriangle size={16} className="mt-[3px] shrink-0 text-danger" aria-hidden />
-                <span>
-                  {message.body}
-                  <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-private">
-                    <Lock size={10} /> only you
-                  </span>
+              // A turn that failed (spec §4.2): one plain sentence and Retry, in the chat, never a banner.
+              <div className="flex w-fit max-w-full flex-col items-start gap-2 rounded-xl bg-danger/[.08] px-3.5 py-2.5 text-[13.5px] leading-5" data-turn-failed>
+                <span className="flex items-start gap-2">
+                  <CircleAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden />
+                  <span>{message.body}</span>
                 </span>
+                {ctx.onRetryAfter ? (
+                  <button type="button" onClick={() => ctx.onRetryAfter?.(message)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-medium transition-colors duration-150 hover:bg-line/70">
+                    <RefreshCw size={14} aria-hidden /> Retry
+                  </button>
+                ) : null}
               </div>
             ) : deleted ? (
               <div className="w-fit rounded-[18px] px-3.5 py-2 shadow-[inset_0_0_0_1px_rgb(var(--line))]"><Deleted /></div>
@@ -692,6 +662,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
             ))
           : null}
         <Reactions message={message} ctx={ctx} mine={false} />
+        {dm && tail ? <div className="mt-1 px-1 text-[11px] tabular-nums text-faint">{clock(message.createdAt)}{pinned ? " · pinned" : ""}</div> : null}
       </div>
     </div>
   );

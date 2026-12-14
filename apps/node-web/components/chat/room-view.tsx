@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, Bot, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, Square, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
-import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
+import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, wideReply, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
@@ -17,7 +17,6 @@ import { cardRunSettings, engineName } from "@/lib/work-log";
 import { isWorkCard, missionView } from "@/lib/plan";
 import { isPeopleRoom, liveTabOf, sharedCopy, tabMarker, tabOf, tabUnreadOf, type RoomTab } from "@/lib/rooms";
 import { newestSessionCards } from "@/lib/session";
-import { TOOL_LABEL } from "@/lib/text";
 import { helperThread, helperThreads, looseThreads, placeThreads, threadLabel, type HelperThread } from "@/lib/threads";
 import { toast, toastError } from "@/lib/toast";
 import type { Bootstrap, Member, Message, MessageFile, NodeFull, NodePublic, PlanData, Room } from "@/lib/types";
@@ -26,13 +25,12 @@ import { NodeCompanion } from "../node-companion";
 import { avatarTones, nodeTint } from "../node-avatar";
 import { RoomAvatar } from "../room-avatar";
 import { useAppearance } from "../appearance-provider";
-import { ToolIcon } from "../tool-icon";
 import { Drawer, IconButton, MenuItem, Spinner, useDismiss } from "../ui";
 import { ActivityView } from "../motion/activity-view";
 import { SkeletonRows } from "../motion/skeletons";
 import { Composer, type ComposerDraft, type MentionOption } from "./composer";
 import { HelperThreadView } from "./helper-thread";
-import { authorLabel, MessageItem, replyOf, type MessageContext } from "./message";
+import { authorLabel, MessageItem, NameLine, replyOf, type MessageContext } from "./message";
 import { PinnedBar, PinsDrawer } from "./pins";
 import { PlanCard } from "./plan-card";
 import { MentionLooks, RichText } from "./rich-text";
@@ -50,7 +48,8 @@ import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../wor
 import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useConversationShown, useFileWorkspace } from "../files/workspace";
-import { WorkingStatus } from "../working-status";
+import { ActivityLine } from "./activity-line";
+import { StepsRow } from "./steps-row";
 import { embeddedNow, pageSeen, reportSignedOut, useHostVisible } from "@/lib/embed-client";
 import { loginPath } from "@/lib/next-path";
 import { conversationInView } from "@/lib/room-presence";
@@ -526,6 +525,13 @@ export function RoomView({ roomId }: { roomId: string }) {
       pinned: new Set(room.pinned ?? []),
       onReply: (message: Message) => setReply(message),
       onJump: (messageId: string) => void jumpTo(messageId),
+      // Sent while its node was working: it reads this next, until its next turn starts (lib/live.ts `busyAtSend`).
+      readsNext: (message: Message) => (expecting?.busyAtSend && (message.clientId === expecting.clientId || message.id === expecting.messageId) ? (nodes.get(expecting.nodeId)?.name ?? null) : null),
+      // A failed turn: my message before it, sent again.
+      onRetryAfter: (failed: Message) => {
+        const mine = whole.filter((row) => row.authorKind === "human" && row.authorAccountId === boot.data!.me.id && row.kind === "text" && !row.sending && !row.failed && row.seq < failed.seq && row.body.trim()).at(-1);
+        if (mine) sendMessage({ body: mine.body, private: mine.private, clientId: crypto.randomUUID(), expect: expectFor(mine.body, mine.private) });
+      },
       onRetry: (message: Message) => {
         const input = resendInput(message);
         sendMessage({ ...input, expect: expectFor(input.body, input.private, Boolean(input.fileTarget)) });
@@ -581,7 +587,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, expectFor, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
+  }, [boot.data, room, jumpTo, sendMessage, expectFor, expecting, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
 
   if (!boot.data || !ctx || !room) {
     return (
@@ -702,19 +708,6 @@ export function RoomView({ roomId }: { roomId: string }) {
             )}
           </div>
         </div>
-        {working || myBusy ? (
-          <button
-            type="button"
-            onClick={() => void stopRoom()}
-            disabled={stopping}
-            aria-label="Stop this conversation's work"
-            title="Stop this conversation's work"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 text-xs font-medium text-danger transition-[transform,background-color] duration-150 ease-out hover:bg-danger/[.16] enabled:active:scale-[.96] disabled:opacity-50"
-          >
-            {stopping ? <Spinner size={14} /> : <CircleStop size={16} aria-hidden />}
-            <span className="hidden sm:inline">Stop</span>
-          </button>
-        ) : null}
         {work.plans.length || work.sessions.length || work.asks.length || workHelpers.some((row) => row.working || row.messageId === null) ? (
           <IconButton label={focus ? "Close the work panel" : `Work here${workCounts(work).asks ? `, ${workCounts(work).asks} waiting for you` : ""}`} aria-pressed={Boolean(focus)} onClick={() => (focus ? focusWork(null) : openWork(null))} className={`relative ${focus ? "bg-raised text-ink" : ""}`}>
             <ListChecks />
@@ -769,10 +762,15 @@ export function RoomView({ roomId }: { roomId: string }) {
               <MenuItem onClick={() => (setPanel("settings"), setMenu(false))}>
                 <Settings2 size={15} /> {room.kind === "dm" ? "Node settings" : room.kind === "crew" ? "Crew settings" : room.kind === "task" ? "About this helper" : "Room settings"}
               </MenuItem>
-              <div className="my-1 border-t border-line" />
-              <MenuItem tone="danger" onClick={() => (setMenu(false), void stopRoom())}>
-                <CircleStop size={15} /> Stop this conversation&apos;s work
-              </MenuItem>
+              {working || myBusy ? (
+                <>
+                  <div className="my-1 border-t border-line" />
+                  {/* Everything here, runs and sessions too (spec §4.5); the composer's Stop is for the reply. */}
+                  <MenuItem tone="danger" onClick={() => (setMenu(false), void stopRoom())}>
+                    <Square size={14} /> Stop all work here
+                  </MenuItem>
+                </>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -938,42 +936,23 @@ export function RoomView({ roomId }: { roomId: string }) {
           {showLive
             ? liveHere.map((row) => {
                 const node = ctx.nodes.get(row.nodeId);
+                // In a crew or a room several work at once: each line and reply says who.
+                const crowd = room.kind !== "dm";
+                const cardId = row.waiting?.cardId ?? null;
+                const question = cardId ? () => (asks.some((ask) => ask.id === cardId) ? showAsk(cardId) : void jumpTo(cardId)) : undefined;
                 return (
-                  <div key={row.nodeId} className="mt-5 flex gap-2.5" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
-                    <div className="flex w-[42px] shrink-0 items-end"><NodeCompanion node={node} size={42} thinking={!row.waiting} compact /></div>
-                    <div className="min-w-0 max-w-[86%] flex-1 md:max-w-[78%]">
-                      <div className="mb-1 flex items-center gap-1.5 px-1 text-[12.5px] leading-4">
-                        <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} streaming={Boolean(row.text) || row.tools.length > 0} /></span> : null}
-                      </div>
-                      {/* Its call waits for the owner's answer on a card: it goes on by itself once answered. */}
-                      {row.waiting ? (
-                        <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-warn" role="status">
-                          <span className="size-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
-                          Waiting for your answer, then it goes on.
-                          {row.waiting.cardId ? (
-                            <button type="button" onClick={() => { const id = row.waiting!.cardId!; if (asks.some((ask) => ask.id === id)) showAsk(id); else void jumpTo(id); }} className="font-medium text-ink underline-offset-2 hover:underline">
-                              Go to the question
-                            </button>
-                          ) : null}
-                        </p>
-                      ) : null}
-                      {row.tools.length ? (
-                        <div className="mb-1.5 flex flex-wrap gap-1 px-1">
-                          {row.tools.slice(-2).map((tool, at) => (
-                            <span key={at} className="inline-flex h-6 items-center gap-1.5 rounded-md bg-raised/70 px-2 text-xs text-muted">
-                              <ToolIcon name={tool.name} />
-                              <span>{TOOL_LABEL(tool.name)}</span>
-                              {tool.state === "awaiting_approval" ? <span className="text-warn">· needs you</span> : null}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                      {row.text ? (
+                  <div key={row.nodeId} className="mt-5 flex flex-col items-start gap-1" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
+                    {row.steps ? <StepsRow steps={row.tools} count={row.steps} /> : null}
+                    {row.text && !row.waiting ? (
+                      <div className={`min-w-0 ${wideReply(row.text) ? "max-w-[94%] md:max-w-[86%]" : "max-w-[86%] md:max-w-[78%]"}`}>
+                        {crowd ? <NameLine node={node} name={node?.name ?? "A node"} /> : null}
                         <div data-message-surface className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
                           <RichText text={row.text} handles={ctx.handles} refs={row.refs ?? []} showIds={row.showIds === true} streaming kindLinks />
                         </div>
-                      ) : null}
-                    </div>
+                      </div>
+                    ) : (
+                      <ActivityLine node={node} tools={row.tools} note={row.note} since={row.since} waiting={Boolean(row.waiting)} reconnecting={streamDown} name={crowd ? (node?.name ?? "A node") : null} onQuestion={question} />
+                    )}
                   </div>
                 );
               })
@@ -994,7 +973,7 @@ export function RoomView({ roomId }: { roomId: string }) {
             Sign in
           </button>
         </div>
-      ) : streamDown ? (
+      ) : streamDown && !liveHere.length ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
           <Spinner size={12} />
           <span className="min-w-0 flex-1">Connection lost. Reconnecting…</span>

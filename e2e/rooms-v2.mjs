@@ -322,8 +322,16 @@ try {
     const fits = async () => assert.deepEqual(await overflowing("main"), [], `${width}px fits`);
     const drawerFits = async () => assert.deepEqual(await overflowing('[role="dialog"]'), [], `${width}px: the drawer fits`);
     /** A message's action: the bar shows on hover, focus or a long press; focus works at every size. */
+    // Reply and Copy are on the toolbar; the rest is behind ⋯ (More actions).
     const action = async (message, name) => {
-      const button = message.getByRole("toolbar", { name: "Message actions" }).getByRole("button", { name, exact: true });
+      const bar = message.getByRole("toolbar", { name: "Message actions" });
+      let button = bar.getByRole("button", { name, exact: true });
+      if (!(await button.count())) {
+        const more = bar.getByRole("button", { name: "More actions", exact: true });
+        await more.focus();
+        await more.click();
+        button = bar.getByRole("button", { name, exact: true });
+      }
       await button.focus();
       await button.click();
     };

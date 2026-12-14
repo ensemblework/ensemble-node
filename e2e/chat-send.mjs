@@ -141,11 +141,17 @@ try {
       await timeline.getByText("Compare it with last month", { exact: true }).waitFor();
       assert.equal(await working.count(), 1, "the node shows working the moment the message goes");
       assert.equal(await working.getAttribute("data-live-row"), "thinking");
-      assert.ok(await working.getByText("Scout").isVisible(), "the working row names the node");
+      assert.ok(await working.getByText("Thinking…").isVisible(), "the activity line says what the node does");
+      assert.equal(await working.getByText("Scout", { exact: true }).count(), 0, "a DM's header names its node: no name line");
+      assert.equal(await working.locator("[data-node-avatar]").count(), 1, "the node's face, working");
       assert.equal(await page.getByRole("button", { name: "Stop", exact: true }).count(), 1, "Send becomes Stop while the node works");
       await shot("sent-working");
       // The stream's own thinking and words take over the same row; the reply ends it.
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
+      await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "tool", call: { id: "c1", name: "read_file", state: "ok", summary: "apps/web/pricing.tsx" } } });
+      await working.getByText("Reading pricing.tsx…").waitFor();
+      assert.equal(await working.locator("[data-steps-row]").getByText("Read a file").count(), 1, "a folded steps row once a step arrives");
+      await shot("activity");
       await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "delta", text: "Last month the page kept" } });
       await working.getByText("Last month the page kept").waitFor();
       assert.equal(await working.count(), 1, "one working row, never two");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, replyExpectedFrom, resendInput, sendBody, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
+import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, replyExpectedFrom, resendInput, sendBody, wideReply, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
 
 test("view filters match what the server sends for people and nodes", () => {
   assert.equal(matchesAuthor({ authorKind: "system" }, "people"), true);
@@ -195,4 +195,13 @@ test("the node of mine that will answer what I send, as the API's router picks i
   assert.equal(ask("room", room, "@atlas can you check?"), null, "someone else's node");
   assert.equal(ask("room", room, "@leads status"), null, "status cards, built by code");
   assert.equal(ask("task", room, "Hi"), null);
+});
+
+test("a reply with a table, code or several headings gets a wider bubble", () => {
+  assert.equal(wideReply("Just words."), false);
+  assert.equal(wideReply("| a | b |\n| --- | --- |\n| 1 | 2 |"), true);
+  assert.equal(wideReply("A pipe | in words | is not a table"), false);
+  assert.equal(wideReply("Run:\n```bash\npnpm test\n```"), true);
+  assert.equal(wideReply("## One\ntext\n## Two"), true);
+  assert.equal(wideReply("## Only one heading"), false);
 });

@@ -295,3 +295,10 @@ export function replyExpectedFrom(input: { kind: string; meId: string; members: 
   }
   return null;
 }
+
+/** A reply with a table, a code block or two headings or more widens its bubble (spec §4.1). */
+export function wideReply(body: string): boolean {
+  if (/^\s*```/m.test(body)) return true;
+  if (/^\s*\|.*\|\s*$/m.test(body) && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(body)) return true;
+  return (body.match(/^#{1,6}\s+\S/gm) ?? []).length >= 2;
+}

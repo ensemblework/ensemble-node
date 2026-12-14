@@ -20,7 +20,8 @@ export type LiveCall = { name: string; state?: string; summary?: string; refs?: 
  * `private`: the reply is for its owner's My crew in a room with other people (the stream says so).
  * `waiting`: the node's call waits for its owner's answer on a card (`cardId`, when the stream names it).
  */
-export type LiveNode = { thinking: boolean; text: string; tools: LiveCall[]; refs?: EntityRef[]; showIds?: boolean; private?: boolean; waiting?: { cardId: string | null } | null };
+/** `since`: when it started this turn, for the activity line's time. `steps`: calls this reply made so far (only the last few are kept in `tools`). */
+export type LiveNode = { thinking: boolean; text: string; tools: LiveCall[]; note?: string | null; refs?: EntityRef[]; showIds?: boolean; private?: boolean; waiting?: { cardId: string | null } | null; since?: number; steps?: number };
 export type LiveRow = { nodeId: string } & LiveNode;
 
 const state = new Map<string, LiveNode>();
@@ -52,6 +53,8 @@ function notifyRoom(roomId: string) {
 }
 
 function setExpecting(roomId: string, next: Expecting | null, wait = EXPECT_MS) {
+  busyDirty = true;
+  schedule();
   const timer = expiry.get(roomId);
   if (timer) clearTimeout(timer);
   expiry.delete(roomId);
@@ -62,6 +65,8 @@ function setExpecting(roomId: string, next: Expecting | null, wait = EXPECT_MS) 
       if (expecting.get(roomId)?.clientId !== next.clientId) return;
       expiry.delete(roomId);
       expecting.delete(roomId);
+      busyDirty = true;
+      schedule();
       notifyRoom(roomId);
     }, wait);
     (ends as { unref?: () => void }).unref?.();
@@ -91,11 +96,17 @@ function frame(run: () => void) {
   return setTimeout(run, 16);
 }
 
+/** Busy: thinking, or answering a message just sent (the chat list says "Working…" at once). */
 function busyNow(): Set<string> {
   const next = new Set<string>();
   for (const [id, value] of state) if (value.thinking) next.add(id.slice(id.indexOf(":") + 1));
+  for (const wait of expecting.values()) next.add(wait.nodeId);
   return next;
 }
+
+/** A node that starts thinking keeps when it started; one that stops forgets it. */
+const withSince = (before: LiveNode | undefined, after: LiveNode): LiveNode =>
+  after.thinking ? (after.since ? after : { ...after, since: before?.thinking && before.since ? before.since : Date.now() }) : after.since ? { ...after, since: undefined } : after;
 
 /** Applies buffered text and tells the rooms (and the busy list) that changed. */
 function flush() {
@@ -103,7 +114,7 @@ function flush() {
   for (const [id, text] of pendingText) {
     const before = state.get(id);
     if (!before?.thinking) busyDirty = true;
-    state.set(id, { ...(before ?? { tools: [] }), thinking: true, text: (before?.text ?? "") + text });
+    state.set(id, withSince(before, { ...(before ?? { tools: [] }), thinking: true, note: null, text: (before?.text ?? "") + text }));
     dirtyRooms.add(id.slice(0, id.indexOf(":")));
   }
   pendingText.clear();
@@ -135,9 +146,11 @@ function change(roomId: string, nodeId: string, next: (current: LiveNode | undef
   if (text !== undefined) {
     pendingText.delete(id);
     const current = state.get(id);
-    state.set(id, { ...(current ?? { tools: [] }), thinking: true, text: (current?.text ?? "") + text });
+    state.set(id, withSince(current, { ...(current ?? { tools: [] }), thinking: true, note: null, text: (current?.text ?? "") + text }));
   }
-  const after = next(state.get(id));
+  const before = state.get(id);
+  const changed = next(before);
+  const after = changed ? withSince(before, changed) : null;
   if (!after) {
     if (text !== undefined) {
       if (!wasThinking) busyDirty = true;
@@ -182,13 +195,18 @@ export const live = {
     pendingText.set(id, (pendingText.get(id) ?? "") + text);
     schedule();
   },
+  /** What the turn waits on, as the API says it ("Waiting for MacBook…"); its next call or words end it. */
+  note(roomId: string, nodeId: string, text: string) {
+    started(roomId, nodeId, false);
+    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, note: text.trim() || null }));
+  },
   tool(roomId: string, nodeId: string, call: LiveCall) {
     started(roomId, nodeId, false);
     // Only the last few calls show, but every call's records are kept for the text.
-    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, tools: [...(current?.tools ?? []), call].slice(-6), refs: [...(call.refs ?? []), ...(current?.refs ?? [])] }));
+    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, tools: [...(current?.tools ?? []), call].slice(-6), note: null, steps: (current?.steps ?? 0) + 1, refs: [...(call.refs ?? []), ...(current?.refs ?? [])] }));
   },
   posted(roomId: string, nodeId: string) {
-    change(roomId, nodeId, (current) => (current ? { ...current, text: "", tools: [], refs: [], showIds: false } : null));
+    change(roomId, nodeId, (current) => (current ? { ...current, text: "", tools: [], steps: 0, refs: [], showIds: false } : null));
   },
   /** The records this turn showed the model, sent before its text; `showIds` when someone asked for ids. */
   refs(roomId: string, nodeId: string, refs: EntityRef[], showIds: boolean) {

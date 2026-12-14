@@ -1193,6 +1193,7 @@ export function useNodeEvents(enabled: boolean) {
       if (typeof data.private === "boolean") live.place(data.roomId, data.nodeId, data.private);
       if (data.frame.type === "delta" && data.frame.text) live.delta(data.roomId, data.nodeId, data.frame.text);
       else if (data.frame.type === "refs") live.refs(data.roomId, data.nodeId, refsOf(data.frame.refs), data.showIds === true);
+      else if (data.frame.type === "status" && data.frame.text) live.note(data.roomId, data.nodeId, data.frame.text);
       else if (data.frame.call) live.tool(data.roomId, data.nodeId, data.frame.call);
     });
     // Who is thinking or waiting now, sent as a stream opens: what this window missed while it had no stream.

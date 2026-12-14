@@ -3,30 +3,15 @@
 
 import { ArrowUpRight, FileMinus, FilePen, FilePlus } from "lucide-react";
 import { useState } from "react";
+import { fileLabel, folderOf, middleTruncate, nameOf, type FileChange } from "@/lib/file-changes";
 
-export type FileChange = {
-  /** Unique within the card. */
-  key: string;
-  path: string;
-  /** The folder it is in, when the path alone does not say (a node's file on a computer). */
-  folder?: string | null;
-  status?: "edited" | "created" | "deleted";
-  /** Lines added and removed, when known. */
-  added?: number;
-  removed?: number;
-};
+export type { FileChange } from "@/lib/file-changes";
 
 const ICON = { edited: FilePen, created: FilePlus, deleted: FileMinus } as const;
 /** Files shown before "Show all". */
 const FIRST = 6;
-
-const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
-/** The folder a path is in, cut from the start so its end stays in view. */
-function folderOf(file: FileChange): string | null {
-  const parts = file.path.split(/[\\/]/).filter(Boolean);
-  const folder = parts.length > 1 ? parts.slice(0, -1).join("/") : (file.folder ?? null);
-  return folder || null;
-}
+/** Characters of a folder shown, cut in the middle. */
+const FOLDER_CHARS = 36;
 
 /** `+12 −4`, green and red, in even figures; nothing when neither is known. */
 export function LineCounts({ added, removed }: { added?: number; removed?: number }) {
@@ -65,11 +50,11 @@ export function FileChangesCard({ files, where, title, onOpen }: { files: readon
           const folder = folderOf(file);
           return (
             <li key={file.key} className="border-t border-line">
-              <button type="button" onClick={() => onOpen(file)} className="group flex min-h-11 w-full items-center gap-2.5 px-3.5 py-1.5 text-left transition-colors duration-100 hover:bg-raised" title={`Open ${name}`} aria-label={`Open ${name}`}>
+              <button type="button" onClick={() => onOpen(file)} className="group flex min-h-11 w-full items-center gap-2.5 px-3.5 py-1.5 text-left transition-colors duration-100 hover:bg-raised" title={file.path} aria-label={fileLabel(file)}>
                 <Icon size={16} className="shrink-0 text-muted" aria-hidden />
                 <span className="flex min-w-0 flex-1 items-baseline gap-2">
                   <span className={`shrink truncate text-[13.5px] font-medium ${status === "deleted" ? "text-muted line-through" : ""}`}>{name}</span>
-                  {folder ? <span className="min-w-0 shrink-[2] truncate text-[12px] text-faint [direction:rtl]"><bdi>{folder}</bdi></span> : null}
+                  {folder ? <span className="min-w-0 shrink-[2] truncate text-[12px] text-faint">{middleTruncate(folder, FOLDER_CHARS)}</span> : null}
                   {status !== "edited" ? <span className="shrink-0 text-[11px] text-faint">{status === "created" ? "New" : "Deleted"}</span> : null}
                 </span>
                 <LineCounts added={file.added} removed={file.removed} />

@@ -43,13 +43,13 @@ function fixture() {
   }
   // Rich content in the crew (spec §6): a reply with a number table and code, then the files a node changed.
   const report = ["## Results", "| Page | Visitors | Change | Notes |", "| --- | --- | --- | --- |", ...["Pricing", "Home", "Docs", "Blog"].map((page, at) => `| ${page} | ${(1204 + at * 2311).toLocaleString("en-GB")} | ${at % 2 ? "+" : "−"}${3 + at}% | ${"A longer note about what changed on this page. ".repeat(2)} |`), "", "```ts", "export const price = { monthly: 12, yearly: 120 };", "```"].join("\n");
-  messages.crew.push(message("crew", 3, report), { ...message("crew", 4, ""), kind: "files", data: { deviceId: "dev", sources: [{ fileId: "f1", path: "apps/web/pricing.tsx", folder: "website" }, { fileId: "f2", path: "apps/web/plans/yearly.tsx", folder: "website" }, { fileId: "f3", path: "apps/web/old-banner.tsx", folder: "website", deleted: true }] } });
+  messages.crew.push(message("crew", 3, report), { ...message("crew", 4, ""), kind: "files", data: { deviceId: "dev", sources: [{ fileId: "f1", path: "apps/web/pricing.tsx", folder: "website" }, { fileId: "f2", path: "apps/web/plans/yearly.tsx", folder: "website", created: true, added: 30, removed: 0 }, { fileId: "f3", path: "apps/web/old-banner.tsx", folder: "website", deleted: true }] } });
   rooms[1].lastSeq = 4;
   rooms[1].readSeq = 4;
   rooms[1].last = messages.crew[3];
   const boot = {
     me: { id: "me", name: "Mira Chen", email: "mira@fieldnote.example", verified: true },
-    nodes, rooms, computers: [], credits: null, invites: [], templates: { nodes: [], crews: [] },
+    nodes, rooms, computers: [{ id: "dev", name: "MacBook", platform: "darwin", online: true, lastSeenAt: null }], credits: null, invites: [], templates: { nodes: [], crews: [] },
     limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍", "❤️"], declineBlockDays: 30 },
     models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] },
   };
@@ -78,6 +78,7 @@ try {
           close() { this.readyState = 2; clearInterval(this.pinger); window.__nodeEvents = window.__nodeEvents.filter((item) => item !== this); }
         };
       });
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: WEB });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -290,15 +291,31 @@ try {
       assert.deepEqual(await table.getByRole("columnheader").allTextContents(), ["Page", "Visitors", "Change", "Notes"]);
       assert.equal(await table.getByRole("cell", { name: "1,204", exact: true }).evaluate((el) => getComputedStyle(el).textAlign), "right", "numbers read right-aligned");
       assert.ok(await table.getByRole("button", { name: "Download CSV" }).isVisible());
-      await table.getByRole("button", { name: "Copy", exact: true }).click();
+      // Copy: a menu that Escape closes (focus back on Copy), arrow keys move in, and that copies the table as CSV.
+      const copyTable = table.getByRole("button", { name: "Copy", exact: true });
+      await copyTable.click();
       await table.getByRole("menuitem", { name: "Copy as CSV" }).waitFor();
       await page.keyboard.press("Escape");
-      await table.getByRole("button", { name: "Copy", exact: true }).click();
+      await table.getByRole("menu").waitFor({ state: "detached" });
+      assert.equal(await copyTable.evaluate((el) => el === document.activeElement), true, "Escape gives focus back to Copy");
+      await copyTable.click();
+      await table.getByRole("menuitem", { name: "Copy as Markdown" }).waitFor();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await table.getByRole("button", { name: "Copied" }).waitFor();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      assert.ok(copied.startsWith("Page,Visitors,Change,Notes\r\nPricing,"), "the table as CSV");
+      await copyTable.click();
+      await page.mouse.click(5, 5);
+      await table.getByRole("menu").waitFor({ state: "detached" });
       assert.equal(await timeline.locator('[data-language="ts"]').getByRole("button", { name: "Copy code" }).count(), 1);
       const changed = timeline.locator("[data-file-changes]");
       assert.equal(await changed.getByText("3 files changed").count(), 1);
       assert.equal(await changed.getByRole("button", { name: /^Open / }).count(), 3);
       assert.equal(await changed.getByText("Deleted", { exact: true }).count(), 1);
+      assert.equal(await changed.getByText("New", { exact: true }).count(), 1, "a file the node created says so");
+      assert.equal(await changed.getByText("on MacBook").count(), 1, "the computer it changed them on");
+      assert.equal(await changed.getByRole("button", { name: "Open yearly.tsx in apps/web/plans, new, 30 lines added, 0 removed" }).getAttribute("title"), "apps/web/plans/yearly.tsx", "the full path on hover");
       if (width < 768) assert.ok(await table.getByRole("region", { name: "Table" }).evaluate((el) => el.scrollWidth > el.clientWidth + 2), "a wide table scrolls sideways on a phone");
       await table.scrollIntoViewIfNeeded();
       await shot("rich-table");

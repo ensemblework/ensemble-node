@@ -2,35 +2,55 @@
 /** @jsxRuntime automatic */
 
 import { Check, Copy, Download, Maximize2, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { numericColumn, tableCsv, tableMarkdown, type TableBlock } from "@/lib/markdown";
-import { toastError } from "@/lib/toast";
+import { toast, toastError } from "@/lib/toast";
+import { useDismiss } from "../ui";
 
 /** Rows shown before the toolbar says how many there are. */
 const MANY_ROWS = 12;
 
-/** Whether more of the table is hidden to the right: the right edge fades while it is (spec §6.2). */
-function useMoreRight(scroller: React.RefObject<HTMLDivElement | null>): boolean {
+/** The colour behind an element: its nearest ancestor's background that is not see-through. */
+function surfaceOf(element: HTMLElement | null): string | null {
+  for (let at = element; at; at = at.parentElement) {
+    const color = getComputedStyle(at).backgroundColor;
+    if (color && color !== "transparent" && !/rgba?\([^)]*,\s*0\)$/.test(color)) return color;
+  }
+  return null;
+}
+
+/**
+ * Whether more of the table is hidden to the right, and the colour it fades into there (spec §6.2): the surface it
+ * sits on (a node's, my own or a private bubble, a card, the full-screen dialog). Checked again as the table
+ * widens while a reply is written.
+ */
+function useMoreRight(scroller: React.RefObject<HTMLDivElement | null>): { more: boolean; fade: string | null } {
   const [more, setMore] = useState(false);
+  const [fade, setFade] = useState<string | null>(null);
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
     const check = () => setMore(element.scrollWidth - element.clientWidth - element.scrollLeft > 2);
-    check();
+    const measure = () => {
+      check();
+      setFade(surfaceOf(element.parentElement));
+    };
+    measure();
     element.addEventListener("scroll", check, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(element);
+    if (element.firstElementChild) observer?.observe(element.firstElementChild);
     return () => {
       element.removeEventListener("scroll", check);
       observer?.disconnect();
     };
   }, [scroller]);
-  return more;
+  return { more, fade };
 }
 
 function TableGrid({ table, cell, tall }: { table: TableBlock; cell: (text: string) => ReactNode; tall?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const more = useMoreRight(scroller);
+  const { more, fade } = useMoreRight(scroller);
   // GFM alignment wins; a column of numbers reads right-aligned with even figures.
   const align = table.header.map((_, column) => table.align[column] ?? (numericColumn(table, column) ? "right" : null));
   const numeric = table.header.map((_, column) => numericColumn(table, column));
@@ -60,7 +80,7 @@ function TableGrid({ table, cell, tall }: { table: TableBlock; cell: (text: stri
           </tbody>
         </table>
       </div>
-      {more ? <span className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-bubble to-transparent" aria-hidden /> : null}
+      {more ? <span className="pointer-events-none absolute inset-y-0 right-0 w-8" style={{ background: `linear-gradient(to left, ${fade ?? "rgb(var(--bubble))"}, transparent)` }} aria-hidden /> : null}
     </div>
   );
 }
@@ -77,17 +97,29 @@ export function RichTable({ table, cell, streaming }: { table: TableBlock; cell:
   const [copied, setCopied] = useState(false);
   const [full, setFull] = useState(false);
   const menuBox = useRef<HTMLDivElement>(null);
+  const menuList = useRef<HTMLDivElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => setMenu(false), []);
+  useDismiss(menu, closeMenu, menuBox);
+  // The menu takes focus when it opens; arrow keys move in it; Escape gives focus back to Copy.
+  useEffect(() => {
+    if (menu) menuList.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [menu]);
+  const onMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menuList.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setMenu(false);
+      copyButton.current?.focus();
+    }
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  useEffect(() => {
-    if (!menu) return;
-    const away = (event: MouseEvent) => {
-      if (menuBox.current && !menuBox.current.contains(event.target as Node)) setMenu(false);
-    };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [menu]);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -97,7 +129,11 @@ export function RichTable({ table, cell, streaming }: { table: TableBlock; cell:
 
   const copy = (text: string) => {
     setMenu(false);
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    copyButton.current?.focus();
+    if (typeof navigator === "undefined" || !navigator.clipboard) {
+      toast("Copying is not allowed here. Select the table and copy it instead.", "info");
+      return;
+    }
     void navigator.clipboard.writeText(text).then(() => {
       if (timer.current) clearTimeout(timer.current);
       setCopied(true);
@@ -121,12 +157,12 @@ export function RichTable({ table, cell, streaming }: { table: TableBlock; cell:
         <div className="mt-1 flex items-center justify-end gap-1">
           {table.rows.length > MANY_ROWS ? <span className="mr-auto px-1 text-[12px] text-faint">{table.rows.length} rows</span> : null}
           <div ref={menuBox} className="relative">
-            <button type="button" className={toolButton} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <button ref={copyButton} type="button" className={toolButton} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
               {copied ? <Check size={14} className="text-ok" aria-hidden /> : <Copy size={14} aria-hidden />}
               {copied ? "Copied" : "Copy"}
             </button>
             {menu ? (
-              <div role="menu" className="popover-in card-frame absolute bottom-full right-0 z-30 mb-1 w-44 p-1 shadow-pop">
+              <div ref={menuList} role="menu" aria-label="Copy the table" onKeyDown={onMenuKey} className="popover-in card-frame absolute bottom-full right-0 z-30 mb-1 w-44 p-1 shadow-pop">
                 <button type="button" role="menuitem" className="flex h-8 w-full items-center rounded-md px-2 text-left text-[13px] hover:bg-raised" onClick={() => copy(tableMarkdown(table))}>
                   Copy as Markdown
                 </button>
@@ -149,6 +185,11 @@ export function RichTable({ table, cell, streaming }: { table: TableBlock; cell:
         ref={dialog}
         onClose={() => setFull(false)}
         onClick={(event) => event.target === dialog.current && setFull(false)}
+        // A long press here is about the table, never the message behind it (its menu opens on a long press).
+        onTouchStart={(event) => event.stopPropagation()}
+        onTouchMove={(event) => event.stopPropagation()}
+        onTouchEnd={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.stopPropagation()}
         aria-label="Table"
         className="w-[min(96vw,1400px)] max-w-none rounded-2xl bg-panel p-0 text-ink shadow-pop backdrop:bg-black/50"
       >

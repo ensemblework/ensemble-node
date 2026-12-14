@@ -123,10 +123,20 @@ test("a table copies as CSV and as Markdown, and knows its number columns", asyn
   const { tableCsv, tableMarkdown, numericColumn, plainCell } = await import("./markdown");
   const table = { header: ["Task", "Owner", "Cost"], align: [null, "center", "right"] as Array<"left" | "center" | "right" | null>, rows: [["[Draft brief](/tasks/brief)", "**@writer**", "$1,200"], ["Review, \"final\"", "`team`", "12%"], ["Escaped \\| pipe", "", "~3B"]] };
   assert.equal(plainCell("[Draft brief](/tasks/brief) is **ready** and `done`"), "Draft brief is ready and done");
-  assert.equal(tableCsv(table), 'Task,Owner,Cost\r\nDraft brief,@writer,"$1,200"\r\n"Review, ""final""",team,12%\r\nEscaped | pipe,,~3B');
+  assert.equal(tableCsv(table), 'Task,Owner,Cost\r\nDraft brief,\'@writer,"$1,200"\r\n"Review, ""final""",team,12%\r\nEscaped | pipe,,~3B');
   assert.equal(tableMarkdown(table).split("\n")[1], "| --- | :---: | ---: |");
   assert.equal(tableMarkdown(table).split("\n")[4], "| Escaped \\| pipe |  | ~3B |");
   assert.equal(numericColumn(table, 2), true);
   assert.equal(numericColumn(table, 0), false);
   assert.equal(numericColumn({ rows: [["12 tok/s"], ["940 tok/s"]] }, 0), true);
+});
+
+test("CSV never hands a spreadsheet a formula, and Markdown keeps every pipe inside its cell", async () => {
+  const { tableCsv, tableMarkdown } = await import("./markdown");
+  const csv = tableCsv({ header: ["A"], rows: [["=SUM(A1:A9)"], ["+cmd"], ["-2+3"], ["@lookup"], ["\tTab"], ["-3"], ["+4"], ["1,204"], ["-12.5"], ["−7%"]] }).split("\r\n");
+  assert.deepEqual(csv.slice(1), ["'=SUM(A1:A9)", "'+cmd", "'-2+3", "'@lookup", "Tab", "-3", "+4", '"1,204"', "-12.5", "−7%"]);
+  const md = tableMarkdown({ header: ["Cell"], align: [null], rows: [["a | b"], ["already \\| escaped"], ["slash \\\\| then pipe"]] }).split("\n");
+  assert.equal(md[2], "| a \\| b |");
+  assert.equal(md[3], "| already \\| escaped |", "an escaped pipe is not escaped twice");
+  assert.equal(md[4], "| slash \\\\\\| then pipe |", "after an escaped backslash a pipe still needs its own");
 });

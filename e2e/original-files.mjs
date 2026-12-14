@@ -110,6 +110,10 @@ try {
           return json({ ok: true, hash: hash(body.content) });
         }
       }
+      // The chat on screen says I am watching it (room presence), which this fixture does not follow.
+      if (/^\/api\/node\/rooms\/[^/]+\/watch$/.test(path)) return json({ error: "Not followed in this fixture." }, 404);
+      // Agents' questions for Needs me and the chat's asks: none here.
+      if (path === "/api/decisions") return json({ decisions: [] });
       unexpected.push(path);
       return json({ error: `Unmocked: ${path}` }, 404);
     };
@@ -119,7 +123,7 @@ try {
     const code = () => pane.getByRole("textbox", { name: "File contents: answer.ts", exact: true });
     const composer = () => page.getByRole("textbox", { name: /Message (Builder|Editor)/ });
     await composer().waitFor();
-    await page.getByRole("region", { name: "Original files", exact: true }).getByRole("button", { name: /answer.ts/ }).click();
+    await page.getByRole("region", { name: "Changed files", exact: true }).getByRole("button", { name: /answer.ts/ }).click();
     await code().waitFor();
     assert.equal(await pane.locator("footer").getByRole("button", { name: "Quote selection", exact: true }).count(), 0, "selection actions never live in the bottom bar");
     assert.equal(await pane.getByRole("button", { name: "Preview Markdown", exact: true }).count(), 0, "code files have no Markdown preview toggle");
@@ -167,7 +171,7 @@ try {
       await anotherDevice.route("**/api/**", respond);
       const other = await anotherDevice.newPage();
       await other.goto(`${WEB}/r/editor-dm`);
-      await other.getByRole("region", { name: "Original files", exact: true }).getByRole("button", { name: /answer.ts/ }).click();
+      await other.getByRole("region", { name: "Changed files", exact: true }).getByRole("button", { name: /answer.ts/ }).click();
       await other.getByRole("button", { name: "Editor theme", exact: true }).click();
       assert.equal(await other.getByRole("dialog", { name: "Editor theme", exact: true }).getByRole("button", { name: "GitHub Dark", exact: true }).getAttribute("aria-pressed"), "true", "a fresh browser restores the account theme without local storage");
       await anotherDevice.close();

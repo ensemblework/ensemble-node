@@ -161,18 +161,38 @@ export function plainCell(text: string): string {
     .trim();
 }
 
-/** A table as CSV (RFC 4180: quoted where needed, CRLF between rows), cells as plain words. */
+/** A cell a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, a tab or a return first), unless it is a plain number. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+
+/**
+ * A table as CSV (RFC 4180: quoted where needed, CRLF between rows), cells as plain words. A cell a spreadsheet
+ * would run as a formula is opened with `'`, so it stays text (CSV injection); a plain number such as -3 stays a number.
+ */
 export function tableCsv(table: Pick<TableBlock, "header" | "rows">): string {
   const cell = (text: string) => {
-    const plain = plainCell(text);
+    const words = plainCell(text);
+    const plain = FORMULA_START.test(words) && !PLAIN_NUMBER.test(words) ? `'${words}` : words;
     return /[",\r\n]/.test(plain) ? `"${plain.replace(/"/g, '""')}"` : plain;
   };
   return [table.header, ...table.rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }
 
+/** Every `|` in a cell escaped, unless it already is (an odd run of backslashes before it). */
+function escapePipes(cell: string): string {
+  let out = "";
+  let slashes = 0;
+  for (const char of cell) {
+    if (char === "|" && slashes % 2 === 0) out += "\\";
+    slashes = char === "\\" ? slashes + 1 : 0;
+    out += char;
+  }
+  return out;
+}
+
 /** A table as GFM Markdown, as written: its alignment kept and its pipes escaped. */
 export function tableMarkdown(table: Pick<TableBlock, "header" | "align" | "rows">): string {
-  const line = (cells: readonly string[]) => `| ${cells.map((cell) => cell.replace(/(?<!\\)\|/g, "\\|")).join(" | ")} |`;
+  const line = (cells: readonly string[]) => `| ${cells.map(escapePipes).join(" | ")} |`;
   const divider = table.header.map((_, column) => {
     const align = table.align[column];
     return align === "center" ? ":---:" : align === "right" ? "---:" : align === "left" ? ":---" : "---";

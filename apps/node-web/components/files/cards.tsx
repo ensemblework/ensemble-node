@@ -3,23 +3,26 @@
 import { ArrowUpRight, Quote } from "lucide-react";
 import { fileName, type FileQuote } from "@/lib/original-files";
 import type { Message } from "@/lib/types";
+import { changedFilesOf } from "@/lib/file-changes";
+import { useBootstrap } from "@/lib/hooks";
 import { FileChangesCard } from "../chat/file-changes";
 import { useFileWorkspace } from "./workspace";
-
-type Changed = { path: string; fileId: string; folder: string; deleted?: boolean };
 
 /** The files a node changed on a computer (a `files` message), as the file changes card (spec §6.4): each opens its original. */
 export function OriginalFilesCard({ message }: { message: Message }) {
   const workspace = useFileWorkspace();
-  const sources = Array.isArray(message.data.sources) ? message.data.sources.filter((file: unknown): file is Changed => Boolean(file && typeof file === "object" && "path" in file && typeof file.path === "string" && "fileId" in file && typeof file.fileId === "string")) : [];
-  if (!sources.length) return null;
-  const byKey = new Map(sources.map((file) => [file.fileId, file]));
+  const boot = useBootstrap();
+  const files = changedFilesOf(message.data);
+  if (!files.length) return null;
+  const deviceId = typeof message.data.deviceId === "string" ? message.data.deviceId : null;
+  const computer = deviceId ? (boot.data?.computers.find((row) => row.id === deviceId)?.name ?? null) : null;
   return (
     <FileChangesCard
-      files={sources.map((file) => ({ key: file.fileId, path: file.path, folder: file.folder, status: file.deleted ? "deleted" : "edited" }))}
-      onOpen={(row) => {
-        const file = byKey.get(row.key);
-        if (file) workspace.open({ source: { kind: "node", id: message.id, fileId: file.fileId, path: file.path }, deviceId: message.data.deviceId, folder: file.folder, roomId: message.roomId, nodeId: message.authorNodeId ?? undefined, deleted: file.deleted });
+      files={files}
+      where={computer}
+      onOpen={(file) => {
+        const fileId = file.key.includes(":") ? null : file.key;
+        if (fileId) workspace.open({ source: { kind: "node", id: message.id, fileId, path: file.path }, deviceId: message.data.deviceId, folder: file.folder ?? "", roomId: message.roomId, nodeId: message.authorNodeId ?? undefined, deleted: file.status === "deleted" });
       }}
     />
   );

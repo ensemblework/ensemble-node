@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, Bot, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, Square, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Network, Pause, Pin, Search, Settings2, ShieldCheck, Square, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
 import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, wideReply, type ViewFilter } from "@/lib/chat";
@@ -49,6 +49,7 @@ import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useConversationShown, useFileWorkspace } from "../files/workspace";
 import { ActivityLine } from "./activity-line";
+import { StillMark } from "../motion/agent-activity-mark";
 import { StepsRow } from "./steps-row";
 import { embeddedNow, pageSeen, reportSignedOut, useHostVisible } from "@/lib/embed-client";
 import { loginPath } from "@/lib/next-path";
@@ -66,7 +67,7 @@ const SUGGESTIONS: Record<Room["kind"], string[]> = {
 const FILTERS: Array<{ id: ViewFilter; label: string; icon: typeof Users; empty: string }> = [
   { id: "all", label: "Everything", icon: MessagesSquare, empty: "" },
   { id: "people", label: "People only", icon: UserRound, empty: "Nobody has written here yet." },
-  { id: "nodes", label: "Nodes only", icon: Bot, empty: "No node has written here yet." },
+  { id: "nodes", label: "Nodes only", icon: Network, empty: "No node has written here yet." },
   { id: "mentions", label: "Mentions of me", icon: AtSign, empty: "Nobody has mentioned you in what is loaded." },
 ];
 
@@ -85,7 +86,7 @@ function PeopleEmpty({ tab, title, onSuggest, disabled }: { tab: RoomTab; title:
   const suggestions = room ? ["@leads status", "Who can take the API changes this week?"] : ["What did I miss here?", "Draft a short update on my work for the room"];
   return (
     <div className="flex flex-col items-center py-14 text-center">
-      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${room ? "bg-raised text-muted" : "bg-private/10 text-private"}`}>{room ? <Users size={26} strokeWidth={1.6} /> : <Lock size={24} strokeWidth={1.6} />}</span>
+      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${room ? "bg-raised text-muted" : "bg-private/10 text-private"}`}>{room ? <Users size={26} /> : <Lock size={24} />}</span>
       <h2 className="mt-4 text-xl font-semibold">{room ? `Welcome to ${title}` : "Your crew, here"}</h2>
       <p className="mt-2 max-w-md text-sm text-muted">
         {room
@@ -163,7 +164,6 @@ export function RoomView({ roomId }: { roomId: string }) {
   const seenSeq = useRef(0);
   const missingChecked = useRef(false);
   const opened = useRef<{ read: number; last: number } | null>(null);
-  const scrollIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
   if (room && !opened.current) {
     opened.current = { read: isPeople ? tabMarker(room, tab) : (room.readSeq ?? room.lastSeq), last: room.lastSeq };
     seenSeq.current = opened.current.read;
@@ -842,10 +842,6 @@ export function RoomView({ roomId }: { roomId: string }) {
         ref={scroller}
         onScroll={(event) => {
           const element = event.currentTarget;
-          // A day's pill stuck to the top shows only while the list moves (globals.css `.day-pill`).
-          element.dataset.scrolling = "";
-          if (scrollIdle.current) clearTimeout(scrollIdle.current);
-          scrollIdle.current = setTimeout(() => delete element.dataset.scrolling, 1200);
           const near = element.scrollHeight - element.scrollTop - element.clientHeight < 160;
           stuck.current = near;
           if (near !== atBottom) setAtBottom(near);
@@ -911,7 +907,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           ) : (
             days.map((day) => (
               <section key={day.key} aria-label={day.label}>
-                <DayPill label={day.label} scroller={scroller} />
+                <DayPill label={day.label} />
                 {day.items.map((message, index) => {
                   const previous = day.items[index - 1];
                   const next = day.items[index + 1];
@@ -1048,6 +1044,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           if (isPeople && tab === "room" && privately) showTab("crew", "bottom");
         }}
         onStop={() => void stopRoom()}
+        modelNode={dmNode ?? (room.kind === "crew" && lead ? boot.data.nodes.find((node) => node.id === lead.id && node.ownerId === me.id) : null)}
       />
       )}
       </div>
@@ -1151,34 +1148,12 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
   );
 }
 
-/**
- * A day's date pill. It sticks to the top of the list while its day scrolls by, but there it would sit on a
- * card's header, so once stuck it shows only while the list moves and fades away when it stops; where it
- * belongs, between two days, it always shows.
- */
-function DayPill({ label, scroller }: { label: string; scroller: React.RefObject<HTMLDivElement | null> }) {
-  const mark = useRef<HTMLDivElement>(null);
-  const pill = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const root = scroller.current;
-    const at = mark.current;
-    if (!root || !at || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry || !pill.current) return;
-      const stuck = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
-      if (stuck) pill.current.dataset.stuck = "";
-      else delete pill.current.dataset.stuck;
-    }, { root });
-    observer.observe(at);
-    return () => observer.disconnect();
-  }, [scroller]);
+/** A day's date, between two days, in the flow: it never floats over a message (spec §4.1, flat in the flow). */
+function DayPill({ label }: { label: string }) {
   return (
-    <>
-      <div ref={mark} aria-hidden className="h-0" />
-      <div ref={pill} className="day-pill sticky top-1 z-10 my-3 flex justify-center" role="separator">
-        <span className="rounded-full border border-line bg-panel/90 px-3 py-0.5 text-[11px] font-medium text-muted shadow-sm backdrop-blur">{label}</span>
-      </div>
-    </>
+    <div className="day-pill my-4 flex justify-center" role="separator">
+      <span className="rounded-full px-3 py-0.5 text-[11px] font-medium text-faint shadow-[inset_0_0_0_1px_rgb(var(--line))]">{label}</span>
+    </div>
   );
 }
 
@@ -1198,6 +1173,6 @@ function workSubtitle(message: Message, nodes: Map<string, NodePublic>): string 
 
 function workIcon(message: Message) {
   if (message.kind === "run") return <AgentMark agent={cardRunSettings(message.data).engine} size={16} />;
-  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? <Sparkles size={16} className="text-muted" aria-hidden /> : <ListChecks size={16} className="text-muted" aria-hidden />;
+  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? <span className="inline-flex text-muted" aria-hidden><StillMark /></span> : <ListChecks size={16} className="text-muted" aria-hidden />;
   return null;
 }

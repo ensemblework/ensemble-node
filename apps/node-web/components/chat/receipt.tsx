@@ -5,7 +5,8 @@
  * how far it got and its state, in one row that opens it in the work panel. The full card lives there
  * and in the chat list's work tree.
  */
-import { ChevronRight, ListChecks, Sparkles } from "lucide-react";
+import { ChevronRight, ListChecks } from "lucide-react";
+import { StillMark } from "../motion/agent-activity-mark";
 import { cardRunSettings, engineName } from "@/lib/work-log";
 import { isWorkCard, missionView, planProgress } from "@/lib/plan";
 import { runState } from "@/lib/work-tree";
@@ -27,7 +28,7 @@ export function WorkReceipt({ message, selected, onOpen, asking = false }: { mes
     const mission = missionView(plan?.status);
     const work = isWorkCard(plan);
     progress = Array.isArray(plan?.steps) ? planProgress(plan) : null;
-    icon = work ? <Sparkles size={14} className="text-muted" aria-hidden /> : <ListChecks size={14} className="text-muted" aria-hidden />;
+    icon = work ? <span className="inline-flex text-muted" aria-hidden><StillMark /></span> : <ListChecks size={14} className="text-muted" aria-hidden />;
     kind = work ? "Work" : "Plan";
     title = line(plan?.goal) || (work ? line(plan?.steps?.[0]?.brief) : "") || `Plan by @${plan?.leadHandle ?? "lead"}`;
     state = asking ? "needs-you" as const : mission.live ? "working" as const : mission.tone === "ok" ? "done" as const : mission.status === "stopped" ? "stopped" as const : "failed" as const;

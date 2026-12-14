@@ -4,13 +4,14 @@ import { ArrowUp, CornerUpLeft, ListChecks, Lock, Paperclip, Quote, Square, User
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { leadsStatus } from "@/lib/rooms";
 import { draftMentionParts, insertMention, matchHandles, typingMention } from "@/lib/text";
-import type { Avatar, MessageFile, NodePublic } from "@/lib/types";
+import type { Avatar, MessageFile, NodeFull, NodePublic } from "@/lib/types";
 import { fileName, type FileQuote } from "@/lib/original-files";
 import { toastError } from "@/lib/toast";
 import { toMarkdown } from "@/lib/chat-format";
 import { useChatFormat } from "@/lib/use-chat-format";
 import { NodeAvatar, PersonAvatar } from "../node-avatar";
 import { AttachButton, AttachmentShelf, DropHint, pasteFiles, useAttachments, useFileDrop } from "./attachments";
+import { ModelChip } from "./model-chip";
 
 export type MentionOption = { handle: string; label: string; detail: string; avatar?: Avatar; node?: NodePublic; person?: boolean };
 const drafts = new Map<string, { body: string; private: boolean; fileQuotes: FileQuote[] }>();
@@ -43,6 +44,7 @@ export function Composer({
   draft,
   onSend,
   onStop,
+  modelNode,
 }: {
   options: MentionOption[];
   draftKey: string;
@@ -62,6 +64,8 @@ export function Composer({
   draft?: ComposerDraft | null;
   onSend: (body: string, isPrivate: boolean, files: MessageFile[], fileQuotes: FileQuote[]) => void;
   onStop: () => void;
+  /** The node whose model, thinking and permissions the chip left of Send shows and changes (a DM's node, a crew's lead). */
+  modelNode?: NodeFull | null;
 }) {
   const [value, setValue] = useState(() => drafts.get(draftKey)?.body ?? "");
   const [fileQuotes, setFileQuotes] = useState<FileQuote[]>(() => drafts.get(draftKey)?.fileQuotes ?? []);
@@ -320,6 +324,7 @@ export function Composer({
         </div>
           <div className="flex shrink-0 items-center gap-2">
           {format.inList ? <span className="hidden self-center whitespace-nowrap text-[11px] text-faint lg:inline" aria-live="polite">Enter for the next item · Ctrl/⌘+Enter to send</span> : null}
+          {modelNode ? <ModelChip node={modelNode} /> : null}
           {busy && !value.trim() && !attachments.items.length ? (
             <button type="button" onClick={onStop} className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-bg transition-transform duration-150 ease-out active:scale-[.96]" aria-label="Stop">
               <Square size={12} fill="currentColor" />

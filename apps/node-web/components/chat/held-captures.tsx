@@ -8,7 +8,7 @@
  * them, and a run's card has them); Discard deletes them on the computer too. With several files, each
  * can be answered on its own; the card settles when all are.
  */
-import { Check, CircleSlash, Download, EyeOff, Film, FileText, Image as ImageIcon } from "lucide-react";
+import { Check, Download, EyeOff, Film, FileText, Image as ImageIcon, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { download, evidenceBlob, type ApiError } from "@/lib/api";
 import { sizeLabel } from "@/lib/attachments";
@@ -122,7 +122,7 @@ function HeldFile({ item, answer, open, onToggle, single, waiting, pending, onAn
           <span className="block truncate text-[11px] text-muted">{answer === "released" ? "Sent" : answer === "discarded" ? "Discarded" : facts}</span>
         </span>
         {answer ? (
-          answer === "released" ? <Check size={15} className="shrink-0 text-ok" aria-label="Sent" role="img" /> : <CircleSlash size={15} className="shrink-0 text-muted" aria-label="Discarded" role="img" />
+          answer === "released" ? <Check size={15} className="shrink-0 text-ok" aria-label="Sent" role="img" /> : <X size={15} className="shrink-0 text-muted" aria-label="Discarded" role="img" />
         ) : waiting ? (
           <Button size="sm" tone="ghost" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Hide" : "Preview"} ${item.name}`}>
             {open ? <EyeOff size={13} /> : null}
@@ -139,7 +139,7 @@ function HeldFile({ item, answer, open, onToggle, single, waiting, pending, onAn
                 <Check size={13} /> Send this one
               </Button>
               <Button size="sm" tone="ghost" busy={busy === "discard"} disabled={Boolean(busy)} onClick={() => onAnswer("discard")}>
-                <CircleSlash size={13} /> Discard this one
+                <X size={13} /> Discard this one
               </Button>
             </div>
           ) : null}
@@ -234,7 +234,7 @@ export function HeldActions({ card, settle, approve, discard, size = "md" }: { c
           settle.mutate({ messageId: card.id, decision: "discard" }, { onSuccess: () => forgetPictures(files.flatMap((item) => [item.id, ...(item.poster ? [item.poster] : [])])) });
         }}
       >
-        <CircleSlash size={size === "sm" ? 14 : 16} /> {discard}
+        <X size={size === "sm" ? 14 : 16} /> {discard}
       </Button>
     </>
   );

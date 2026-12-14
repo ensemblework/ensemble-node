@@ -14,7 +14,7 @@
  * ComposerPendingApprovalPanel (MIT License, Copyright (c) 2026 T3 Tools Inc.).
  */
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, CircleStop, ExternalLink, FileCode2, Hammer } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ExternalLink, FileCode2, Square, Wrench } from "lucide-react";
 import { pageAddress, takeoverReady } from "@/lib/captures";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { approvalCheckpoint, decisionCheckpoint, type Checkpoint } from "@/lib/checkpoints";
@@ -339,7 +339,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
                   title="Stop the run"
                   className="inline-flex h-7 items-center gap-1 rounded-md bg-ink/[.05] px-2 text-xs text-muted transition-colors duration-100 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                 >
-                  {stop.isPending ? <Spinner size={14} /> : <CircleStop size={13} />} Stop
+                  {stop.isPending ? <Spinner size={14} /> : <Square size={12} fill="currentColor" />} Stop
                 </button>
               ) : null}
             </div>
@@ -419,7 +419,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
             className="flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted hover:bg-raised/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40"
           >
             <ChevronRight size={13} className={`shrink-0 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
-            <Hammer size={14} className="shrink-0" aria-hidden />
+            <Wrench size={14} className="shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
               {ended ? `Worked${took !== null ? ` for ${formatElapsed(took)}` : ""}` : "Working"}
               {detail ? ` · ${toolCalls} tool ${toolCalls === 1 ? "call" : "calls"}` : ""}

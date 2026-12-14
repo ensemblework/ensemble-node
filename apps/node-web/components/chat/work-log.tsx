@@ -9,13 +9,20 @@
  * TimelineToolActivityIcon, ShellCommandBlock and CommandOutputPanel (MIT License, Copyright (c) 2026 T3 Tools Inc.).
  */
 import { memo, useState, type ReactNode } from "react";
-import { Bot, Brain, ChevronRight, Eye, Globe, Hammer, Info, MessageCircle, Plug, Search, SquarePen, SquareTerminal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, Eye, Globe, Info, MessageCircle, Plug, Search, SquarePen, SquareTerminal, TriangleAlert, Wrench, X } from "lucide-react";
 import { formatDuration, groupKind, shortPath, stripAnsi, type WorkEntry, type WorkGroup, type WorkItem, type WorkKind } from "@/lib/work-log";
 import { CopyButton } from "./code-block";
 import { RichText } from "./rich-text";
 import { StillMark } from "../motion/agent-activity-mark";
 
-const ICON: Record<WorkKind | "mixed", LucideIcon> = {
+type KindIcon = (props: { size?: number; className?: string; "aria-hidden"?: boolean }) => ReactNode;
+
+/** A helper agent's step: Ensemble's knot, never a robot (spec §3.3). */
+const Knot: KindIcon = ({ className }) => <span className={`inline-flex ${className ?? ""}`} aria-hidden><StillMark /></span>;
+/** Thinking: a 6 px muted dot, no icon (spec §3.2). */
+const Thought: KindIcon = ({ size = 14, className }) => <span className={`inline-flex items-center justify-center ${className ?? ""}`} style={{ width: size, height: size }} aria-hidden><span className="size-1.5 rounded-full bg-current" /></span>;
+
+const ICON: Record<WorkKind | "mixed", KindIcon> = {
   command: SquareTerminal,
   edit: SquarePen,
   read: Eye,
@@ -24,10 +31,10 @@ const ICON: Record<WorkKind | "mixed", LucideIcon> = {
   fetch: Globe,
   mcp: Plug,
   question: MessageCircle,
-  agent: Bot,
-  thinking: Brain,
+  agent: Knot,
+  thinking: Thought,
   tool: Wrench,
-  mixed: Hammer,
+  mixed: Wrench,
 };
 
 /** Items shown at first, and how many more each "Show earlier" adds. */

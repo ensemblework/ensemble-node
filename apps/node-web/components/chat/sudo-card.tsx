@@ -8,7 +8,7 @@
  * ever sees the password. A computer where sudo needs no password runs it without one; Don't run ends it.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleSlash, FolderOpen, KeyRound, Lock, Monitor, ShieldAlert, ShieldCheck, TerminalSquare } from "lucide-react";
+import { FolderOpen, KeyRound, Lock, Monitor, ShieldAlert, ShieldCheck, TerminalSquare, X } from "lucide-react";
 import { useState } from "react";
 import { sudoCards } from "@/lib/api";
 import { cardWords } from "@/lib/cards";
@@ -159,7 +159,7 @@ export function SudoCard({ message, ctx, node }: { message: Message; ctx: Messag
                 Run without a password
               </Button>
               <Button type="button" size="sm" tone="quiet" busy={busy === "deny"} disabled={Boolean(busy)} onClick={() => void send("deny", async () => ({ action: "deny" }))}>
-                <CircleSlash size={13} aria-hidden /> {words.discard}
+                <X size={13} aria-hidden /> {words.discard}
               </Button>
             </div>
           </form>

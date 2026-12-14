@@ -10,7 +10,7 @@ import { BULLETS } from "@/lib/chat-format";
 import { blocks, boldParts } from "@/lib/markdown";
 import { linkTarget, pieces } from "@/lib/text";
 import { linkLabel } from "@/lib/link-label";
-import { Globe } from "lucide-react";
+import { Globe, Square, SquareCheck } from "lucide-react";
 import { CodeBlock } from "./code-block";
 
 /** Who a handle is in the open conversation, so its mentions show its face and colour (GrokBot). */
@@ -163,7 +163,7 @@ export function RichText({
               {block.items.map((item, at) => (
                 <li key={at} className="flex gap-2" style={item.depth ? { paddingLeft: `${item.depth * 1.25}rem` } : undefined}>
                   <span className={`shrink-0 text-faint ${item.ordered ? "min-w-[1.25rem] text-right tabular-nums" : "w-3 text-center"}`} aria-hidden={!item.ordered || undefined}>
-                    {item.task !== null ? (item.task ? "☑" : "☐") : item.ordered ? `${item.number}.` : BULLETS[item.depth % BULLETS.length]}
+                    {item.task !== null ? (item.task ? <SquareCheck size={14} className="mt-1 inline text-muted" aria-label="Done" role="img" /> : <Square size={14} className="mt-1 inline text-muted" aria-label="Open" role="img" />) : item.ordered ? `${item.number}.` : BULLETS[item.depth % BULLETS.length]}
                   </span>
                   <span className="min-w-0 flex-1 whitespace-pre-wrap">
                     <Inline text={item.text} handles={handles} />

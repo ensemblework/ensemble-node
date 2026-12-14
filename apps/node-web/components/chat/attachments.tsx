@@ -300,7 +300,7 @@ export function AttachButton({ attachments, hint, disabled }: { attachments: Att
         onClick={() => setMenu(!menu)}
         className={`inline-flex size-9 items-center justify-center rounded-full transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink enabled:active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-40 ${menu ? "bg-raised text-ink" : "text-muted"}`}
       >
-        <Plus size={20} strokeWidth={1.75} />
+        <Plus size={18} />
       </button>
       {menu ? (
         <div

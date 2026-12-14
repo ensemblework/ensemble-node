@@ -76,6 +76,7 @@ try {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       const sends = [];
+      const patches = [];
       const order = [];
       let signedIn = true;
       await page.route("**/api/**", async (route) => {
@@ -99,6 +100,13 @@ try {
         if (path === "/api/node/routines") return json({ routines: [] });
         if (path.endsWith("/memory")) return json({ memories: [] });
         if (/^\/api\/node\/rooms\/[^/]+\/(requests)$/.test(path)) return json({ requests: [] });
+        const nodePatch = /^\/api\/node\/nodes\/([^/]+)$/.exec(path);
+        if (nodePatch && request.method() === "PATCH") {
+          const saved = state.boot.nodes.find((row) => row.id === nodePatch[1]);
+          patches.push(request.postDataJSON());
+          Object.assign(saved, request.postDataJSON());
+          return json({ node: saved });
+        }
         if (/^\/api\/node\/rooms\/[^/]+\/stop$/.test(path)) return (order.push("stop"), json({ stopped: 1 }));
         const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
         if (read) return json({});
@@ -161,6 +169,19 @@ try {
       await timeline.getByText("this month 24%").waitFor();
       await gone();
       assert.equal(await page.getByRole("button", { name: "Send", exact: true }).count(), 1, "Send is back once the node is done");
+
+      // The chip left of Send: the node's model, thinking and permissions in one popover above the composer (spec §7).
+      const chip = page.locator("[data-model-chip]");
+      await chip.click();
+      const popover = page.getByRole("dialog", { name: "Scout's model and permissions" });
+      await popover.getByRole("radio", { name: "Medium", exact: true }).waitFor();
+      assert.ok((await popover.boundingBox()).y + (await popover.boundingBox()).height <= (await chip.boundingBox()).y + 1, "it opens above the composer");
+      await page.waitForTimeout(250);
+      await shot("model-chip");
+      await popover.getByRole("radio", { name: "Medium", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector("[data-model-chip]")?.getAttribute("title")?.includes("Medium"));
+      assert.deepEqual(patches.at(-1), { effort: "medium" }, "thinking saves at once");
+      await page.keyboard.press("Escape");
 
       // A refused send shows inline with Retry, and no working row; Retry sends it again and the node shows working.
       await box.fill("Please fail this send");

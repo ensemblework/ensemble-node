@@ -482,6 +482,13 @@ export function Drawer({ open, onClose, title, children, side = "right" }: { ope
       <div
         ref={panelRef}
         data-drawer-panel
+        onClickCapture={(event) => {
+          // A link that leaves (Computers, All routines, a routine's page) asks the same as closing; a new tab does not.
+          const link = (event.target as Element).closest?.("a[href]");
+          if (!link || link.getAttribute("target") === "_blank" || !hooks.current.guard || hooks.current.guard()) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         style={side === "right" && viewport >= 768 ? { width: shownWidth } : undefined}
         className={
           side === "left"

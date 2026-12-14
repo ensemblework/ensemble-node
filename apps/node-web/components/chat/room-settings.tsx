@@ -181,9 +181,20 @@ export function RoomSettings({
   const [crewSection, setCrewSection] = useState<CrewSection | null>(null);
   const crewOpener = useRef<CrewSection | null>(null);
   const crewList = useRef<HTMLDivElement>(null);
+  // Closing the panel drops a typed name (closing asked first) and goes back to the list.
   useEffect(() => {
-    if (!open) setCrewSection(null);
-  }, [open]);
+    if (open) return;
+    setCrewSection(null);
+    setTitle(room.title);
+    setTitleError(null);
+  }, [open, room.title]);
+  // A rename saved here or elsewhere replaces a name that was not being edited.
+  const savedTitle = useRef(room.title);
+  useEffect(() => {
+    const before = savedTitle.current;
+    savedTitle.current = room.title;
+    setTitle((value) => (value === before ? room.title : value));
+  }, [room.title]);
   useEffect(() => {
     if (crewSection || !crewOpener.current) return;
     crewList.current?.querySelector<HTMLElement>(`[data-settings-row="${crewOpener.current}"]`)?.focus();
@@ -398,6 +409,7 @@ export function RoomSettings({
     const shown = (n: number | undefined) => (n === undefined ? null : n === 0 ? "None" : String(n));
     // A typed name stays across Back, marked on its row; closing asks before dropping it.
     const nameDirty = creator && title.trim() !== room.title;
+    const discardName = () => !nameDirty || confirm(`Discard the unsaved name “${title.trim()}”?`);
     const body =
       crewSection === "name" ? (
         <SettingsSection title="Name" onBack={back}>
@@ -464,7 +476,7 @@ export function RoomSettings({
         </SettingsSection>
       ) : crewSection === "pins" ? (
         <SettingsSection title="Pinned messages" hint={`Everyone in this crew sees these. Up to ${limits.pins}. Choose one to go to it in the chat.`} onBack={back}>
-          <PinsList room={room} who={pinAuthors(room, me, boot.nodes)} onJump={(messageId) => onJump?.(messageId)} />
+          <PinsList room={room} who={pinAuthors(room, me, boot.nodes)} onJump={(messageId) => { if (discardName()) onJump?.(messageId); }} />
         </SettingsSection>
       ) : (
         <div ref={crewList} className="space-y-4">
@@ -509,7 +521,7 @@ export function RoomSettings({
       );
     return (
       <Drawer open={open} onClose={onClose} title="Crew settings">
-        <DrawerGuard ask={nameDirty ? () => confirm(`Discard the unsaved name “${title.trim()}”?`) : null} />
+        <DrawerGuard ask={nameDirty ? discardName : null} />
         {body}
       </Drawer>
     );

@@ -100,6 +100,8 @@ async function open({ width, theme }) {
       if (patch.name && state.boot.nodes.some((item) => item.id !== node[1] && item.name === patch.name)) return json({ error: `You already have a node called “${patch.name}”. Pick another name.` }, 409);
       const row = state.boot.nodes.find((item) => item.id === node[1]);
       Object.assign(row, { ...patch, autonomy: { ...row.autonomy, ...(patch.autonomy ?? {}) } });
+      // As the hub does: a DM is named after its node.
+      if (patch.name) for (const room of state.boot.rooms) if (room.kind === "dm" && room.members.some((member) => member.node?.id === node[1])) room.title = patch.name;
       return json({ node: row });
     }
     const pins = /^\/api\/node\/rooms\/([^/]+)\/pins$/.exec(path);
@@ -171,7 +173,8 @@ try {
     await modes.getByRole("radio", { name: /Ask permissions/ }).check();
     await until(() => state.calls.some((call) => call.body.autonomy?.permissionMode === "ask"), "the mode is sent to the node");
     // A save that fails puts the mode back: the radio, the row and this browser's copy.
-    await modes.getByRole("radio", { name: /Run unattended/ }).check();
+    // click, not check: the failed save can put the radio back before check() looks.
+    await modes.getByRole("radio", { name: /Run unattended/ }).click();
     await page.getByText("Ensemble did not answer. Try again.").first().waitFor();
     await until(async () => await modes.getByRole("radio", { name: /Ask permissions/ }).isChecked(), "the radio goes back");
     assert.equal(await page.evaluate(() => localStorage.getItem("node.permission-mode.v1:scout")), "ask", "this browser's copy goes back");
@@ -210,15 +213,6 @@ try {
     await until(() => asked !== null, "closing asks about unsaved instructions");
     assert.match(asked, /unsaved changes to Scout's instructions/);
     assert.ok(await settings.isVisible(), "the drawer stays");
-    await settings.locator('[data-settings-row="instructions"]').click();
-    assert.equal(await instructions.inputValue(), "Check every source twice.\nCite every claim.", "the draft is kept");
-    const before = state.calls.length;
-    await settings.getByRole("button", { name: "Save", exact: true }).click();
-    await until(() => state.calls.length > before, "instructions saved");
-    assert.deepEqual(state.calls.at(-1).body, { charter: "Check every source twice.\nCite every claim." }, "Instructions saves only the instructions");
-    await settings.getByRole("button", { name: "Back from Instructions" }).click();
-    await until(async () => (await valueOf(settings, "instructions")) === "Check every source twice.", "the row reads the saved first line");
-
     // Profile: a name another node has is refused where Save was pressed.
     await settings.locator('[data-settings-row="profile"]').click();
     await settings.getByRole("textbox", { name: "Handle", exact: true }).waitFor();
@@ -228,9 +222,23 @@ try {
     await nameField.fill("Docs");
     await settings.getByRole("button", { name: "Save", exact: true }).click();
     await settings.getByText("You already have a node called “Docs”. Pick another name.").waitFor();
-    await nameField.fill("Scout");
+    // A rename renames the DM after the node: the panel stays where it is and the unsaved instructions stay.
+    await nameField.fill("Scout Two");
+    await settings.getByRole("button", { name: "Save", exact: true }).click();
+    await until(() => state.boot.rooms.find((room) => room.id === "dm").title === "Scout Two", "renamed");
+    await page.locator("header").getByText("Scout Two").first().waitFor({ state: "attached" });
+    assert.ok(await settings.getByRole("button", { name: "Back from Profile" }).isVisible(), "still in Profile after the DM is renamed");
     await settings.getByRole("button", { name: "Back from Profile" }).click();
-    assert.equal(await valueOf(settings, "profile"), "@scout · Researcher", "a draft back at the saved values is not unsaved");
+    assert.equal(await valueOf(settings, "profile"), "@scout · Researcher", "the saved profile is not unsaved");
+    assert.equal(await valueOf(settings, "instructions"), "Unsaved", "the instructions draft survived the rename");
+    await settings.locator('[data-settings-row="instructions"]').click();
+    assert.equal(await instructions.inputValue(), "Check every source twice.\nCite every claim.", "the draft is kept");
+    const before = state.calls.length;
+    await settings.getByRole("button", { name: "Save", exact: true }).click();
+    await until(() => state.calls.length > before, "instructions saved");
+    assert.deepEqual(state.calls.at(-1).body, { charter: "Check every source twice.\nCite every claim." }, "Instructions saves only the instructions");
+    await settings.getByRole("button", { name: "Back from Instructions" }).click();
+    await until(async () => (await valueOf(settings, "instructions")) === "Check every source twice.", "the row reads the saved first line");
 
     // Pinned messages: one goes to its message in the chat.
     await settings.locator('[data-settings-row="pins"]').click();

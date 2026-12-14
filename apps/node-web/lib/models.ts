@@ -1,4 +1,5 @@
 /** The model picker's pure parts: groups, names and the detail line under each model. */
+import { agentName } from "./session";
 import type { ModelOption } from "./types";
 
 export const INCLUDED_PROVIDER = "ensemble";
@@ -58,4 +59,19 @@ export function filterModels(options: readonly ModelOption[], query: string): Mo
   const q = query.trim().toLowerCase();
   if (!q) return [...options];
   return options.filter((row) => [row.label, row.model, row.vendor, row.computer, row.provider].some((value) => value?.toLowerCase().includes(q)));
+}
+
+/**
+ * A node's model in a settings row, the words the phone app shows too: its short name, then where it runs,
+ * "Included", "Your key" or an AI plan's vendor ("GPT-5 mini · Included"). No model is the default, included.
+ */
+export function modelSummary(options: readonly ModelOption[], provider: string | null | undefined, model: string | null | undefined, fallback: string): { name: string; where: string; model: string; provider: string | null } {
+  const preset = options.find((row) => row.default);
+  const current = model ? options.find((row) => sameModel(row, provider, model)) : preset;
+  const name = current ? shortModelName(current.label) : model ?? fallback;
+  // Without the full list (it is slow: keys and plans are looked up), a coding agent's id names an AI plan.
+  const agent = provider && agentName(provider) !== provider ? agentName(provider) : null;
+  const group = current ? groupOf(current) : !provider || provider === INCLUDED_PROVIDER ? "included" : agent ? "plans" : "keys";
+  const where = group === "included" ? "Included" : group === "keys" ? "Your key" : (current?.vendor ?? agent ?? current?.provider ?? provider ?? "Included");
+  return { name, where, model: model ?? preset?.model ?? fallback, provider: model ? (provider ?? null) : (preset?.provider ?? null) };
 }

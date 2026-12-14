@@ -1074,7 +1074,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       )}
       </div>
       <RoomSettings
-        key={room.id + room.title}
+        key={room.id}
         room={room}
         boot={boot.data}
         open={panel === "settings"}

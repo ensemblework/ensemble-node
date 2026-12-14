@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Crown, Download, Handshake, LogOut, MailPlus, Plus, ShieldCheck, Trash2, UserMinus, UserPlus, X } from "lucide-react";
+import { Crown, Download, Handshake, LogOut, MailPlus, Pencil, Pin, Plus, Repeat, Reply, ShieldCheck, Trash2, UserMinus, UserPlus, UsersRound, X } from "lucide-react";
+import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { ENSEMBLE_LINKS } from "@/lib/config";
-import { keys, limitsOf, putRoom, useRoomRequests, useRoomStatus } from "@/lib/hooks";
+import { keys, limitsOf, putRoom, useBootstrap, useRoomRequests, useRoomStatus, useRoutines } from "@/lib/hooks";
+import { useSharedSurfaces } from "@/lib/embed-client";
 import { awayLine, presenceBadge, requestKind, requestState, requestUndecided } from "@/lib/rooms";
 import { ago } from "@/lib/text";
 import { grantLabel, helperThread } from "@/lib/threads";
@@ -14,7 +16,10 @@ import { toast } from "@/lib/toast";
 import type { Bootstrap, GroupMode, Member, NodeFull, NodePublic, Room, RoomInvite } from "@/lib/types";
 import { NodeAvatar, PersonAvatar } from "../node-avatar";
 import { NodeSettings } from "../node-settings";
-import { Button, Drawer, External, Field, Input, Notice, Pill, Segmented, SettingRow } from "../ui";
+import { RoomAvatar } from "../room-avatar";
+import { RoutineRow } from "../routines";
+import { Button, Drawer, DrawerGuard, External, Field, Input, Notice, Pill, Segmented, SettingRow, SettingsGroup, SettingsLink, SettingsSection, Spinner } from "../ui";
+import { PinsList, pinAuthors } from "./pins";
 import { useKeepHelper } from "./helper-thread";
 import { PresenceDot } from "./room-cards";
 import { MyStatus } from "./room-people";
@@ -44,6 +49,35 @@ function KeepHelperButton({ helper }: { helper: NodePublic }) {
     </Button>
   );
 }
+
+/** The routines that report in this crew, as on the Routines page; new ones are made there. */
+function CrewRoutines({ room }: { room: Room }) {
+  const boot = useBootstrap();
+  const list = useRoutines();
+  if (!boot.data || list.isLoading) return <div className="flex justify-center py-2 text-muted"><Spinner /></div>;
+  if (list.error) return <p className="text-sm text-danger">{list.error.message}</p>;
+  const here = (list.data ?? []).filter((row) => row.roomId === room.id);
+  return (
+    <div className="space-y-2.5">
+      {here.length ? (
+        <ul className="space-y-2">
+          {here.map((routine) => (
+            <li key={routine.id}>
+              <RoutineRow routine={routine} boot={boot.data!} compact />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">None yet. A routine of one of its nodes can report here.</p>
+      )}
+      <Link href="/routines" className="inline-block text-sm link-quiet">
+        All routines
+      </Link>
+    </div>
+  );
+}
+
+type CrewSection = "name" | "members" | "mode" | "routines" | "pins";
 
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -141,6 +175,36 @@ export function RoomSettings({
   const [busy, setBusy] = useState<string | null>(null);
   const [mode, setMode] = useState<GroupMode | undefined>(room.mode);
   useEffect(() => setMode(room.mode), [room.mode]);
+  // A crew's settings are a list of rows, each opening its section (the phone app shows the same).
+  const embedded = useSharedSurfaces();
+  const crewRoutines = useRoutines(open && room.kind === "crew" && !embedded);
+  const [crewSection, setCrewSection] = useState<CrewSection | null>(null);
+  const crewOpener = useRef<CrewSection | null>(null);
+  const crewList = useRef<HTMLDivElement>(null);
+  // Closing the panel drops a typed name (closing asked first) and goes back to the list.
+  useEffect(() => {
+    if (open) return;
+    setCrewSection(null);
+    setTitle(room.title);
+    setTitleError(null);
+  }, [open, room.title]);
+  // A rename saved here or elsewhere replaces a name that was not being edited.
+  const savedTitle = useRef(room.title);
+  useEffect(() => {
+    const before = savedTitle.current;
+    savedTitle.current = room.title;
+    setTitle((value) => (value === before ? room.title : value));
+  }, [room.title]);
+  useEffect(() => {
+    if (crewSection || !crewOpener.current) return;
+    crewList.current?.querySelector<HTMLElement>(`[data-settings-row="${crewOpener.current}"]`)?.focus();
+    crewOpener.current = null;
+  }, [crewSection]);
+  const openCrew = (id: CrewSection) => {
+    crewOpener.current = id;
+    setError(null);
+    setCrewSection(id);
+  };
 
   const act = async (name: string, work: () => Promise<unknown>, done?: string): Promise<boolean> => {
     setError(null);
@@ -264,7 +328,7 @@ export function RoomSettings({
   const footer = (
     <section className="flex flex-wrap gap-2 border-t border-line pt-4">
       <Button tone="ghost" onClick={onExport}>
-        <Download size={15} /> Export as Markdown
+        <Download size={16} aria-hidden /> Export chat
       </Button>
       {room.kind === "room" && !creator ? (
         <Button tone="danger" busy={busy === "leave"} onClick={leave}>
@@ -294,7 +358,7 @@ export function RoomSettings({
     const node = boot.nodes.find((row) => row.id === nodeMembers[0]?.node.id);
     return (
       <Drawer open={open} onClose={onClose} title="Node settings">
-        {node ? <NodeSettings key={node.id} node={node} onExport={onExport} /> : <Notice tone="error">This node is not available.</Notice>}
+        {node ? <NodeSettings key={node.id} node={node} room={room} onExport={onExport} onJump={onJump} /> : <Notice tone="error">This node is not available.</Notice>}
       </Drawer>
     );
   }
@@ -314,7 +378,7 @@ export function RoomSettings({
           <section className="flex flex-wrap gap-2 border-t border-line pt-4">
             {!kept && helper ? <KeepHelperButton helper={helper.node} /> : null}
             <Button tone="ghost" onClick={onExport}>
-              <Download size={15} /> Export as Markdown
+              <Download size={16} aria-hidden /> Export chat
             </Button>
             <Button
               tone="danger"
@@ -337,54 +401,128 @@ export function RoomSettings({
   }
 
   if (room.kind === "crew") {
+    const back = () => setCrewSection(null);
+    const members = [...nodeMembers].sort((a, b) => Number(b.lead) - Number(a.lead));
+    const outside = boot.nodes.filter((node) => !inRoom.has(node.id));
+    const modeLabel = GROUP_MODES.find((row) => row.id === mode)?.label;
+    const routineCount = crewRoutines.data?.filter((row) => row.roomId === room.id).length;
+    const shown = (n: number | undefined) => (n === undefined ? null : n === 0 ? "None" : String(n));
+    // A typed name stays across Back, marked on its row; closing asks before dropping it.
+    const nameDirty = creator && title.trim() !== room.title;
+    const discardName = () => !nameDirty || confirm(`Discard the unsaved name “${title.trim()}”?`);
+    const body =
+      crewSection === "name" ? (
+        <SettingsSection title="Name" onBack={back}>
+          {titleField ?? <p className="text-sm">{room.title}</p>}
+        </SettingsSection>
+      ) : crewSection === "members" ? (
+        <SettingsSection title="Members" hint="The lead takes every message nobody is @mentioned in, plans, and hands out work." onBack={back}>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <ul className="divide-y divide-line overflow-hidden rounded-xl bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]" aria-label="Members">
+            {members.map((member) => (
+              <li key={member.id} className="flex min-h-14 items-center gap-2.5 px-3 py-2">
+                <NodeAvatar node={member.node} size={28} dim={member.node.status === "paused"} />
+                <span className="min-w-0 flex-1" title={`${member.node.name} · @${member.handle}${member.node.role ? ` · ${member.node.role}` : ""}`}>
+                  <span className="flex items-center gap-1.5 truncate text-[14px] font-medium">
+                    {member.node.name}
+                    {member.lead ? (
+                      <span className="inline-flex items-center gap-1 text-[12px] font-normal text-muted">
+                        <Crown size={14} aria-hidden /> Lead
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="block truncate text-[12.5px] text-muted">@{member.handle}{member.node.role ? ` · ${member.node.role}` : ""}</span>
+                </span>
+                {!member.lead ? (
+                  <SmallButton onClick={() => void makeLead(member)} disabled={Boolean(busy)} title="Make this node the crew's lead">
+                    <Crown size={14} aria-hidden /> Make lead
+                  </SmallButton>
+                ) : null}
+                <SmallButton tone="danger" onClick={() => void removeNode(member)} disabled={Boolean(busy) || nodeMembers.length <= 1} title={nodeMembers.length <= 1 ? "A crew keeps at least one node" : "Remove from the crew (the node itself stays)"}>
+                  <UserMinus size={14} aria-hidden /> Remove
+                </SmallButton>
+              </li>
+            ))}
+          </ul>
+          {outside.length ? (
+            <div className="space-y-2">
+              <h4 className="text-[13px] font-medium">Add</h4>
+              <ul className="divide-y divide-line overflow-hidden rounded-xl bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]" aria-label="Your other nodes">
+                {outside.map((node) => (
+                  <li key={node.id} className="flex min-h-12 items-center gap-2.5 px-3 py-1.5">
+                    <NodeAvatar node={node} size={24} dim={node.status === "paused"} />
+                    <span className="min-w-0 flex-1 truncate text-[13.5px]" title={`${node.name} · @${node.slug}${node.role ? ` · ${node.role}` : ""}`}>
+                      {node.name} <span className="text-[12.5px] text-muted">@{node.slug}</span>
+                    </span>
+                    <SmallButton onClick={() => void addNode(node)} disabled={Boolean(busy) || nodeMembers.length >= limits.crewNodes} title={nodeMembers.length >= limits.crewNodes ? `A crew holds up to ${limits.crewNodes} nodes` : `Add @${node.slug} to the crew`}>
+                      <Plus size={14} aria-hidden /> Add
+                    </SmallButton>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <p className="text-xs text-muted">A crew holds up to {limits.crewNodes} nodes. Make a new node from New.</p>
+        </SettingsSection>
+      ) : crewSection === "mode" && mode ? (
+        <SettingsSection title="Group answers" hint="When a message names several nodes." onBack={back}>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          {creator ? <Segmented label="Group answers" value={mode} onChange={changeMode} options={GROUP_MODES} /> : <p className="text-sm">{modeLabel}</p>}
+          <p className="text-[13px] leading-5 text-muted">{groupModeInfo(room.kind, creator)}</p>
+        </SettingsSection>
+      ) : crewSection === "routines" ? (
+        <SettingsSection title="Routines" hint="Routines of this crew's nodes that report here." onBack={back}>
+          <CrewRoutines room={room} />
+        </SettingsSection>
+      ) : crewSection === "pins" ? (
+        <SettingsSection title="Pinned messages" hint={`Everyone in this crew sees these. Up to ${limits.pins}. Choose one to go to it in the chat.`} onBack={back}>
+          <PinsList room={room} who={pinAuthors(room, me, boot.nodes)} onJump={(messageId) => { if (discardName()) onJump?.(messageId); }} />
+        </SettingsSection>
+      ) : (
+        <div ref={crewList} className="space-y-4">
+          <div className="flex flex-col items-center gap-2 pb-1 pt-2 text-center">
+            <RoomAvatar room={room} size={64} />
+            <div className="min-w-0 max-w-full">
+              <div className="truncate text-[17px] font-semibold tracking-[-0.01em]">{room.title}</div>
+              <div className="truncate text-[13px] text-faint">{nodeMembers.length} {nodeMembers.length === 1 ? "node" : "nodes"}</div>
+            </div>
+          </div>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <SettingsGroup>
+            <SettingsLink section="name" icon={<Pencil size={16} />} label="Name" value={nameDirty ? <span className="text-warn">Unsaved</span> : room.title} onClick={() => openCrew("name")} />
+            <SettingsLink section="members" icon={<UsersRound size={16} />} label="Members" value={`${nodeMembers.length} ${nodeMembers.length === 1 ? "node" : "nodes"}`} onClick={() => openCrew("members")} />
+            {mode ? <SettingsLink section="mode" icon={<Reply size={16} />} label="Group answers" value={modeLabel} onClick={() => openCrew("mode")} /> : null}
+          </SettingsGroup>
+          <SettingsGroup>
+            {embedded ? null : <SettingsLink section="routines" icon={<Repeat size={16} />} label="Routines" value={shown(routineCount)} onClick={() => openCrew("routines")} />}
+            <SettingsLink section="pins" icon={<Pin size={16} />} label="Pinned messages" value={shown(room.pinned.length)} onClick={() => openCrew("pins")} />
+          </SettingsGroup>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button tone="ghost" onClick={onExport}>
+              <Download size={16} aria-hidden /> Export chat
+            </Button>
+            {creator ? (
+              <Button
+                tone="danger"
+                busy={busy === "delete"}
+                onClick={() => {
+                  if (!confirm(`Delete the crew “${room.title}”? Its nodes stay.`)) return;
+                  void act("delete", async () => {
+                    await api(`/api/node/rooms/${room.id}`, { method: "DELETE" });
+                    router.replace("/chat");
+                  });
+                }}
+              >
+                <Trash2 size={16} aria-hidden /> Delete crew
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      );
     return (
       <Drawer open={open} onClose={onClose} title="Crew settings">
-        <div className="space-y-6">
-          {titleField}
-          {error ? <Notice tone="error">{error}</Notice> : null}
-          {modeRow}
-          <Section title={`Nodes in this crew (${nodeMembers.length})`} hint="The lead takes every message nobody is @mentioned in, plans, and hands out work.">
-            <ul className="space-y-1.5">
-              {nodeMembers.map((member) =>
-                nodeRow(
-                  member,
-                  <>
-                    {!member.lead ? (
-                      <SmallButton onClick={() => void makeLead(member)} disabled={Boolean(busy)} title="Make this node the crew's lead">
-                        <Crown size={13} /> Make lead
-                      </SmallButton>
-                    ) : null}
-                    <SmallButton tone="danger" onClick={() => void removeNode(member)} disabled={Boolean(busy) || nodeMembers.length <= 1} title={nodeMembers.length <= 1 ? "A crew keeps at least one node" : "Remove from the crew (the node itself stays)"}>
-                      <UserMinus size={13} /> Remove
-                    </SmallButton>
-                  </>,
-                ),
-              )}
-            </ul>
-          </Section>
-          <Section title="Your nodes" hint={`A crew holds up to ${limits.crewNodes} nodes. Make a new node from New.`}>
-            <ul className="space-y-1.5">
-              {boot.nodes.map((node) => (
-                <li key={node.id} className="flex items-center gap-2.5 rounded-xl border border-line bg-bg px-2.5 py-2">
-                  <NodeAvatar node={node} size={24} dim={node.status === "paused"} />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {node.name} <span className="font-mono text-xs text-muted">@{node.slug}</span>
-                  </span>
-                  {inRoom.has(node.id) ? (
-                    <span className="inline-flex items-center gap-1 px-2 text-xs text-ok">
-                      <Check size={13} /> In the crew
-                    </span>
-                  ) : (
-                    <SmallButton onClick={() => void addNode(node)} disabled={Boolean(busy) || nodeMembers.length >= limits.crewNodes}>
-                      <Plus size={13} /> Add
-                    </SmallButton>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Section>
-          {footer}
-        </div>
+        <DrawerGuard ask={nameDirty ? discardName : null} />
+        {body}
       </Drawer>
     );
   }

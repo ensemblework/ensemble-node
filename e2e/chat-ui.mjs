@@ -263,6 +263,7 @@ try {
     assert.equal(await page.locator("header").getByRole("button", { name: /^Scout's model:/ }).count(), 0, "a DM header shows no model");
     await page.getByRole("button", { name: "Scout", exact: true }).click();
     const details = page.getByRole("dialog", { name: "Node settings", exact: true });
+    await details.locator('[data-settings-row="model"]').click();
     await details.getByRole("button", { name: /^Chat model:/ }).click();
     await page.getByRole("listbox", { name: "Chat model", exact: true }).waitFor();
     await searchFocus(page.getByRole("textbox", { name: "Find a model", exact: true }));
@@ -313,6 +314,7 @@ try {
     }
     await page.goto(`${WEB}/n/scout`);
     const settings = page.getByRole("dialog", { name: "Node settings", exact: true });
+    await settings.locator('[data-settings-row="profile"]').click();
     const appearance = settings.getByRole("group", { name: "Appearance", exact: true });
     const drawerBody = settings.locator("[data-drawer-body]");
     const drawerHeader = settings.locator("[data-drawer-header]");
@@ -353,10 +355,12 @@ try {
     assert.deepEqual(state.boot.nodes[0].avatar, { shape: "hex", eyes: "line", color: "#B39DDB" });
     await page.reload();
     await page.getByRole("button", { name: "Scout's settings", exact: true }).click();
+    await settings.locator('[data-settings-row="profile"]').click();
     await appearance.waitFor();
     if (width >= 768) assert.equal(await settings.getByRole("separator", { name: "Settings panel width", exact: true }).getAttribute("aria-valuenow"), String(expectedDrawerWidth), "drawer width persists");
     assert.equal(await appearance.getByRole("button", { name: "hex", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await appearance.getByRole("button", { name: "line eyes", exact: true }).getAttribute("aria-pressed"), "true");
+    await settings.getByRole("button", { name: "Back from Profile", exact: true }).click();
     if (width === 1440) {
       const hello = settings.getByRole("button", { name: "Say hello to Scout", exact: true });
       await hello.click();

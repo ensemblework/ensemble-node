@@ -4,7 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { useBootstrap, useModels } from "@/lib/hooks";
-import { filterModels, modelDetail, modelName, modelSections, sameModel, shortModelName } from "@/lib/models";
+import { filterModels, modelDetail, modelName, modelSections, modelSummary, sameModel, shortModelName } from "@/lib/models";
 import type { ModelOption } from "@/lib/types";
 import { External, InfoTip, Spinner } from "./ui";
 import { ModelLogo } from "./model-logo";
@@ -18,6 +18,12 @@ export function useModelOptions(full: boolean): { options: ModelOption[]; fallba
   const models = useModels(full);
   const options = models.data?.options ?? boot.data?.models.options ?? [];
   return { options, fallback: models.data?.default ?? boot.data?.models.default ?? "gpt-5-mini", loading: full && models.isFetching && !models.data, problems: models.data?.problems ?? [] };
+}
+
+/** A node's model in a settings row ("GPT-5 mini · Included"); see `modelSummary`. Never asks for the slow full list. */
+export function useModelSummary(value: ModelChoice): ReturnType<typeof modelSummary> {
+  const { options, fallback } = useModelOptions(false);
+  return modelSummary(options, value.provider, value.model, fallback);
 }
 
 /**
@@ -70,6 +76,8 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
 
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
+      // A closed picker leaves Escape to the drawer or page around it.
+      if (!open) return;
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
@@ -100,7 +108,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
           <span className="block truncate">{option.label}</span>
           <span className="block truncate text-xs text-muted">{modelDetail(option)}</span>
         </span>
-        {selected ? <Check size={15} className="shrink-0" /> : null}
+        {selected ? <Check size={16} className="shrink-0" /> : null}
       </button>
     );
   };
@@ -123,7 +131,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
             <span className="block truncate">{name}</span>
             {current ? <span className="block truncate text-xs text-muted">{modelDetail(current)}</span> : null}
           </span>
-          {busy ? <Spinner /> : <ChevronDown size={15} className="shrink-0 text-muted" />}
+          {busy ? <Spinner /> : <ChevronDown size={16} className="shrink-0 text-muted" />}
         </button>
       ) : (
         <button
@@ -138,7 +146,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
         >
           <ModelLogo model={actualModel} provider={value.provider} size={14} decorative />
           <span className="truncate">{current ? shortModelName(current.label) : value.model ? name : shortModelName(preset?.label ?? fallback)}</span>
-          {busy ? <Spinner size={14} /> : <ChevronDown size={12} className="shrink-0" />}
+          {busy ? <Spinner size={14} /> : <ChevronDown size={14} className="shrink-0" />}
         </button>
       )}
 
@@ -169,7 +177,7 @@ export function ModelPicker({ value, onChange, variant = "field", disabled, labe
                 <span className="block truncate">Default{preset ? ` · ${shortModelName(preset.label)}` : ""}</span>
                 <span className="block truncate text-xs text-muted">Included with Ensemble</span>
               </span>
-              {!value.model ? <Check size={15} className="shrink-0" /> : null}
+              {!value.model ? <Check size={16} className="shrink-0" /> : null}
             </button>
           ) : null}
           {sections.map((section, index) => (

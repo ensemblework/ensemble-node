@@ -329,6 +329,7 @@ try {
       // A crew answers coordinated or with independent views: one row, its words in the ⓘ.
       await page.getByRole("button", { name: "Site crew settings", exact: true }).click();
       const crew = page.getByRole("dialog", { name: "Crew settings", exact: true });
+      await crew.locator('[data-settings-row="mode"]').click();
       const modes = crew.getByRole("radiogroup", { name: "Group answers" });
       await modes.waitFor();
       assert.equal(await modes.getByRole("radio", { name: "Coordinated" }).getAttribute("aria-checked"), "true");
@@ -344,6 +345,7 @@ try {
       // A node's memories: markers, pin, change the words, restore an archived one, delete.
       await page.goto(`${WEB}/n/a3`);
       const settings = page.getByRole("dialog", { name: "Node settings" });
+      await settings.locator('[data-settings-row="memory"]').click();
       const list = settings.locator("[data-memories]");
       await list.getByText("Run coding work with GitHub Copilot.").waitFor();
       const row = (text) => list.locator("li").filter({ hasText: text });
@@ -362,7 +364,8 @@ try {
       await row("deploys from main").getByLabel("About this memory").getByText("Pinned").waitFor();
       assert.deepEqual(state.calls.find((call) => call.memory === "m3"), { memory: "m3", body: { pinned: true } });
       assert.ok(await unpin.isDisabled(), "the first row stays busy while its own request runs");
-      await page.keyboard.press("Escape");
+      // Close, not Escape: Escape in a settings section goes back to the list first.
+      await settings.getByRole("button", { name: "Close", exact: true }).click();
       await settings.waitFor({ state: "detached" });
       release();
       await page.getByText("That memory changed while you were saving; it was not replaced.").waitFor();

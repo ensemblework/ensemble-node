@@ -394,6 +394,7 @@ try {
 
     // The node's own captures, in its settings.
     await page.goto(`${WEB}/r/dm-builder?settings=1`);
+    await page.getByRole("dialog", { name: "Node settings" }).locator('[data-settings-row="captures"]').click();
     const captures = page.getByRole("region", { name: "Builder's captures" });
     await captures.waitFor();
     await captures.scrollIntoViewIfNeeded();

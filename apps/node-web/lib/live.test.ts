@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { busySnapshot, live, roomSnapshot, subscribeBusy, subscribeRoom } from "./live";
+import { answeredIn, busySnapshot, expectSnapshot, live, roomSnapshot, subscribeBusy, subscribeRoom } from "./live";
 
 test("reply text is applied once per frame, and only its own room hears about it", () => {
   live.reset();
@@ -96,4 +96,83 @@ test("a node waiting for its owner's answer shows as waiting, not thinking, unti
   live.flush();
   assert.deepEqual(roomSnapshot("room"), []);
   live.reset();
+});
+
+test("a reply I wait for shows at once and ends when its node starts", () => {
+  live.reset();
+  let heard = 0;
+  const stop = subscribeRoom("dm", () => (heard += 1));
+  try {
+    live.expect("dm", { nodeId: "n1", clientId: "c1", private: false });
+    assert.equal(expectSnapshot("dm")?.nodeId, "n1");
+    assert.equal(expectSnapshot("dm")?.busyAtSend, false);
+    assert.ok(heard >= 1, "the room hears of it at once");
+    live.sent("dm", "c1", "m1");
+    assert.equal(expectSnapshot("dm")?.messageId, "m1");
+    live.status("dm", "n1", true);
+    assert.equal(expectSnapshot("dm"), null, "the stream's thinking takes over");
+  } finally {
+    stop();
+  }
+});
+
+test("a reply I wait for ends on a reply or Ensemble's line, and only for its own message", () => {
+  live.reset();
+  live.expect("dm", { nodeId: "n1", clientId: "c1", private: false });
+  live.arrived({ roomId: "dm", authorKind: "human", authorNodeId: null, rootMessageId: null });
+  assert.ok(expectSnapshot("dm"), "my own message is not a reply");
+  live.arrived({ roomId: "dm", authorKind: "node", authorNodeId: "n1", rootMessageId: "m1" });
+  assert.equal(expectSnapshot("dm"), null);
+
+  live.expect("dm", { nodeId: "n1", clientId: "c2", private: false });
+  live.unexpect("dm", "other");
+  assert.ok(expectSnapshot("dm"), "another message's failure leaves it");
+  live.arrived({ roomId: "dm", authorKind: "system", authorNodeId: null, rootMessageId: null });
+  assert.equal(expectSnapshot("dm"), null, "a stop or a brake line ends the wait");
+});
+
+test("sent while its node was working: its earlier answer does not end the wait, its next turn does", () => {
+  live.reset();
+  live.status("crew", "lead", true);
+  live.expect("crew", { nodeId: "lead", clientId: "c1", private: false });
+  live.sent("crew", "c1", "m2");
+  assert.equal(expectSnapshot("crew")?.busyAtSend, true);
+  live.delta("crew", "lead", "Still answering the first ask");
+  live.arrived({ roomId: "crew", authorKind: "node", authorNodeId: "lead", rootMessageId: "m1" });
+  assert.ok(expectSnapshot("crew"), "the answer to the earlier message leaves it waiting");
+  live.status("crew", "lead", false);
+  assert.equal(expectSnapshot("crew")?.busyAtSend, false, "the earlier turn ended: the next starts within moments");
+  live.status("crew", "lead", true);
+  assert.equal(expectSnapshot("crew"), null);
+
+  live.status("crew", "lead", true);
+  live.expect("crew", { nodeId: "lead", clientId: "c3", private: false });
+  live.sent("crew", "c3", "m3");
+  live.arrived({ roomId: "crew", authorKind: "node", authorNodeId: "lead", rootMessageId: "m3" });
+  assert.equal(expectSnapshot("crew"), null, "a message that answers it ends the wait");
+});
+
+test("a reply read again with the room ends the wait", () => {
+  const wait = { nodeId: "n1", clientId: "c1", private: false, since: 0, busyAtSend: false, messageId: "m2" };
+  const mine = { id: "m2", seq: 2, authorKind: "human", rootMessageId: null };
+  assert.equal(answeredIn(wait, [mine]), false);
+  assert.equal(answeredIn({ ...wait, messageId: null }, [mine, { id: "m3", seq: 3, authorKind: "node", rootMessageId: "m2" }]), false, "not before the message is in");
+  assert.equal(answeredIn(wait, [{ id: "m1", seq: 1, authorKind: "node", rootMessageId: null }, mine]), false, "an earlier message is not the reply");
+  assert.equal(answeredIn(wait, [mine, { id: "m3", seq: 3, authorKind: "node", rootMessageId: null }]), true);
+  assert.equal(answeredIn({ ...wait, busyAtSend: true }, [mine, { id: "m3", seq: 3, authorKind: "node", rootMessageId: "m1" }]), false, "busy at send: only its own answer");
+  assert.equal(answeredIn({ ...wait, busyAtSend: true }, [mine, { id: "m3", seq: 3, authorKind: "system", rootMessageId: null }]), true);
+});
+
+test("the statuses a new stream sends replace what this window still shows", () => {
+  live.reset();
+  live.status("a", "n1", true);
+  live.delta("a", "n1", "Half a reply");
+  live.status("b", "n2", true);
+  live.flush();
+  live.replace([{ roomId: "a", nodeId: "n1", state: "thinking" }, { roomId: "c", nodeId: "n3", state: "waiting", cardId: "card" }]);
+  live.flush();
+  assert.equal(roomSnapshot("a")[0]!.text, "Half a reply", "a node still thinking keeps what it wrote");
+  assert.deepEqual(roomSnapshot("b"), [], "a node that went quiet meanwhile stops");
+  assert.deepEqual(roomSnapshot("c")[0]!.waiting, { cardId: "card" });
+  assert.deepEqual([...busySnapshot()], ["n1"]);
 });

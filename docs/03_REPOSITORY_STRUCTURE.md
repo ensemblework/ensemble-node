@@ -131,7 +131,8 @@ ensemble-node/
 │   │   ├── model-brand.ts       actual model/provider signature identity (tested)
 │   │   ├── connector-logos.ts   catalog aliases, asset metadata and connector tool identity (tested)
 │   │   ├── hooks.ts             queries, mutations, the event stream
-│   │   ├── live.ts              who is thinking / writing right now (text batched per frame, per room)
+│   │   ├── live.ts              who is thinking / writing right now (text batched per frame, per room), and the reply a sent message waits for
+│   │   ├── stream.ts            the event stream's health: reopening it, spotting a silent one, "Reconnecting…"
 │   │   ├── jump.ts, toast.ts    open a conversation at a message; short notes on screen
 │   │   ├── entity-text.ts       node replies name records by title, not id (tested)
 │   │   ├── seal.ts, secret.ts   the sealed box (WebCrypto; identical to Ensemble's shared-types seal.ts, checked
@@ -200,7 +201,7 @@ ensemble-node/
                                  actions/vercel-deploy (publish main on Vercel)
 ```
 
-`e2e/live-session.mjs` covers a node's live terminal and browser. `e2e/embed.mjs` frames the site in a stub Hub and covers Node inside Ensemble. `e2e/chat-ui.mjs` is the isolated local browser fixture for chat navigation, live arrivals and responsive interaction; `e2e/runtime-cards.mjs` is the same for plan, session and work cards, evidence, helper threads and stopping work; `e2e/routines.mjs` for Routines; `e2e/rooms-v2.mjs` for rooms with other people; `e2e/rooms-v3.mjs` for the work of a room with other people; `e2e/files.mjs` for files in the chat (every kind a node sends, the owner's own files and the composer's refusals); `e2e/chat-cards.mjs` for the cards in the chat (a computer's question, a command as administrator, checkpoints, a node for a crew, the "needs you" marks, file previews and tall screenshots); `e2e/sessions.mjs` for Sessions; `e2e/captures.mjs` for held captures, a run's live view, posters and what a computer can capture. Usage is in [05](05_UI_AND_UX.md#browser-regression).
+`e2e/live-session.mjs` covers a node's live terminal and browser. `e2e/embed.mjs` frames the site in a stub Hub and covers Node inside Ensemble. `e2e/chat-ui.mjs` is the isolated local browser fixture for chat navigation, live arrivals and responsive interaction; `e2e/chat-send.mjs` for what a send shows (the node working at once, Stop, Retry, the stream reconnecting); `e2e/runtime-cards.mjs` is the same for plan, session and work cards, evidence, helper threads and stopping work; `e2e/routines.mjs` for Routines; `e2e/rooms-v2.mjs` for rooms with other people; `e2e/rooms-v3.mjs` for the work of a room with other people; `e2e/files.mjs` for files in the chat (every kind a node sends, the owner's own files and the composer's refusals); `e2e/chat-cards.mjs` for the cards in the chat (a computer's question, a command as administrator, checkpoints, a node for a crew, the "needs you" marks, file previews and tall screenshots); `e2e/sessions.mjs` for Sessions; `e2e/captures.mjs` for held captures, a run's live view, posters and what a computer can capture. Usage is in [05](05_UI_AND_UX.md#browser-regression).
 
 ## Where a change belongs
 

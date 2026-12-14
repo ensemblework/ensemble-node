@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, resendInput, sendBody, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
+import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, replyExpectedFrom, resendInput, sendBody, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
 
 test("view filters match what the server sends for people and nodes", () => {
   assert.equal(matchesAuthor({ authorKind: "system" }, "people"), true);
@@ -154,4 +154,34 @@ test("the New divider skips what the unread count skips: status lines and cards 
   ];
   assert.equal(firstUnread(list, 4, "me"), "c");
   assert.equal(firstUnread(list.slice(0, 2), 4, "me"), null);
+});
+
+test("the node of mine that will answer what I send, so it shows working at once", () => {
+  const node = (id: string, handle: string, accountId = "me", extra: Partial<{ lead: boolean; status: "active" | "paused" }> = {}) => ({
+    id: `m-${id}`, kind: "node" as const, handle, accountId, representative: true, lead: extra.lead ?? false,
+    node: { id, ownerId: accountId, slug: handle, name: handle, role: "Role", avatar: { shape: "orb", color: "#000", eyes: "dot" } as never, status: extra.status ?? "active" },
+  });
+  const me = { id: "p-me", kind: "person" as const, handle: "mira", accountId: "me", role: "owner", name: "Mira", responsibility: null, me: true };
+  const ask = (kind: string, members: Parameters<typeof replyExpectedFrom>[0]["members"], body: string, isPrivate = false, fileTarget = false) => replyExpectedFrom({ kind, meId: "me", members, body, private: isPrivate, fileTarget });
+
+  assert.equal(ask("dm", [me, node("scout", "scout")], "Hello"), "scout");
+  assert.equal(ask("dm", [me, node("scout", "scout", "me", { status: "paused" })], "Wake up"), "scout", "my message wakes a paused node in its chat");
+  assert.equal(ask("dm", [me, node("scout", "scout")], "stop"), null, "a stop is not answered");
+  assert.equal(ask("dm", [me, node("scout", "scout")], "Stop all!"), null);
+  assert.equal(ask("dm", [me, node("scout", "scout")], "Stop the build when it fails"), "scout");
+  assert.equal(ask("dm", [me, node("scout", "scout")], "Open this", false, true), null, "a file question goes elsewhere");
+
+  const crew = [me, node("lead", "lead", "me", { lead: true }), node("writer", "writer"), node("dozy", "dozy", "me", { status: "paused" })];
+  assert.equal(ask("crew", crew, "Plan the launch"), "lead");
+  assert.equal(ask("crew", crew, "@writer draft the post"), "writer");
+  assert.equal(ask("crew", crew, "email me@writer.example"), "lead", "an address is not a mention");
+  assert.equal(ask("crew", crew, "@dozy are you there?"), "dozy", "naming a paused node wakes it");
+  assert.equal(ask("crew", [me, node("lead", "lead", "me", { lead: true, status: "paused" })], "Plan it"), null, "a paused lead does not wake by itself");
+
+  const room = [me, node("lead", "lead", "me", { lead: true }), node("atlas", "atlas", "ben", { lead: true })];
+  assert.equal(ask("room", room, "Morning all"), null, "the shared thread: nobody of mine is sure to answer");
+  assert.equal(ask("room", room, "What's left?", true), "lead", "asking my nodes privately: my lead answers");
+  assert.equal(ask("room", room, "@lead summarise"), "lead");
+  assert.equal(ask("room", room, "@atlas can you check?"), null, "someone else's node");
+  assert.equal(ask("task", room, "Hi"), null);
 });

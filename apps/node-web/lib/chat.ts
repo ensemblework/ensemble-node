@@ -3,7 +3,7 @@ import { messageFiles } from "./attachments";
 import { readableBody } from "./entity-text";
 import { evidenceCount, mediaItems } from "./evidence";
 import { isWorkCard } from "./plan";
-import type { Message, MessageFile, ReplyTo } from "./types";
+import type { Member, Message, MessageFile, NodeMember, ReplyTo } from "./types";
 import { wireQuotes, type FileQuote, type FileTarget } from "./original-files";
 
 /** All: everything. people: what people wrote, and system lines. nodes: what nodes wrote. mentions: messages that mention me. */
@@ -204,7 +204,8 @@ export function previewIsFiles(message: Pick<Message, "authorKind" | "body" | "d
 }
 
 /** What I send to a room. `files` are already in my Files; only their ids go to the server. */
-export type SendInput = { body: string; private: boolean; clientId: string; replyTo?: ReplyTo; files?: MessageFile[]; fileQuotes?: FileQuote[]; fileTarget?: FileTarget };
+/** `expect`: the node that should answer (`replyExpectedFrom`); it shows working at once. Not sent to the server. */
+export type SendInput = { body: string; private: boolean; clientId: string; replyTo?: ReplyTo; files?: MessageFile[]; fileQuotes?: FileQuote[]; fileTarget?: FileTarget; expect?: string };
 
 /** The body of `POST /api/node/rooms/:id/messages`. */
 export function sendBody(input: SendInput): { body: string; private: boolean; clientId: string; replyToId?: string; files?: string[]; fileQuotes?: FileQuote[] } {
@@ -251,4 +252,26 @@ export function resendInput(message: Message): SendInput {
     ...(message.data?.fileQuotes?.length ? { fileQuotes: message.data.fileQuotes } : {}),
     ...(message.data?.fileTarget ? { fileTarget: message.data.fileTarget } : {}),
   };
+}
+
+/** "stop" or "stop all" (the API's own words, node/stop.ts): it stops work at once, and no node answers it. */
+const STOP_COMMAND = /^\/?\s*stop(?:\s+(?:all|everything|it all))?\s*[.!]*\s*$/i;
+
+/**
+ * The node of mine that will answer what I send here, so its working row shows at once; null when no reply
+ * of mine is sure to come (someone else's node, a room's shared thread nobody of mine was named in, a stop, a
+ * file question routed elsewhere). A DM's node answers; in a crew the node I name, or the lead; in a room with
+ * other people the node I name, or my lead when I ask my nodes privately. A paused node wakes only in its DM
+ * or when I name it.
+ */
+export function replyExpectedFrom(input: { kind: string; meId: string; members: ReadonlyArray<Member>; body: string; private: boolean; fileTarget?: boolean }): string | null {
+  if (input.fileTarget || STOP_COMMAND.test(input.body.trim())) return null;
+  const mine = input.members.filter((row): row is NodeMember => row.kind === "node" && row.accountId === input.meId);
+  if (!mine.length) return null;
+  const named = mine.find((row) => new RegExp(`(^|[^\\w@])@${row.handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(input.body));
+  const awake = (row: NodeMember | undefined) => (row && (row.node.status !== "paused" || row === named || input.kind === "dm") ? row.node.id : null);
+  if (input.kind === "dm") return awake(mine[0]);
+  if (input.kind === "crew") return awake(named ?? mine.find((row) => row.lead));
+  if (input.kind === "room") return named ? awake(named) : input.private ? awake(mine.find((row) => row.lead) ?? (mine.length === 1 ? mine[0] : undefined)) : null;
+  return null;
 }

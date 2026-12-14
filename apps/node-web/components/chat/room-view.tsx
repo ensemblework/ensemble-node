@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Network, Pause, Pin, Search, Settings2, ShieldCheck, Square, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
-import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
+import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, retryAfterFailure, serverAuthor, wideReply, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
@@ -17,22 +17,20 @@ import { cardRunSettings, engineName } from "@/lib/work-log";
 import { isWorkCard, missionView } from "@/lib/plan";
 import { isPeopleRoom, liveTabOf, sharedCopy, tabMarker, tabOf, tabUnreadOf, type RoomTab } from "@/lib/rooms";
 import { newestSessionCards } from "@/lib/session";
-import { TOOL_LABEL } from "@/lib/text";
 import { helperThread, helperThreads, looseThreads, placeThreads, threadLabel, type HelperThread } from "@/lib/threads";
 import { toast, toastError } from "@/lib/toast";
 import type { Bootstrap, Member, Message, MessageFile, NodeFull, NodePublic, PlanData, Room } from "@/lib/types";
-import { workBoard, workingNodeIds } from "@/lib/work";
+import { workingNodeIds } from "@/lib/work";
 import { NodeCompanion } from "../node-companion";
 import { avatarTones, nodeTint } from "../node-avatar";
 import { RoomAvatar } from "../room-avatar";
 import { useAppearance } from "../appearance-provider";
-import { ToolIcon } from "../tool-icon";
 import { Drawer, IconButton, MenuItem, Spinner, useDismiss } from "../ui";
 import { ActivityView } from "../motion/activity-view";
 import { SkeletonRows } from "../motion/skeletons";
 import { Composer, type ComposerDraft, type MentionOption } from "./composer";
 import { HelperThreadView } from "./helper-thread";
-import { authorLabel, MessageItem, replyOf, type MessageContext } from "./message";
+import { authorLabel, MessageItem, NameLine, replyOf, type MessageContext } from "./message";
 import { PinnedBar, PinsDrawer } from "./pins";
 import { PlanCard } from "./plan-card";
 import { MentionLooks, RichText } from "./rich-text";
@@ -50,7 +48,9 @@ import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../wor
 import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useConversationShown, useFileWorkspace } from "../files/workspace";
-import { WorkingStatus } from "../working-status";
+import { ActivityLine } from "./activity-line";
+import { StillMark } from "../motion/agent-activity-mark";
+import { StepsRow } from "./steps-row";
 import { embeddedNow, pageSeen, reportSignedOut, useHostVisible } from "@/lib/embed-client";
 import { loginPath } from "@/lib/next-path";
 import { conversationInView } from "@/lib/room-presence";
@@ -67,7 +67,7 @@ const SUGGESTIONS: Record<Room["kind"], string[]> = {
 const FILTERS: Array<{ id: ViewFilter; label: string; icon: typeof Users; empty: string }> = [
   { id: "all", label: "Everything", icon: MessagesSquare, empty: "" },
   { id: "people", label: "People only", icon: UserRound, empty: "Nobody has written here yet." },
-  { id: "nodes", label: "Nodes only", icon: Bot, empty: "No node has written here yet." },
+  { id: "nodes", label: "Nodes only", icon: Network, empty: "No node has written here yet." },
   { id: "mentions", label: "Mentions of me", icon: AtSign, empty: "Nobody has mentioned you in what is loaded." },
 ];
 
@@ -86,7 +86,7 @@ function PeopleEmpty({ tab, title, onSuggest, disabled }: { tab: RoomTab; title:
   const suggestions = room ? ["@leads status", "Who can take the API changes this week?"] : ["What did I miss here?", "Draft a short update on my work for the room"];
   return (
     <div className="flex flex-col items-center py-14 text-center">
-      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${room ? "bg-raised text-muted" : "bg-private/10 text-private"}`}>{room ? <Users size={26} strokeWidth={1.6} /> : <Lock size={24} strokeWidth={1.6} />}</span>
+      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${room ? "bg-raised text-muted" : "bg-private/10 text-private"}`}>{room ? <Users size={26} /> : <Lock size={24} />}</span>
       <h2 className="mt-4 text-xl font-semibold">{room ? `Welcome to ${title}` : "Your crew, here"}</h2>
       <p className="mt-2 max-w-md text-sm text-muted">
         {room
@@ -164,7 +164,6 @@ export function RoomView({ roomId }: { roomId: string }) {
   const seenSeq = useRef(0);
   const missingChecked = useRef(false);
   const opened = useRef<{ read: number; last: number } | null>(null);
-  const scrollIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
   if (room && !opened.current) {
     opened.current = { read: isPeople ? tabMarker(room, tab) : (room.readSeq ?? room.lastSeq), last: room.lastSeq };
     seenSeq.current = opened.current.read;
@@ -221,9 +220,6 @@ export function RoomView({ roomId }: { roomId: string }) {
   // Each tab's unread as Ensemble counts it, and the newest message the shown tab has.
   const tabCounts = isPeople && room ? tabUnreadOf(room) : { room: 0, crew: 0 };
   const tabNewest = useMemo(() => timeline.reduce((max, row) => (row.sending || row.id.startsWith("local-") || (isPeople && tabOf(row) !== tab) ? max : Math.max(max, row.seq)), 0), [timeline, isPeople, tab]);
-  // What runs here, from what is loaded: Stop asks first when it is more than a reply being written.
-  const board = useMemo(() => workBoard(whole, meId, (id) => (id ? (nodes.get(id)?.ownerId ?? null) : null)), [whole, meId, nodes]);
-  const working = board.length > 0;
   // Helpers' rooms show as threads under the message that brought them in, or in the strip.
   const rooms = boot.data?.rooms;
   const threads = useMemo(() => helperThreads(rooms ?? []), [rooms]);
@@ -502,8 +498,12 @@ export function RoomView({ roomId }: { roomId: string }) {
 
   // The node of mine that will answer what I send now, if any (lib/chat.ts `replyExpectedFrom`).
   const expectFor = useCallback(
-    (body: string, isPrivate: boolean, fileTarget = false) => (room && meId ? (replyExpectedFrom({ kind: room.kind, meId, members: room.members, body, private: isPrivate, fileTarget }) ?? undefined) : undefined),
+    (body: string, isPrivate: boolean, fileTarget = false) => (room && meId ? (replyExpectedFrom({ kind: room.kind, meId, members: room.members, body, private: isPrivate, fileTarget, mode: room.mode }) ?? undefined) : undefined),
     [room, meId],
+  );
+  const retry = useMemo(
+    () => (room ? retryAfterFailure(whole, meId, (message) => replyExpectedFrom({ kind: room.kind, meId, members: room.members, body: message.body, private: message.private, mode: room.mode })?.nodeId ?? null) : null),
+    [whole, meId, room],
   );
   // The reply came in while the stream missed it (read again with the room): the wait ends.
   const waitAnswered = expecting ? answeredIn(expecting, whole) : false;
@@ -526,6 +526,13 @@ export function RoomView({ roomId }: { roomId: string }) {
       pinned: new Set(room.pinned ?? []),
       onReply: (message: Message) => setReply(message),
       onJump: (messageId: string) => void jumpTo(messageId),
+      // Sent while its node was working: it reads this next, until its next turn starts (lib/live.ts `busyAtSend`).
+      readsNext: (message: Message) => (expecting?.busyAtSend && (message.clientId === expecting.clientId || message.id === expecting.messageId) ? (nodes.get(expecting.nodeId)?.name ?? null) : null),
+      // The newest failed turn my own message started: that message again, as it was (files, reply, quotes), as a new message.
+      retryAfter: (failed: Message) => (retry?.errorId === failed.id ? () => {
+        const input = { ...resendInput(retry.message), clientId: crypto.randomUUID() };
+        sendMessage({ ...input, expect: expectFor(input.body, input.private, Boolean(input.fileTarget)) });
+      } : null),
       onRetry: (message: Message) => {
         const input = resendInput(message);
         sendMessage({ ...input, expect: expectFor(input.body, input.private, Boolean(input.fileTarget)) });
@@ -581,7 +588,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, expectFor, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
+  }, [boot.data, room, jumpTo, sendMessage, expectFor, expecting, retry, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
 
   if (!boot.data || !ctx || !room) {
     return (
@@ -609,7 +616,9 @@ export function RoomView({ roomId }: { roomId: string }) {
   const myBusy = rows.some((row) => ctx.nodes.get(row.nodeId)?.ownerId === me.id);
   const showLive = filter === "all" || filter === "nodes";
   // In a room with other people, a live reply shows in the tab it is written for (the stream says: My crew, or the Room).
-  const liveHere = isPeople ? rows.filter((row) => liveTabOf(row) === tab) : rows;
+  // Once a reply is posted (with its own steps), its node's row waits for something new from it before it shows again.
+  const shown = rows.filter((row) => !row.posted || row.text || row.waiting);
+  const liveHere = isPeople ? shown.filter((row) => liveTabOf(row) === tab) : shown;
   const spaceName = isPeople && room.spaceId ? (space.data?.space?.name ?? null) : null;
   const whose = (accountId: string) => people.find((person) => person.accountId === accountId)?.name ?? "someone";
   // Who answers where, in a room with other people: said beside each node as it is mentioned.
@@ -702,19 +711,6 @@ export function RoomView({ roomId }: { roomId: string }) {
             )}
           </div>
         </div>
-        {working || myBusy ? (
-          <button
-            type="button"
-            onClick={() => void stopRoom()}
-            disabled={stopping}
-            aria-label="Stop this conversation's work"
-            title="Stop this conversation's work"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-danger/10 px-2.5 text-xs font-medium text-danger transition-[transform,background-color] duration-150 ease-out hover:bg-danger/[.16] enabled:active:scale-[.96] disabled:opacity-50"
-          >
-            {stopping ? <Spinner size={14} /> : <CircleStop size={16} aria-hidden />}
-            <span className="hidden sm:inline">Stop</span>
-          </button>
-        ) : null}
         {work.plans.length || work.sessions.length || work.asks.length || workHelpers.some((row) => row.working || row.messageId === null) ? (
           <IconButton label={focus ? "Close the work panel" : `Work here${workCounts(work).asks ? `, ${workCounts(work).asks} waiting for you` : ""}`} aria-pressed={Boolean(focus)} onClick={() => (focus ? focusWork(null) : openWork(null))} className={`relative ${focus ? "bg-raised text-ink" : ""}`}>
             <ListChecks />
@@ -770,8 +766,9 @@ export function RoomView({ roomId }: { roomId: string }) {
                 <Settings2 size={15} /> {room.kind === "dm" ? "Node settings" : room.kind === "crew" ? "Crew settings" : room.kind === "task" ? "About this helper" : "Room settings"}
               </MenuItem>
               <div className="my-1 border-t border-line" />
+              {/* Always here, even when this page does not know of work running (spec §4.5). It and the composer's Stop both stop everything of mine here: replies, plans and their runs. */}
               <MenuItem tone="danger" onClick={() => (setMenu(false), void stopRoom())}>
-                <CircleStop size={15} /> Stop this conversation&apos;s work
+                <Square size={14} /> Stop all work here
               </MenuItem>
             </div>
           ) : null}
@@ -844,10 +841,6 @@ export function RoomView({ roomId }: { roomId: string }) {
         ref={scroller}
         onScroll={(event) => {
           const element = event.currentTarget;
-          // A day's pill stuck to the top shows only while the list moves (globals.css `.day-pill`).
-          element.dataset.scrolling = "";
-          if (scrollIdle.current) clearTimeout(scrollIdle.current);
-          scrollIdle.current = setTimeout(() => delete element.dataset.scrolling, 1200);
           const near = element.scrollHeight - element.scrollTop - element.clientHeight < 160;
           stuck.current = near;
           if (near !== atBottom) setAtBottom(near);
@@ -913,7 +906,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           ) : (
             days.map((day) => (
               <section key={day.key} aria-label={day.label}>
-                <DayPill label={day.label} scroller={scroller} />
+                <DayPill label={day.label} />
                 {day.items.map((message, index) => {
                   const previous = day.items[index - 1];
                   const next = day.items[index + 1];
@@ -938,42 +931,25 @@ export function RoomView({ roomId }: { roomId: string }) {
           {showLive
             ? liveHere.map((row) => {
                 const node = ctx.nodes.get(row.nodeId);
+                // In a crew or a room several work at once: each line and reply says who.
+                const crowd = room.kind !== "dm";
+                const cardId = row.waiting?.cardId ?? null;
+                const question = cardId ? () => (asks.some((ask) => ask.id === cardId) ? showAsk(cardId) : void jumpTo(cardId)) : undefined;
                 return (
-                  <div key={row.nodeId} className="mt-5 flex gap-2.5" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
-                    <div className="flex w-[42px] shrink-0 items-end"><NodeCompanion node={node} size={42} thinking={!row.waiting} compact /></div>
-                    <div className="min-w-0 max-w-[86%] flex-1 md:max-w-[78%]">
-                      <div className="mb-1 flex items-center gap-1.5 px-1 text-[12.5px] leading-4">
-                        <span className="node-ink font-medium">{node?.name ?? "A node"}</span> {!row.waiting ? <span className="text-faint"><WorkingStatus writing={Boolean(row.text)} streaming={Boolean(row.text) || row.tools.length > 0} /></span> : null}
-                      </div>
-                      {/* Its call waits for the owner's answer on a card: it goes on by itself once answered. */}
-                      {row.waiting ? (
-                        <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-warn" role="status">
-                          <span className="size-1.5 rounded-full bg-warn motion-safe:animate-pulse" aria-hidden />
-                          Waiting for your answer, then it goes on.
-                          {row.waiting.cardId ? (
-                            <button type="button" onClick={() => { const id = row.waiting!.cardId!; if (asks.some((ask) => ask.id === id)) showAsk(id); else void jumpTo(id); }} className="font-medium text-ink underline-offset-2 hover:underline">
-                              Go to the question
-                            </button>
-                          ) : null}
-                        </p>
-                      ) : null}
-                      {row.tools.length ? (
-                        <div className="mb-1.5 flex flex-wrap gap-1 px-1">
-                          {row.tools.slice(-2).map((tool, at) => (
-                            <span key={at} className="inline-flex h-6 items-center gap-1.5 rounded-md bg-raised/70 px-2 text-xs text-muted">
-                              <ToolIcon name={tool.name} />
-                              <span>{TOOL_LABEL(tool.name)}</span>
-                              {tool.state === "awaiting_approval" ? <span className="text-warn">· needs you</span> : null}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                      {row.text ? (
+                  <div key={row.nodeId} className="mt-5 flex flex-col items-start gap-1" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
+                    {row.steps ? <StepsRow steps={row.tools} count={row.steps} /> : null}
+                    {row.text ? (
+                      <div className={`min-w-0 ${wideReply(row.text) ? "max-w-[94%] md:max-w-[86%]" : "max-w-[86%] md:max-w-[78%]"}`}>
+                        {crowd ? <NameLine node={node} name={node?.name ?? "A node"} /> : null}
                         <div data-message-surface className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
                           <RichText text={row.text} handles={ctx.handles} refs={row.refs ?? []} showIds={row.showIds === true} streaming kindLinks />
                         </div>
-                      ) : null}
-                    </div>
+                      </div>
+                    ) : null}
+                    {/* Waiting on my answer keeps what it wrote so far, with the amber line under it. */}
+                    {!row.text || row.waiting ? (
+                      <ActivityLine node={node} tools={row.tools} note={row.note} since={row.since} waiting={Boolean(row.waiting)} reconnecting={streamDown} name={crowd && !row.text ? (node?.name ?? "A node") : null} onQuestion={question} />
+                    ) : null}
                   </div>
                 );
               })
@@ -1069,6 +1045,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           if (isPeople && tab === "room" && privately) showTab("crew", "bottom");
         }}
         onStop={() => void stopRoom()}
+        modelNode={dmNode ?? (room.kind === "crew" && lead ? boot.data.nodes.find((node) => node.id === lead.id && node.ownerId === me.id) : null)}
       />
       )}
       </div>
@@ -1172,34 +1149,12 @@ function HelperRoomNote({ room, boot }: { room: Room; boot: Bootstrap }) {
   );
 }
 
-/**
- * A day's date pill. It sticks to the top of the list while its day scrolls by, but there it would sit on a
- * card's header, so once stuck it shows only while the list moves and fades away when it stops; where it
- * belongs, between two days, it always shows.
- */
-function DayPill({ label, scroller }: { label: string; scroller: React.RefObject<HTMLDivElement | null> }) {
-  const mark = useRef<HTMLDivElement>(null);
-  const pill = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const root = scroller.current;
-    const at = mark.current;
-    if (!root || !at || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry || !pill.current) return;
-      const stuck = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
-      if (stuck) pill.current.dataset.stuck = "";
-      else delete pill.current.dataset.stuck;
-    }, { root });
-    observer.observe(at);
-    return () => observer.disconnect();
-  }, [scroller]);
+/** A day's date, between two days, in the flow: it never floats over a message (spec §4.1, flat in the flow). */
+function DayPill({ label }: { label: string }) {
   return (
-    <>
-      <div ref={mark} aria-hidden className="h-0" />
-      <div ref={pill} className="day-pill sticky top-1 z-10 my-3 flex justify-center" role="separator">
-        <span className="rounded-full border border-line bg-panel/90 px-3 py-0.5 text-[11px] font-medium text-muted shadow-sm backdrop-blur">{label}</span>
-      </div>
-    </>
+    <div className="day-pill my-4 flex justify-center" role="separator">
+      <span className="rounded-full px-3 py-0.5 text-[11px] font-medium text-faint shadow-[inset_0_0_0_1px_rgb(var(--line))]">{label}</span>
+    </div>
   );
 }
 
@@ -1219,6 +1174,6 @@ function workSubtitle(message: Message, nodes: Map<string, NodePublic>): string 
 
 function workIcon(message: Message) {
   if (message.kind === "run") return <AgentMark agent={cardRunSettings(message.data).engine} size={16} />;
-  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? <Sparkles size={16} className="text-muted" aria-hidden /> : <ListChecks size={16} className="text-muted" aria-hidden />;
+  if (message.kind === "plan") return isWorkCard(message.data as PlanData) ? <span className="inline-flex text-muted" aria-hidden><StillMark /></span> : <ListChecks size={16} className="text-muted" aria-hidden />;
   return null;
 }

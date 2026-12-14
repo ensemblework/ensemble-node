@@ -207,3 +207,35 @@ test("with no sign at all, the wait ends after its limit, even once the message 
     mock.timers.reset();
   }
 });
+
+test("once a reply is posted its live row steps aside until the node does something new", () => {
+  live.reset();
+  live.status("dm", "n1", true);
+  live.tool("dm", "n1", { name: "read_file", state: "ok" });
+  live.tool("dm", "n1", { name: "bash", state: "ok" });
+  live.delta("dm", "n1", "Done.");
+  live.posted("dm", "n1");
+  live.flush();
+  const row = roomSnapshot("dm")[0]!;
+  assert.equal(row.text, "", "the posted words leave the live row");
+  assert.equal(row.steps, 0, "the reply has its own steps row");
+  assert.equal(row.posted, true, "and the live row waits for something new");
+  live.tool("dm", "n1", { name: "web_search", state: "ok" });
+  live.flush();
+  assert.equal(roomSnapshot("dm")[0]!.posted, false);
+  assert.equal(roomSnapshot("dm")[0]!.steps, 1, "only what came after the reply");
+});
+
+test("waiting on my answer keeps the turn's time, and it goes on after the answer", () => {
+  live.reset();
+  live.status("dm", "n1", true);
+  live.flush();
+  const since = roomSnapshot("dm")[0]!.since;
+  assert.ok(since);
+  live.status("dm", "n1", false, undefined, { cardId: "c" });
+  live.flush();
+  assert.equal(roomSnapshot("dm")[0]!.since, since, "waiting keeps it");
+  live.status("dm", "n1", true);
+  live.flush();
+  assert.equal(roomSnapshot("dm")[0]!.since, since, "answered: it does not start again");
+});

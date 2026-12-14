@@ -343,8 +343,8 @@ try {
     // While a node waits for an answer, the chat says so and points to the card.
     await emit("node.status", { roomId: "dm-a3", nodeId: "a3", state: "waiting", cardId: "c-sudo", private: false });
     const waitingRow = timeline.locator('[data-live-row="waiting"]');
-    await waitingRow.getByText("Waiting for your answer, then it goes on.").waitFor();
-    await waitingRow.getByRole("button", { name: "Go to the card" }).click();
+    await waitingRow.locator("[data-waiting-words]").waitFor();
+    await waitingRow.getByRole("button", { name: "Go to the question" }).click();
     await page.waitForFunction(() => {
       const box = document.querySelector("#m-c-sudo")?.getBoundingClientRect();
       return box && box.top < window.innerHeight && box.bottom > 0;

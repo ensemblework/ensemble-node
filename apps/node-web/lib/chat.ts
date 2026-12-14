@@ -5,6 +5,7 @@ import { evidenceCount, mediaItems } from "./evidence";
 import { isWorkCard } from "./plan";
 import type { Member, Message, MessageFile, NodeMember, ReplyTo } from "./types";
 import { wireQuotes, type FileQuote, type FileTarget } from "./original-files";
+import { leadsStatus } from "./rooms";
 
 /** All: everything. people: what people wrote, and system lines. nodes: what nodes wrote. mentions: messages that mention me. */
 export type ViewFilter = "all" | "people" | "nodes" | "mentions";
@@ -258,35 +259,85 @@ export function resendInput(message: Message): SendInput {
 const STOP_COMMAND = /^\/?\s*stop(?:\s+(?:all|everything|it all))?\s*[.!]*\s*$/i;
 
 /**
+ * Mentions as the API reads them (Ensemble `node/mentions.ts` `parseMentions`, ported as it is): `@handle`, and
+ * `@everyone` / `@nodes` for every node. Text in backticks or code fences, an email address and a bare `@` are
+ * not mentions; a handle's trailing `-` or `_` is not part of it. Handles in order, lower case, once each.
+ */
+export function parseMentions(text: string): Array<{ handle: string; special: "everyone" | "nodes" | null }> {
+  const HANDLE = /[a-z0-9][a-z0-9_-]*/iy;
+  const BEFORE_OK = /[\s([{"'>,;]/;
+  const out: Array<{ handle: string; special: "everyone" | "nodes" | null }> = [];
+  let i = 0;
+  let fence = false;
+  while (i < text.length) {
+    if (text.startsWith("```", i)) {
+      fence = !fence;
+      i += 3;
+      continue;
+    }
+    const ch = text[i];
+    if (fence) {
+      i += 1;
+      continue;
+    }
+    if (ch === "`") {
+      const close = text.indexOf("`", i + 1);
+      i = close === -1 ? text.length : close + 1;
+      continue;
+    }
+    if (ch === "@" && (i === 0 || BEFORE_OK.test(text[i - 1] ?? ""))) {
+      HANDLE.lastIndex = i + 1;
+      const match = HANDLE.exec(text);
+      if (match) {
+        let raw = match[0];
+        while (/[_-]$/.test(raw)) raw = raw.slice(0, -1);
+        const handle = raw.toLowerCase();
+        const special = handle === "everyone" || handle === "nodes" ? handle : null;
+        if (!out.some((row) => row.handle === handle)) out.push({ handle, special });
+        i += 1 + raw.length;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  return out;
+}
+
+/**
  * The node of mine that will answer what I send here, and whether it answers in My crew (`private`), so its
  * working row shows at once; null when no reply of mine is sure to come. The same rules as the API's router
- * (Ensemble `node/router.ts` `whoSpeaks`): a DM's node, unless I name a person; in a crew the one node I
- * name, else its lead (also when I name several, or only people); in a room with other people the node of
- * mine I name (my lead answers in the Room, another of mine in My crew), and asking my nodes privately my
- * lead. A paused node wakes only in its DM or when I name it. `stop`, `@leads status` and a file question
- * routed to an editor wake nobody.
+ * (Ensemble `node/router.ts` `whoSpeaks`), with its mentions (`parseMentions`): a DM's node, unless I name a
+ * person; in a crew the one node I name, else its lead (also when I name several, or only people), and with
+ * independent views (`mode`) the first node named; in a room with other people the node of mine I name (my
+ * lead answers in the Room, another of mine in My crew), and asking my nodes privately my lead. A paused node
+ * wakes only in its DM or when I name it. `stop`, `@leads status` and a file question routed to an editor wake nobody.
  */
-export function replyExpectedFrom(input: { kind: string; meId: string; members: ReadonlyArray<Member>; body: string; private: boolean; fileTarget?: boolean }): { nodeId: string; private: boolean } | null {
+export function replyExpectedFrom(input: { kind: string; meId: string; members: ReadonlyArray<Member>; body: string; private: boolean; fileTarget?: boolean; mode?: "coordinated" | "independent" }): { nodeId: string; private: boolean } | null {
   const body = input.body;
   if (input.fileTarget || STOP_COMMAND.test(body.trim())) return null;
-  const names = (handle: string) => new RegExp(`(^|[^\\w@])@${handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(body);
   const nodes = input.members.filter((row): row is NodeMember => row.kind === "node");
   const mine = nodes.filter((row) => row.accountId === input.meId);
   if (!mine.length) return null;
-  const namedPeople = input.members.some((row) => row.kind === "person" && names(row.handle));
-  const everyone = names("everyone");
-  const named = nodes.filter((row) => everyone || names(row.handle));
+  const parsed = parseMentions(body);
+  const byHandle = new Map(input.members.map((row) => [row.handle.toLowerCase(), row]));
+  const allNodes = parsed.some((row) => row.special);
+  const namedRows = parsed.flatMap((row) => (row.special ? [] : byHandle.get(row.handle) ? [byHandle.get(row.handle)!] : []));
+  const named = allNodes ? nodes : namedRows.filter((row): row is NodeMember => row.kind === "node");
+  const namedPeople = namedRows.some((row) => row.kind === "person");
   const awake = (row: NodeMember | undefined, wakes: boolean) => (row && (row.node.status !== "paused" || wakes) ? row.node.id : null);
   const answer = (nodeId: string | null, isPrivate = input.private) => (nodeId ? { nodeId, private: isPrivate } : null);
-  if (input.kind === "dm") return namedPeople || (named.length && !named.includes(mine[0]!)) ? null : answer(awake(mine[0], true));
+  if (input.kind === "dm") return named.includes(mine[0]!) ? answer(awake(mine[0], true)) : namedRows.length ? null : answer(awake(mine[0], true));
   if (input.kind === "crew") {
     if (named.length === 1) return answer(awake(named[0], true));
+    // Independent views: each node named answers on its own first; the lead only brings the answers together after.
+    if (named.length > 1 && input.mode === "independent") return answer(awake(named[0], true));
     if (!named.length && namedPeople) return null;
-    const lead = mine.find((row) => row.lead && row.node.status !== "paused");
+    // A paused node wakes when I name it (the API's `dispatchMessage`), the lead too.
+    const lead = mine.find((row) => row.lead && (row.node.status !== "paused" || named.includes(row)));
     return answer(lead?.node.id ?? mine.find((row) => row.node.status !== "paused" && row.node.role.toLowerCase() === "manager")?.node.id ?? mine.find((row) => row.node.status !== "paused")?.node.id ?? null);
   }
   if (input.kind === "room") {
-    if (/(^|\s)@leads\s+status\b/i.test(body)) return null;
+    if (leadsStatus(body)) return null;
     const own = named.filter((row) => row.accountId === input.meId);
     if (input.private) return own.length ? answer(awake(own[0], true), true) : answer(awake(mine.find((row) => row.representative), false), true);
     // In the Room: my lead answers there; another node of mine answers me in My crew.
@@ -294,4 +345,35 @@ export function replyExpectedFrom(input: { kind: string; meId: string; members: 
     return first ? answer(awake(first, true), !first.representative) : null;
   }
   return null;
+}
+
+/** A reply with a table, a code block or two headings or more widens its bubble (spec §4.1). */
+export function wideReply(body: string): boolean {
+  if (/^\s*```/m.test(body)) return true;
+  if (/^\s*\|.*\|\s*$/m.test(body) && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(body)) return true;
+  return (body.match(/^#{1,6}\s+\S/gm) ?? []).length >= 2;
+}
+
+/** Notices that are not a failed turn (a computer offline, files not tracked): no Retry on them. */
+const NOT_A_TURN = new Set(["computer_offline", "file_tracking"]);
+
+/**
+ * The one failed turn Retry may send again (spec §4.2), with the message of mine to resend: the newest failure
+ * notice, right after my own words (status lines aside), from the node those words were to wake (`expects`,
+ * `replyExpectedFrom`), with nothing of mine after it, sent or not. A routine's, a plan step's or someone else's
+ * turn, a message to a person, an offline or file-tracking notice, or one already retried, has none.
+ */
+export function retryAfterFailure(messages: readonly Message[], meId: string, expects: (message: Message) => string | null): { errorId: string; message: Message } | null {
+  const rows = messages.filter((row) => !row.sending && !row.failed && !row.id.startsWith("local-") && row.kind !== "status");
+  let at = -1;
+  for (let index = rows.length - 1; index >= 0 && at < 0; index -= 1) if (rows[index]!.kind === "error") at = index;
+  const failure = rows[at];
+  if (!failure || NOT_A_TURN.has(String(failure.data?.type ?? ""))) return null;
+  const before = rows.slice(0, at).filter((row) => row.kind !== "error").at(-1);
+  if (!before || before.authorKind !== "human" || before.authorAccountId !== meId || before.kind !== "text" || before.data?.deleted) return null;
+  if (!failure.authorNodeId || expects(before) !== failure.authorNodeId) return null;
+  // Anything of mine after it, also a message on its way or not sent (its own Retry is the one to use).
+  const mineAfter = (row: Message) => row.authorKind === "human" && row.authorAccountId === meId && (row.seq > failure.seq || row.sending || Boolean(row.failed) || row.id.startsWith("local-"));
+  if (messages.some(mineAfter)) return null;
+  return { errorId: failure.id, message: before };
 }

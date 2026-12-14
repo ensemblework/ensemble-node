@@ -1149,7 +1149,7 @@ export function useNodeEvents(enabled: boolean) {
     // Every handler, attached to each stream this page opens (it opens a new one after the old one closed or went quiet).
     const handlers: Array<[string, (event: MessageEvent<string>) => void]> = [];
     const on = (type: string, handler: (event: MessageEvent<string>) => void) => void handlers.push([type, handler]);
-    const onMessage = (event: MessageEvent<string>) => {
+    const onMessage = (event: MessageEvent<string>, fresh: boolean) => {
       const message = JSON.parse(event.data) as Message;
       putMessage(client, message);
       // A plan read with its run cards follows their changes too.
@@ -1158,7 +1158,8 @@ export function useNodeEvents(enabled: boolean) {
       if (message.kind === "plan" && typeof message.data?.routine?.id === "string") laterRoutine(message.data.routine.id);
       // A plan for a task of a room's board shows on its row (`plan`, mine only): the board reads it again.
       if (message.kind === "plan" && message.private) void client.invalidateQueries({ queryKey: keys.board(message.roomId) });
-      if (message.authorNodeId && message.kind !== "files" && message.data?.type !== "file_tracking") live.posted(message.roomId, message.authorNodeId);
+      // A new message of the node's ends the text it was writing; an update of an older one (a card's state) does not.
+      if (fresh && message.authorNodeId && message.kind !== "files" && message.data?.type !== "file_tracking") live.posted(message.roomId, message.authorNodeId);
       if (message.kind === "approval" || message.kind === "run") void client.invalidateQueries({ queryKey: keys.activity });
       // A run card changed: its open view reads the job (and the work log, when open) again.
       if (message.kind === "run" && typeof message.data?.jobId === "string") {
@@ -1177,8 +1178,8 @@ export function useNodeEvents(enabled: boolean) {
       return message;
     };
     // A node's reply, or Ensemble's line about the room: a reply this window waits for may be in.
-    on("node.message", (event) => live.arrived(onMessage(event)));
-    on("node.message.updated", onMessage);
+    on("node.message", (event) => live.arrived(onMessage(event, true)));
+    on("node.message.updated", (event) => onMessage(event, false));
     on("node.sessions", () => { void client.invalidateQueries({ queryKey: ["sessions"] }); void client.invalidateQueries({ queryKey: ["session"] }); });
     on("node.editor-theme", () => { void client.invalidateQueries({ queryKey: ["node-editor-theme"] }); });
     on("node.files", (event: MessageEvent<string>) => { void client.invalidateQueries({ queryKey: ["node-originals"] }); window.dispatchEvent(new CustomEvent("node:originals-changed", { detail: JSON.parse(event.data) })); });
@@ -1193,6 +1194,7 @@ export function useNodeEvents(enabled: boolean) {
       if (typeof data.private === "boolean") live.place(data.roomId, data.nodeId, data.private);
       if (data.frame.type === "delta" && data.frame.text) live.delta(data.roomId, data.nodeId, data.frame.text);
       else if (data.frame.type === "refs") live.refs(data.roomId, data.nodeId, refsOf(data.frame.refs), data.showIds === true);
+      else if (data.frame.type === "status" && data.frame.text) live.note(data.roomId, data.nodeId, data.frame.text);
       else if (data.frame.call) live.tool(data.roomId, data.nodeId, data.frame.call);
     });
     // Who is thinking or waiting now, sent as a stream opens: what this window missed while it had no stream.

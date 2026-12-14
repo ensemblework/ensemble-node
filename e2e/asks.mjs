@@ -52,8 +52,12 @@ function fixture() {
     { id: "dec-browse", source: "ensemble", event: "permission", toolName: "Computer tools", title: "Open vercel.com", detail: { deviceName: "Studio Mac" }, cwd: null, sessionId: null, canAnswer: true, status: "pending", requestedAt: at(-1), expiresAt: at(60) },
   ];
   const boot = { me: { id: "me", name: "Mira Chen", email: "mira@fieldnote.example", verified: true }, nodes, rooms: [room], computers: [{ id: "dev-1", name: "Studio Mac", online: true }], credits: null, invites: [], templates: { nodes: [], crews: [] }, limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"], declineBlockDays: 30 }, models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
-  // Only in the activity feed: an older question that is not on the pages loaded, and a run that waits with no card.
-  return { boot, messages, decisions, older: [], runs: [] };
+  // Waiting runs as Ensemble lists them: swe-2's, whose question has its card here; and one whose question is held for the
+  // plan's lead, which waits on nobody. Neither is a strip entry of its own.
+  decisions.push({ id: "dec8", source: "ensemble", event: "question", toolName: "question", title: "Which branch?", detail: { jobId: "j8", heldForLead: { nodeId: "lead", turnId: "t", at: at(-1) } }, cwd: null, sessionId: "j8", canAnswer: true, status: "pending", requestedAt: at(-1), expiresAt: at(60) });
+  const run = (jobId, title) => ({ id: `run-${jobId}`, nodeId: "swe", roomId: "crew", messageId: "run2", jobId, taskId: `t-${jobId}`, title, status: "waiting_approval", progress: null, summary: null, computer: "Studio Mac", createdAt: at(-1) });
+  // Only in the activity feed: an older question that is not on the pages loaded (added later).
+  return { boot, messages, decisions, older: [], runs: [run("j2", "Finish #322: traces for agent runs"), run("j8", "Pick the branch")], run, fail: null };
 }
 
 const answeredRun = (data) => ({ ...data, status: "answered", decision: "allow", answer: null, answeredAt: at(0), answeredBy: "owner" });
@@ -113,8 +117,12 @@ try {
       }
       const decide = /^\/api\/decisions\/([^/]+)\/decide$/.exec(path);
       if (decide && request.method() === "POST") {
-        // Slow on purpose: the strip drops a question answered here before Ensemble says so.
+        // Slow on purpose: the strip keeps the card it was answered in, sending, until Ensemble says so.
         await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (state.fail === decide[1]) {
+          state.fail = null;
+          return json({ error: "Studio Mac is offline. Try again when it is back." }, 503);
+        }
         const row = state.messages.find((item) => item.data.decisionId === decide[1]);
         if (row) row.data = { ...row.data, status: "allowed", answer: request.postDataJSON().reason ?? "Once", answeredAt: at(0) };
         state.decisions = state.decisions.filter((item) => item.id !== decide[1]);
@@ -137,8 +145,9 @@ try {
     // A cold dev server compiles the page on its first visit and may reload it: let that happen before checking.
     if (width === widths[0]) {
       await page.goto(`${WEB}/r/crew`);
+      await page.locator(".chat-timeline").waitFor({ timeout: 120_000 }).catch(() => undefined);
       await page.waitForLoadState("networkidle").catch(() => undefined);
-      await page.waitForTimeout(3000);
+      await page.waitForTimeout(4000);
     }
     await page.goto(`${WEB}/r/crew`);
     await page.locator(".chat-timeline").waitFor();
@@ -185,17 +194,29 @@ try {
       }
     }
 
-    // 3. Answered inside the strip: it leaves the strip at once, before Ensemble's answer comes back (a local answer).
+    // 3. Answered inside the strip: the card stays there, sending, until Ensemble's answer comes back; then the strip goes on.
     for (let step = 0; step < 3 && !(await strip.innerText()).includes("vercel.com"); step += 1) await strip.getByRole("button", { name: "Next question", exact: true }).click();
     await strip.getByRole("button", { name: /^Answer:/ }).click();
     await strip.locator(".ask-tray-body").waitFor();
     assert.ok((await strip.locator(".ask-tray-body").innerText()).includes("vercel.com"), `${width}: the strip opens the one it names`);
-    const sent = Date.now();
     await strip.locator(".ask-tray-body").getByRole("button", { name: "Just once", exact: true }).click();
-    await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "2", null, { timeout: 1200 });
-    assert.ok(Date.now() - sent < 1500, `${width}: gone from the strip before the answer came back`);
+    await page.waitForTimeout(400);
+    assert.ok((await strip.innerText()).includes("Sending…"), `${width}: sending, in the strip`);
+    assert.ok((await strip.locator(".ask-tray-body").innerText()).includes("vercel.com"), `${width}: the card stays while its answer is on its way`);
+    await shoot("strip-sending");
+    await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "2", null, { timeout: 5000 });
     await card("a1").locator("[data-checkpoint]").waitFor();
-    await page.waitForTimeout(1800); // Ensemble's answer comes back, and the card is read once more.
+    assert.ok(!(await strip.locator(".ask-tray-body").innerText()).includes("vercel.com"), `${width}: then the next one`);
+
+    // 3b. A failed answer in the strip: the card stays, with Ensemble's reason and its buttons back.
+    state.fail = "dec1";
+    for (let step = 0; step < 3 && !(await strip.locator(".ask-tray-body").innerText()).includes("Run npm test?"); step += 1) await strip.getByRole("button", { name: "Next question", exact: true }).click();
+    await strip.locator(".ask-tray-body").getByRole("button", { name: "Allow once", exact: true }).click();
+    await strip.locator(".ask-tray-body").getByText("Studio Mac is offline", { exact: false }).waitFor({ timeout: 5000 });
+    assert.equal(await strip.locator(".ask-tray-body").getByRole("button", { name: "Allow once", exact: true }).isEnabled(), true, `${width}: it can be answered again`);
+    assert.equal(await strip.getAttribute("data-ask-count"), "2");
+    await shoot("strip-failed");
+    await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
 
     // 4. Answered in Ensemble's Needs me while this page missed the card's own update: `node.needs` naming it settles it here.
     const q1 = state.messages.find((row) => row.id === "q1");
@@ -224,15 +245,18 @@ try {
     await strip.locator(".ask-tray-body").getByRole("button", { name: "Post", exact: true }).click();
     await strip.waitFor({ state: "detached", timeout: 5000 });
 
-    // 7. A run that waits on me with no question card here: the strip names it and Answer opens it in the work panel.
-    state.runs.push({ id: "run-9", nodeId: "swe", roomId: "crew", messageId: "run2", jobId: "j9", taskId: "t9", title: "Deploy the docs", status: "waiting_approval", progress: null, summary: null, computer: "Studio Mac", createdAt: at(-1) });
-    await emit("node.needs", { kind: "approval" });
+    // 7. A run's question Needs me lists with no card here: the strip names it and answers it in place.
+    state.decisions.push({ id: "dec9", source: "ensemble", event: "permission", toolName: "Bash", title: "Run the deploy script?", detail: { command: "./deploy.sh docs", jobId: "j9" }, cwd: "/work/ensemble", sessionId: "j9", canAnswer: true, status: "pending", requestedAt: at(0), expiresAt: at(60) });
+    state.runs.push(state.run("j9", "Deploy the docs"));
+    await emit("node.needs", { kind: "decision", id: "dec9" });
     await strip.waitFor({ timeout: 5000 });
-    assert.ok((await strip.innerText()).includes("Deploy the docs"), `${width}: the waiting run is named`);
+    assert.equal(await strip.getAttribute("data-ask-count"), "1", `${width}: the held and the carded runs are no entries`);
+    assert.ok((await strip.innerText()).includes("Run the deploy script?"), `${width}: the run's question is named`);
     await strip.getByRole("button", { name: /^Answer:/ }).click();
-    if (phone) await page.getByRole("dialog").waitFor({ timeout: 5000 });
-    else await page.locator("[data-work-panel]").waitFor({ timeout: 5000 });
-    await shoot("run-waiting");
+    await strip.locator(".ask-tray-body").getByText("./deploy.sh docs").waitFor();
+    await shoot("run-question");
+    await strip.locator(".ask-tray-body").getByRole("button", { name: /^Allow/ }).first().click();
+    await strip.waitFor({ state: "detached", timeout: 5000 });
 
     assert.deepEqual(errors, [], `${width}: no page errors`);
     if (unexpected.size) console.log(`unmocked at ${width}: ${[...unexpected].join(", ")}`);

@@ -446,15 +446,28 @@ export function useLocalAnswer(messageId: string): LocalAnswer | undefined {
   return useSyncExternalStore(onAnswers, () => localAnswers.get(messageId), () => undefined);
 }
 
+/** Where an answer given here stands: on its way to Ensemble, or answered (the card may still say pending). */
+export type AnswerState = "sending" | "answered";
+
 /**
- * Of these cards, the ones answered here: on their way to Ensemble, or answered while the card may still say pending.
- * The strip above the composer drops them at once; one whose answer fails comes back, with its error on the card.
+ * Answers given here, by card id and by decision id (`useSettle`, `useDecide`): on their way, or answered here (a local
+ * answer). A failed answer is neither: its card asks again, with its error.
  */
-export function useAnsweredHere(ids: readonly string[]): ReadonlySet<string> {
-  const sending = useMutationState({ filters: { mutationKey: ANSWER_KEY, status: "pending" }, select: (mutation) => { const input = mutation.state.variables as { cardId?: string; messageId?: string } | undefined; return input?.cardId ?? input?.messageId ?? ""; } });
-  const key = useSyncExternalStore(onAnswers, () => ids.filter((id) => localAnswers.has(id)).join(" "), () => "");
-  const sent = sending.filter((id) => id && ids.includes(id)).join(" ");
-  return useMemo(() => new Set([...(key ? key.split(" ") : []), ...(sent ? sent.split(" ") : [])]), [key, sent]);
+export function useAnswerStates(): ReadonlyMap<string, AnswerState> {
+  const sending = useMutationState({
+    filters: { mutationKey: ANSWER_KEY, status: "pending" },
+    select: (mutation) => {
+      const input = mutation.state.variables as { cardId?: string; messageId?: string; id?: string } | undefined;
+      return [input?.cardId, input?.messageId, input?.id].filter(Boolean).join(" ");
+    },
+  }).join(" ");
+  const answered = useSyncExternalStore(onAnswers, () => [...localAnswers.keys()].join(" "), () => "");
+  return useMemo(() => {
+    const states = new Map<string, AnswerState>();
+    for (const id of answered ? answered.split(" ") : []) states.set(id, "answered");
+    for (const id of sending ? sending.split(" ") : []) if (!states.has(id)) states.set(id, "sending");
+    return states;
+  }, [sending, answered]);
 }
 
 /** A run approval answered in this tab: Ensemble's list drops it, so its run card keeps the checkpoint from here. */

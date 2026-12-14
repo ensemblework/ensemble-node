@@ -251,6 +251,6 @@ test("a card waits on its owner as Ensemble's Needs me counts it: not while its 
   assert.equal(waitsOnOwner({ type: "login", status: "needs_code" }, now), true);
   assert.equal(waitsOnOwner({ type: "secret", status: "saving", savingAt: "2026-12-15T09:59:50Z" }, now), false, "a save under way");
   assert.equal(waitsOnOwner({ type: "secret", status: "saving", savingAt: "2026-12-15T09:58:00Z" }, now), true, "a stuck save asks again");
-  assert.equal(waitsOnOwner({ type: "live", status: "pending" }, now), false, "a live view is shown, not asked");
+  assert.equal(waitsOnOwner({ type: "device_code", status: "pending" }, now), true, "as Needs me lists any pending card");
   assert.equal(waitsOnOwner({ type: "post", status: "posted" }, now), false);
 });

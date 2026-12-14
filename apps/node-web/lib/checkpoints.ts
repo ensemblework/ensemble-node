@@ -37,7 +37,7 @@ const SECRET_SAVE_STALE_MS = 30_000;
  */
 export function waitsOnOwner(data: CardData, now = Date.now()): boolean {
   const status = text(data?.status) || "pending";
-  if (status === "pending") return data?.type !== "live" && data?.type !== "device_code";
+  if (status === "pending") return true;
   if (data?.type === "login") return status === "working" || status === "needs_code";
   if (data?.type === "secret" && status === "saving") return typeof data?.savingAt === "string" && now - Date.parse(data.savingAt) > SECRET_SAVE_STALE_MS;
   return false;

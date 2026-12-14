@@ -332,7 +332,8 @@ export function replyExpectedFrom(input: { kind: string; meId: string; members: 
     // Independent views: each node named answers on its own first; the lead only brings the answers together after.
     if (named.length > 1 && input.mode === "independent") return answer(awake(named[0], true));
     if (!named.length && namedPeople) return null;
-    const lead = mine.find((row) => row.lead && row.node.status !== "paused");
+    // A paused node wakes when I name it (the API's `dispatchMessage`), the lead too.
+    const lead = mine.find((row) => row.lead && (row.node.status !== "paused" || named.includes(row)));
     return answer(lead?.node.id ?? mine.find((row) => row.node.status !== "paused" && row.node.role.toLowerCase() === "manager")?.node.id ?? mine.find((row) => row.node.status !== "paused")?.node.id ?? null);
   }
   if (input.kind === "room") {
@@ -358,10 +359,11 @@ const NOT_A_TURN = new Set(["computer_offline", "file_tracking"]);
 
 /**
  * The one failed turn Retry may send again (spec §4.2), with the message of mine to resend: the newest failure
- * notice, right after my own words (status lines aside), with nothing of mine after it. A routine's, a plan
- * step's or someone else's turn, an offline or file-tracking notice, or one already retried, has none.
+ * notice, right after my own words (status lines aside), from the node those words were to wake (`expects`,
+ * `replyExpectedFrom`), with nothing of mine after it, sent or not. A routine's, a plan step's or someone else's
+ * turn, a message to a person, an offline or file-tracking notice, or one already retried, has none.
  */
-export function retryAfterFailure(messages: readonly Message[], meId: string): { errorId: string; message: Message } | null {
+export function retryAfterFailure(messages: readonly Message[], meId: string, expects: (message: Message) => string | null): { errorId: string; message: Message } | null {
   const rows = messages.filter((row) => !row.sending && !row.failed && !row.id.startsWith("local-") && row.kind !== "status");
   let at = -1;
   for (let index = rows.length - 1; index >= 0 && at < 0; index -= 1) if (rows[index]!.kind === "error") at = index;
@@ -369,6 +371,9 @@ export function retryAfterFailure(messages: readonly Message[], meId: string): {
   if (!failure || NOT_A_TURN.has(String(failure.data?.type ?? ""))) return null;
   const before = rows.slice(0, at).filter((row) => row.kind !== "error").at(-1);
   if (!before || before.authorKind !== "human" || before.authorAccountId !== meId || before.kind !== "text" || before.data?.deleted) return null;
-  if (rows.slice(at + 1).some((row) => row.authorKind === "human" && row.authorAccountId === meId)) return null;
+  if (!failure.authorNodeId || expects(before) !== failure.authorNodeId) return null;
+  // Anything of mine after it, also a message on its way or not sent (its own Retry is the one to use).
+  const mineAfter = (row: Message) => row.authorKind === "human" && row.authorAccountId === meId && (row.seq > failure.seq || row.sending || Boolean(row.failed) || row.id.startsWith("local-"));
+  if (messages.some(mineAfter)) return null;
   return { errorId: failure.id, message: before };
 }

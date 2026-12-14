@@ -187,6 +187,7 @@ test("the node of mine that will answer what I send, as the API's router picks i
   assert.deepEqual(ask("crew", crew, "@dozy are you there?"), who("dozy"), "naming a paused node wakes it");
   assert.equal(ask("crew", [...crew, ben], "@ben can you check?"), null, "only people named: nobody");
   assert.deepEqual(ask("crew", [me, node("lead", "lead", "me", { lead: true, status: "paused" }), node("boss", "boss", "me", { role: "Manager" })], "Plan it"), who("boss"), "a paused lead: the manager");
+  assert.deepEqual(ask("crew", [me, node("lead", "lead", "me", { lead: true, status: "paused" }), node("boss", "boss", "me")], "@lead and @boss, plan it"), who("lead"), "a paused lead named among others wakes and answers");
 
   const room = [me, ben, node("lead", "lead", "me", { representative: true }), node("helper", "helper"), node("atlas", "atlas", "ben", { representative: true })];
   assert.equal(ask("room", room, "Morning all"), null, "the shared thread: nobody of mine is sure to answer");
@@ -219,12 +220,17 @@ test("mentions read as the API reads them", async () => {
 test("Retry only on the newest failure that my own message started", () => {
   const row = (id: string, seq: number, extra: Partial<Parameters<typeof retryAfterFailure>[0][number]> = {}) => ({ id, roomId: "r", seq, authorKind: "human", authorAccountId: "me", authorNodeId: null, kind: "text", body: id, data: {}, private: false, mentions: [], rootMessageId: null, clientId: null, createdAt: "", ...extra }) as Parameters<typeof retryAfterFailure>[0][number];
   const failed = (id: string, seq: number, type?: string) => row(id, seq, { authorKind: "node", authorNodeId: "n", kind: "error", data: type ? { type } : {} });
-  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2)], "me")?.message.id, "m1");
-  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2), row("status", 3, { kind: "status", authorKind: "system" })], "me")?.errorId, "e1", "a status line after it does not count");
-  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2), row("m2", 3)], "me"), null, "already retried, or moved on");
-  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2), row("x", 3), failed("e2", 4)], "me")?.errorId, "e2", "only the newest");
-  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2, "computer_offline")], "me"), null, "an offline notice is not a failed turn");
-  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2, "file_tracking")], "me"), null);
-  assert.equal(retryAfterFailure([row("m1", 1, { authorAccountId: "ben" }), failed("e1", 2)], "me"), null, "someone else's message");
-  assert.equal(retryAfterFailure([row("m1", 1), row("run", 2, { authorKind: "node", authorNodeId: "n", kind: "run" }), failed("e1", 3)], "me"), null, "a run's or a routine's turn");
+  const retry = (messages: Parameters<typeof retryAfterFailure>[0], meId: string) => retryAfterFailure(messages, meId, () => "n");
+  assert.equal(retry([row("m1", 1), failed("e1", 2)], "me")?.message.id, "m1");
+  assert.equal(retry([row("m1", 1), failed("e1", 2), row("status", 3, { kind: "status", authorKind: "system" })], "me")?.errorId, "e1", "a status line after it does not count");
+  assert.equal(retry([row("m1", 1), failed("e1", 2), row("m2", 3)], "me"), null, "already retried, or moved on");
+  assert.equal(retry([row("m1", 1), failed("e1", 2), row("x", 3), failed("e2", 4)], "me")?.errorId, "e2", "only the newest");
+  assert.equal(retry([row("m1", 1), failed("e1", 2, "computer_offline")], "me"), null, "an offline notice is not a failed turn");
+  assert.equal(retry([row("m1", 1), failed("e1", 2, "file_tracking")], "me"), null);
+  assert.equal(retry([row("m1", 1, { authorAccountId: "ben" }), failed("e1", 2)], "me"), null, "someone else's message");
+  assert.equal(retry([row("m1", 1), row("run", 2, { authorKind: "node", authorNodeId: "n", kind: "run" }), failed("e1", 3)], "me"), null, "a run's or a routine's turn");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2)], "me", () => "other"), null, "another node than the one my message woke");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2)], "me", () => null), null, "a message to a person woke no node");
+  assert.equal(retry([row("m1", 1), failed("e1", 2), row("local-x", Number.MAX_SAFE_INTEGER, { sending: true })], "me"), null, "a message of mine on its way");
+  assert.equal(retry([row("m1", 1), failed("e1", 2), row("local-y", Number.MAX_SAFE_INTEGER, { failed: "Offline" })], "me"), null, "not beside a Not sent message's own Retry");
 });

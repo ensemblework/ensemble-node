@@ -21,7 +21,7 @@ export type LiveCall = { name: string; state?: string; summary?: string; refs?: 
  * `waiting`: the node's call waits for its owner's answer on a card (`cardId`, when the stream names it).
  */
 /** `since`: when it started this turn, for the activity line's time. `steps`: calls this reply made so far (only the last few are kept in `tools`). */
-export type LiveNode = { thinking: boolean; text: string; tools: LiveCall[]; note?: string | null; refs?: EntityRef[]; showIds?: boolean; private?: boolean; waiting?: { cardId: string | null } | null; since?: number; steps?: number };
+export type LiveNode = { thinking: boolean; text: string; tools: LiveCall[]; posted?: boolean; note?: string | null; refs?: EntityRef[]; showIds?: boolean; private?: boolean; waiting?: { cardId: string | null } | null; since?: number; steps?: number };
 export type LiveRow = { nodeId: string } & LiveNode;
 
 const state = new Map<string, LiveNode>();
@@ -105,8 +105,12 @@ function busyNow(): Set<string> {
 }
 
 /** A node that starts thinking keeps when it started; one that stops forgets it. */
-const withSince = (before: LiveNode | undefined, after: LiveNode): LiveNode =>
-  after.thinking ? (after.since ? after : { ...after, since: before?.thinking && before.since ? before.since : Date.now() }) : after.since ? { ...after, since: undefined } : after;
+/** A node at work (thinking, or waiting on my answer) keeps when its turn started; one that stopped forgets it. */
+function withSince(before: LiveNode | undefined, after: LiveNode): LiveNode {
+  if (!after.thinking && !after.waiting) return after.since ? { ...after, since: undefined } : after;
+  if (after.since) return after;
+  return { ...after, since: (before?.thinking || before?.waiting) && before.since ? before.since : Date.now() };
+}
 
 /** Applies buffered text and tells the rooms (and the busy list) that changed. */
 function flush() {
@@ -114,7 +118,7 @@ function flush() {
   for (const [id, text] of pendingText) {
     const before = state.get(id);
     if (!before?.thinking) busyDirty = true;
-    state.set(id, withSince(before, { ...(before ?? { tools: [] }), thinking: true, note: null, text: (before?.text ?? "") + text }));
+    state.set(id, withSince(before, { ...(before ?? { tools: [] }), thinking: true, note: null, posted: false, text: (before?.text ?? "") + text }));
     dirtyRooms.add(id.slice(0, id.indexOf(":")));
   }
   pendingText.clear();
@@ -146,7 +150,7 @@ function change(roomId: string, nodeId: string, next: (current: LiveNode | undef
   if (text !== undefined) {
     pendingText.delete(id);
     const current = state.get(id);
-    state.set(id, withSince(current, { ...(current ?? { tools: [] }), thinking: true, note: null, text: (current?.text ?? "") + text }));
+    state.set(id, withSince(current, { ...(current ?? { tools: [] }), thinking: true, note: null, posted: false, text: (current?.text ?? "") + text }));
   }
   const before = state.get(id);
   const changed = next(before);
@@ -178,7 +182,7 @@ export const live = {
     }
     change(roomId, nodeId, (current) =>
       thinking
-        ? { ...(current ?? { text: "", tools: [] }), thinking: true, waiting: null, ...placed(isPrivate) }
+        ? { ...(current ?? { text: "", tools: [] }), thinking: true, waiting: null, posted: false, ...placed(isPrivate) }
         : waiting
           ? { ...(current ?? { text: "", tools: [] }), thinking: false, waiting, ...placed(isPrivate) }
           : { thinking: false, text: "", tools: [] },
@@ -198,16 +202,19 @@ export const live = {
   /** What the turn waits on, as the API says it ("Waiting for MacBook…"); its next call or words end it. */
   note(roomId: string, nodeId: string, text: string) {
     started(roomId, nodeId, false);
-    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, note: text.trim() || null }));
+    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, posted: false, note: text.trim() || null }));
   },
   tool(roomId: string, nodeId: string, call: LiveCall) {
     started(roomId, nodeId, false);
     // Only the last few calls show, but every call's records are kept for the text.
-    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, tools: [...(current?.tools ?? []), call].slice(-6), note: null, steps: (current?.steps ?? 0) + 1, refs: [...(call.refs ?? []), ...(current?.refs ?? [])] }));
+    change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, tools: [...(current?.tools ?? []), call].slice(-6), note: null, posted: false, steps: (current?.steps ?? 0) + 1, refs: [...(call.refs ?? []), ...(current?.refs ?? [])] }));
   },
-  /** Its words were posted: the text being written goes. Its steps stay until the turn ends (a new turn starts from none). */
+  /**
+   * A new message of the node's was posted (its reply, with its own steps row): the text and steps being shown go,
+   * and `posted` hides the live row until the node does something new in the same turn.
+   */
   posted(roomId: string, nodeId: string) {
-    change(roomId, nodeId, (current) => (current ? { ...current, text: "", refs: [], showIds: false } : null));
+    change(roomId, nodeId, (current) => (current ? { ...current, text: "", tools: [], steps: 0, refs: [], showIds: false, note: null, posted: true } : null));
   },
   /** The records this turn showed the model, sent before its text; `showIds` when someone asked for ids. */
   refs(roomId: string, nodeId: string, refs: EntityRef[], showIds: boolean) {

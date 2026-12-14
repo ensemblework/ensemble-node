@@ -272,8 +272,9 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
     const away = (event: PointerEvent) => {
       if (bar.current && !bar.current.contains(event.target as Node)) collapse();
     };
+    // Only while focus is in this bar: Escape elsewhere (a dialog, the composer) is not this bar's.
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || !bar.current?.contains(document.activeElement)) return;
       event.preventDefault();
       collapse();
       requestAnimationFrame(() => moreButton.current?.focus());
@@ -485,6 +486,8 @@ function useLate(active: boolean | undefined, ms = 600): boolean {
 export function MessageItem({ message, ctx, grouped, tail = true, highlighted, fresh }: { message: Message; ctx: MessageContext; grouped: boolean; tail?: boolean; highlighted?: boolean; fresh?: boolean }) {
   const press = useLongPress();
   const slow = useLate(message.sending);
+  // A failed turn's Retry goes the moment it is pressed: it never sends twice.
+  const [retried, setRetried] = useState(false);
   if (message.kind === "status") {
     const type = message.data?.type;
     if (type === "status_cards" || type === "space_offer" || type === "digest" || type === "room_events") {
@@ -672,8 +675,8 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
                   <CircleAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden />
                   <span>{message.body}</span>
                 </span>
-                {retryFailed ? (
-                  <button type="button" onClick={retryFailed} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-medium transition-colors duration-150 hover:bg-line/70">
+                {retryFailed && !retried ? (
+                  <button type="button" onClick={() => (setRetried(true), retryFailed())} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-medium transition-colors duration-150 hover:bg-line/70">
                     <RefreshCw size={14} aria-hidden /> Retry
                   </button>
                 ) : null}

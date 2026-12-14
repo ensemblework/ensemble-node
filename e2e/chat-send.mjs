@@ -149,7 +149,7 @@ try {
       await timeline.getByText("Compare it with last month", { exact: true }).waitFor();
       assert.equal(await working.count(), 1, "the node shows working the moment the message goes");
       assert.equal(await working.getAttribute("data-live-row"), "thinking");
-      assert.ok(await working.getByText("Thinking…").first().isVisible(), "the activity line says what the node does");
+      assert.equal(await working.locator("[data-activity-words]").textContent(), "Thinking…", "the activity line says what the node does");
       assert.equal(await working.getByText("Scout", { exact: true }).count(), 0, "a DM's header names its node: no name line");
       assert.equal(await working.locator("[data-node-avatar]").count(), 1, "the node's face, working");
       assert.equal(await page.getByRole("button", { name: "Stop", exact: true }).count(), 1, "Send becomes Stop while the node works");
@@ -157,7 +157,7 @@ try {
       // The stream's own thinking and words take over the same row; the reply ends it.
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
       await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "tool", call: { id: "c1", name: "read_file", state: "ok", summary: "apps/web/pricing.tsx" } } });
-      await working.getByText("Reading pricing.tsx…").first().waitFor();
+      await working.locator("[data-activity-words]", { hasText: "Reading pricing.tsx…" }).waitFor();
       assert.equal(await working.locator("[data-steps-row]").getByText("Read a file").count(), 1, "a folded steps row once a step arrives");
       await shot("activity");
       await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "delta", text: "Last month the page kept" } });
@@ -165,6 +165,8 @@ try {
       assert.equal(await working.count(), 1, "one working row, never two");
       await shot("streaming");
       await reply("dm", "Last month the page kept 31% of visitors; this month 24%.");
+      // The reply carries its own steps: the live row goes once it is posted, before the turn ends.
+      await gone();
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
       await timeline.getByText("this month 24%").waitFor();
       await gone();
@@ -185,7 +187,7 @@ try {
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "waiting", cardId: "card-x" });
       const waitingRow = timeline.locator('[data-live-row="waiting"]');
       await waitingRow.getByText("I need to open one page first").waitFor();
-      await waitingRow.getByText("Waiting for your answer").first().waitFor();
+      await waitingRow.locator("[data-waiting-words]").waitFor();
       await shot("waiting");
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
       await gone();
@@ -317,7 +319,7 @@ try {
       await page.evaluate(() => { const source = window.__nodeEvents.at(-1); source.readyState = 0; source.onerror?.(new Event("error")); });
       const down = page.locator("[data-stream-down]");
       await down.waitFor({ timeout: 8000 });
-      await working.getByText("Reconnecting…").first().waitFor();
+      await working.locator("[data-activity-words]", { hasText: "Reconnecting…" }).waitFor();
       assert.ok(await down.getByText("Connection lost. Reconnecting…").isVisible());
       await shot("reconnecting");
       await down.getByRole("button", { name: "Try now", exact: true }).click();

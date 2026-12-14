@@ -501,7 +501,10 @@ export function RoomView({ roomId }: { roomId: string }) {
     (body: string, isPrivate: boolean, fileTarget = false) => (room && meId ? (replyExpectedFrom({ kind: room.kind, meId, members: room.members, body, private: isPrivate, fileTarget, mode: room.mode }) ?? undefined) : undefined),
     [room, meId],
   );
-  const retry = useMemo(() => retryAfterFailure(whole, meId), [whole, meId]);
+  const retry = useMemo(
+    () => (room ? retryAfterFailure(whole, meId, (message) => replyExpectedFrom({ kind: room.kind, meId, members: room.members, body: message.body, private: message.private, mode: room.mode })?.nodeId ?? null) : null),
+    [whole, meId, room],
+  );
   // The reply came in while the stream missed it (read again with the room): the wait ends.
   const waitAnswered = expecting ? answeredIn(expecting, whole) : false;
   useEffect(() => {
@@ -613,7 +616,9 @@ export function RoomView({ roomId }: { roomId: string }) {
   const myBusy = rows.some((row) => ctx.nodes.get(row.nodeId)?.ownerId === me.id);
   const showLive = filter === "all" || filter === "nodes";
   // In a room with other people, a live reply shows in the tab it is written for (the stream says: My crew, or the Room).
-  const liveHere = isPeople ? rows.filter((row) => liveTabOf(row) === tab) : rows;
+  // Once a reply is posted (with its own steps), its node's row waits for something new from it before it shows again.
+  const shown = rows.filter((row) => !row.posted || row.text || row.waiting);
+  const liveHere = isPeople ? shown.filter((row) => liveTabOf(row) === tab) : shown;
   const spaceName = isPeople && room.spaceId ? (space.data?.space?.name ?? null) : null;
   const whose = (accountId: string) => people.find((person) => person.accountId === accountId)?.name ?? "someone";
   // Who answers where, in a room with other people: said beside each node as it is mentioned.

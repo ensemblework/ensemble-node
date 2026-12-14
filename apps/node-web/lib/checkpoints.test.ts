@@ -240,3 +240,17 @@ test("after a gap in the stream, the cards still open in what is loaded are read
   assert.deepEqual(openCardIds([all], null, 1), ["new"]);
   assert.deepEqual(openCardIds([]), []);
 });
+
+test("a card waits on its owner as Ensemble's Needs me counts it: not while its answer is carried out", async () => {
+  const { waitsOnOwner } = await import("./checkpoints");
+  const now = Date.parse("2026-12-15T10:00:00Z");
+  assert.equal(waitsOnOwner({ type: "sudo", status: "pending" }, now), true);
+  assert.equal(waitsOnOwner({ type: "tools", status: "applying" }, now), false, "Ensemble works on the answer");
+  assert.equal(waitsOnOwner({ type: "run_decision", status: "running" }, now), false);
+  assert.equal(waitsOnOwner({ type: "login", status: "working" }, now), true, "a sign-in its computer works on stays in Needs me");
+  assert.equal(waitsOnOwner({ type: "login", status: "needs_code" }, now), true);
+  assert.equal(waitsOnOwner({ type: "secret", status: "saving", savingAt: "2026-12-15T09:59:50Z" }, now), false, "a save under way");
+  assert.equal(waitsOnOwner({ type: "secret", status: "saving", savingAt: "2026-12-15T09:58:00Z" }, now), true, "a stuck save asks again");
+  assert.equal(waitsOnOwner({ type: "device_code", status: "pending" }, now), true, "as Needs me lists any pending card");
+  assert.equal(waitsOnOwner({ type: "post", status: "posted" }, now), false);
+});

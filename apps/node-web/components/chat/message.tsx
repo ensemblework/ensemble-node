@@ -89,9 +89,9 @@ export type MessageContext = {
   workOpen?: string | null;
   /** Whether a plan or run waits on one of my answers. */
   askingOf?: (message: Message) => boolean;
-  /** Brings a waiting question up in the tray above the composer. Without it, questions show as cards. */
+  /** Opens a waiting question in the strip above the composer (it also shows in full in the chat). */
   onAsk?: (messageId: string) => void;
-  /** The question open in the tray: its line in the chat is highlighted. */
+  /** The question the strip names. */
   askOpen?: string | null;
 };
 

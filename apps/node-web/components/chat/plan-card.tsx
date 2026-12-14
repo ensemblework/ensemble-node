@@ -164,7 +164,8 @@ function PlanAsks({ cards, plan, ctx }: { cards: Message[]; plan: PlanData; ctx:
     const node = card.authorNodeId ? ctx.nodes.get(card.authorNodeId) : undefined;
     const step = typeof card.data?.plan?.step === "string" ? plan.steps.find((row) => row.id === card.data.plan.step) : undefined;
     return (
-      <div key={id} id={`m-${id}`} className="scroll-mt-16">
+      // The question also shows in the chat, whose copy has the message's own anchor (`m-<id>`).
+      <div key={id} id={`plan-ask-${id}`} className="scroll-mt-16">
         {waiting && step ? <p className="text-xs text-muted">For {stepName(step, plan.steps)}&apos;s step</p> : null}
         <ApprovalCard message={card} ctx={ctx} node={node} />
       </div>

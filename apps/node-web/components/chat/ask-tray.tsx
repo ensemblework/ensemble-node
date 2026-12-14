@@ -1,90 +1,169 @@
 "use client";
 
 /**
- * Questions for me, docked above the composer (ORCA's approval card, OpenMausBot's "1 of 3" queue): what
- * my nodes and their runs wait on, one at a time, answered where I reply. The chat keeps one quiet line
- * for each (`AskLine`), which brings it up here. Answered, a question shows its checkpoint until the
- * card updates, then leaves.
+ * Questions for me (DESIGN_SPEC §5): every question a node or its run asks shows in full in the chat, where it was
+ * asked, and stays there until it is answered, then folds into its checkpoint. While any wait, a strip is pinned above
+ * the composer: "Needs you", who asks and what, "1 of 3", and Answer, which opens the same card inside the strip so the
+ * chat keeps its place. Answered here, in Ensemble's Needs me or on the phone, it leaves the strip at once.
  */
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cardWords } from "@/lib/cards";
-import { useLocalAnswer } from "@/lib/hooks";
-import { cardWaits, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
-import type { Message, NodePublic } from "@/lib/types";
+import { useActivity, useAnswerStates, useDecisions } from "@/lib/hooks";
+import type { AgentDecision, Message, NodePublic } from "@/lib/types";
+import { isAsk } from "@/lib/work-tree";
+import { DecisionActions } from "../decision-answer";
 import { NodeGlyph } from "../node-avatar";
 import { ApprovalCard } from "./approval-card";
 import type { MessageContext } from "./message";
 import { InTray } from "./owner-card";
+import { cardWaits, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
 
-/** A question's line in the chat and the tray's header: who asks, and what. */
+/**
+ * One entry of the strip: a question's card, or a run's question that Ensemble's Needs me lists with no card of its own
+ * here (answered in the strip). `sending`: its answer is on its way, so it stays put until Ensemble settles it.
+ */
+type Item = { key: string; sending: boolean } & ({ message: Message; decision?: undefined } | { decision: AgentDecision; message?: undefined });
+
+/** A question's line in the strip: who asks, and what. */
 export function askTitle(message: Message, node: NodePublic | undefined, roomTitle: string): string {
   const words = cardWords(message.data, node?.slug ?? "node", roomTitle);
   const detail = typeof message.data?.title === "string" && message.data.title.trim() && !words.title.includes(message.data.title.trim()) ? ` · ${message.data.title.trim()}` : "";
   return `${(message.body?.split("\n")[0]?.trim() || words.title).replace(/\.$/, "")}${detail}`;
 }
 
-/** The quiet line a waiting question leaves in the chat; answered here, it becomes the card's checkpoint. */
+/** A waiting question in the chat: its whole card, answered right there. */
 export function AskLine({ message, ctx, node }: { message: Message; ctx: MessageContext; node?: NodePublic }) {
-  const local = useLocalAnswer(message.id);
-  useQuietEpoch();
-  usePermissionEpoch();
-  if (local || !ctx.onAsk) return <ApprovalCard message={message} ctx={ctx} node={node} />;
-  if (!cardWaits(node, message.data)) return null;
-  const title = askTitle(message, node, ctx.roomTitle);
   return (
-    <button type="button" onClick={() => ctx.onAsk?.(message.id)} data-ask-line={message.id}
-      className={`group/ask inline-flex min-h-9 w-fit max-w-full items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 text-left text-[13px] transition-colors duration-100 ${ctx.askOpen === message.id ? "bg-warn/[.16]" : "bg-warn/[.09] hover:bg-warn/[.14]"}`}>
-      <span className="needs-you-dot" aria-hidden />
-      <span className="min-w-0 truncate text-ink/90">{title}</span>
-      <span className="shrink-0 font-medium text-warn">Answer</span>
-    </button>
+    <div data-ask-line={message.id} data-ask-current={ctx.askOpen === message.id || undefined}>
+      <ApprovalCard message={message} ctx={ctx} node={node} />
+    </div>
   );
 }
 
-export function AskTray({ asks, ctx, nodes, current, onCurrent }: { asks: Message[]; ctx: MessageContext; nodes: Map<string, NodePublic>; current: string | null; onCurrent: (id: string | null) => void }) {
-  // On a phone the question starts folded to one line, so the chat keeps the screen; Answer opens it.
-  const [open, setOpen] = useState(true);
-  useEffect(() => {
-    if (matchMedia("(pointer: coarse)").matches) setOpen(false);
-  }, []);
+/**
+ * The strip pinned above the composer while questions wait: folded to one line by default; Answer opens the card
+ * inside it, the chevron folds it again. `current` is the one it names; each `request` (a question chosen in the chat,
+ * "Go to the question" or the work tree) opens it here. It cannot be dismissed while a question waits.
+ *
+ * What it lists, as Ensemble's Needs me does: this chat's waiting cards loaded here, those the activity feed lists that
+ * are not loaded (a loaded copy, settled or not, is the truth over the feed), and a run's question Needs me lists with no
+ * card here (not one held for a plan's lead). An answer on its way keeps the card it was given in, sending, until
+ * Ensemble settles it (a failed answer shows its error there, a risky allow asks to confirm there); then the strip goes
+ * on to the next. A card answered in the chat leaves the strip at once.
+ */
+export function AskTray({ asks: loaded, ctx, nodes, current, onCurrent, request = 0 }: { asks: Message[]; ctx: MessageContext; nodes: Map<string, NodePublic>; current: string | null; onCurrent: (id: string | null) => void; request?: number }) {
+  const client = useQueryClient();
+  const activity = useActivity();
+  const decisions = useDecisions();
+  const states = useAnswerStates();
+  useQuietEpoch();
+  usePermissionEpoch();
+  const [open, setOpen] = useState(false);
+  // The entry the open strip shows: an answer given in it keeps it there while it is on its way.
+  const shownKey = useRef<string | null>(null);
+  const { cards, orphans, runs } = useMemo(() => {
+    const loadedById = new Map<string, Message>();
+    for (const [, list] of client.getQueriesData<Message[]>({ queryKey: ["messages"] })) for (const row of list ?? []) loadedById.set(row.id, row);
+    const extra = (activity.data?.approvals ?? []).filter((row) => row.roomId === ctx.roomId && !loadedById.has(row.id) && isAsk(row) && cardWaits(row.authorNodeId ? nodes.get(row.authorNodeId) : undefined, row.data));
+    const cards = [...loaded, ...extra].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    const carded = new Set([...loadedById.values(), ...(activity.data?.approvals ?? [])].map((row) => (typeof row.data?.decisionId === "string" ? row.data.decisionId : null)).filter(Boolean));
+    const runs = new Map((activity.data?.runs ?? []).filter((run) => run.roomId === ctx.roomId).map((run) => [run.jobId, run]));
+    const now = Date.now();
+    const orphans = (decisions.data ?? []).filter((row) => {
+      const jobId = row.detail?.jobId ?? row.sessionId ?? "";
+      const held = Boolean((row.detail as { heldForLead?: unknown } | null)?.heldForLead);
+      return row.status === "pending" && row.canAnswer !== false && !held && runs.has(jobId) && !carded.has(row.id) && !(Date.parse(row.expiresAt ?? "") <= now);
+    });
+    return { cards, orphans, runs };
+  }, [loaded, activity.data, decisions.data, ctx.roomId, nodes, client]);
+  const keep = (key: string, id: string) => {
+    const state = states.get(id);
+    if (state === "answered") return null;
+    if (state === "sending" && !(open && key === shownKey.current)) return null;
+    return { key, sending: state === "sending" };
+  };
+  const items: Item[] = [
+    ...cards.flatMap((message) => { const kept = keep(message.id, message.id); return kept ? [{ ...kept, message }] : []; }),
+    ...orphans.flatMap((decision) => { const kept = keep(`decision:${decision.id}`, decision.id); return kept ? [{ ...kept, decision }] : []; }),
+  ];
   const body = useRef<HTMLDivElement>(null);
-  const index = Math.max(0, asks.findIndex((row) => row.id === current));
-  const shown = asks[index];
-  // Asked to show one (from its line in the chat or the list): the tray opens on it.
-  const asked = useRef(current);
+  const found = items.findIndex((row) => row.key === current);
+  const index = found >= 0 ? found : Math.max(0, items.findIndex((row) => row.key === shownKey.current));
+  const item = items[index];
+  // Asked to show one from the chat ("Go to the question", the work tree): the strip opens on it, each time.
   useEffect(() => {
-    if (current && current !== asked.current) setOpen(true);
-    asked.current = current;
+    if (request > 0) setOpen(true);
+  }, [request]);
+  useEffect(() => {
     body.current?.scrollTo({ top: 0 });
   }, [current]);
-  if (!shown) return null;
-  const node = shown.authorNodeId ? nodes.get(shown.authorNodeId) : undefined;
-  const go = (step: number) => onCurrent(asks[(index + step + asks.length) % asks.length]!.id);
+  // Once nothing waits it folds again, so the next question arrives folded.
+  useEffect(() => {
+    if (!items.length) setOpen(false);
+  }, [items.length]);
+  shownKey.current = open && item ? item.key : null;
+  if (!item) return null;
+  const shown = item.message ?? null;
+  const decision = item.decision ?? null;
+  const authorId = shown ? shown.authorNodeId : (runs.get(decision?.detail?.jobId ?? decision?.sessionId ?? "")?.nodeId ?? null);
+  const node = authorId ? nodes.get(authorId) : undefined;
+  const asks = items;
+  const go = (step: number) => onCurrent(items[(index + step + items.length) % items.length]!.key);
+  const title = shown ? askTitle(shown, node, ctx.roomTitle) : `The run asks · ${decision!.title}`;
+  const answer = () => {
+    onCurrent(item.key);
+    setOpen(true);
+  };
   return (
-    <section aria-label="Questions for you" data-ask-tray className="ask-tray mx-auto mb-2 w-full max-w-[800px] px-3 md:px-6">
+    <section aria-label="Questions for you" data-ask-tray data-ask-count={asks.length} data-open={open || undefined} className="ask-tray mx-auto mb-2 w-full max-w-[800px] px-3 md:px-6">
       <div className="overflow-hidden rounded-[20px] bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]">
-        <div className="flex h-10 items-center gap-2 pl-3.5 pr-1.5">
+        <div className="flex h-10 items-center gap-1.5 pl-3.5 pr-1.5">
           <span className="needs-you-dot" aria-hidden />
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[12.5px]">
-            <span className="shrink-0 font-medium text-warn">Needs you</span>
-            {node ? <span className={`min-w-0 shrink-0 items-center gap-1 text-faint ${open ? "flex" : "hidden sm:flex"}`}><span aria-hidden>·</span><NodeGlyph avatar={node.avatar} size={15} /><span className="max-w-[10rem] truncate">{node.name}</span></span> : null}
-            {!open ? <span className="min-w-0 truncate text-muted">· {askTitle(shown, node, ctx.roomTitle)}</span> : null}
+          <button type="button" onClick={() => (open ? setOpen(false) : answer())} aria-expanded={open} title={title} className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-0.5 text-left text-[12.5px] font-medium">
+            <span className="shrink-0 text-warn">{item.sending ? "Sending…" : "Needs you"}</span>
+            {node ? (
+              <span className="hidden min-w-0 shrink-0 items-center gap-1.5 text-muted sm:flex">
+                <span className="text-faint" aria-hidden>·</span>
+                <NodeGlyph avatar={node.avatar} size={16} />
+                <span className="max-w-[10rem] truncate">{node.name}</span>
+              </span>
+            ) : null}
+            <span className="min-w-0 truncate text-muted"><span className="text-faint" aria-hidden>· </span>{title}</span>
           </button>
           {asks.length > 1 ? (
             <span className="flex shrink-0 items-center">
               <button type="button" onClick={() => go(-1)} aria-label="Previous question" className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronLeft size={15} /></button>
-              <span className="min-w-[3.25rem] text-center text-[11.5px] tabular-nums text-faint" aria-live="polite">{index + 1} of {asks.length}</span>
+              <span className="min-w-[2.75rem] text-center text-[11px] tabular-nums text-faint" aria-live="polite">{index + 1} of {asks.length}</span>
               <button type="button" onClick={() => go(1)} aria-label="Next question" className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronRight size={15} /></button>
             </span>
           ) : null}
-          <button type="button" onClick={() => setOpen(!open)} aria-label={open ? "Fold the questions" : "Show the question"} className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronDown size={15} className={`transition-transform duration-150 ${open ? "" : "rotate-180"}`} /></button>
+          {open ? (
+            <button type="button" onClick={() => setOpen(false)} aria-label="Fold the question" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink"><ChevronDown size={15} /></button>
+          ) : (
+            <button type="button" onClick={answer} aria-label={`Answer: ${title}`} className="inline-flex h-7 shrink-0 items-center rounded-full bg-warn/[.12] px-3 text-[12.5px] font-medium text-warn transition-colors duration-100 hover:bg-warn/[.2]">
+              Answer
+            </button>
+          )}
         </div>
         {open ? (
-          <div ref={body} key={shown.id} className="ask-tray-body scroll-thin max-h-[min(46dvh,440px)] overflow-y-auto overscroll-contain px-3.5 pb-3.5">
-            <InTray.Provider value>
-              <ApprovalCard message={shown} ctx={ctx} node={node} />
-            </InTray.Provider>
+          <div ref={body} key={item.key} className="ask-tray-body scroll-thin max-h-[min(46dvh,440px)] overflow-y-auto overscroll-contain px-3.5 pb-3.5" aria-busy={item.sending || undefined}>
+            {shown ? (
+              <InTray.Provider value>
+                <ApprovalCard message={shown} ctx={ctx} node={node} />
+              </InTray.Provider>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="break-words text-[14px] font-medium leading-5">{decision!.title}</p>
+                {decision!.detail?.command ? (
+                  <pre className="scroll-thin max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-ink/[.045] px-3 py-2 font-mono text-[12.5px] leading-[1.6]" tabIndex={0} aria-label="Command">
+                    {decision!.detail.command}
+                  </pre>
+                ) : null}
+                <DecisionActions key={decision!.id} decision={decision!} size="sm" denyLabel="Don't allow" />
+              </div>
+            )}
           </div>
         ) : null}
       </div>

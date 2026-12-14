@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
-import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, planHolders, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
+import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
@@ -128,7 +128,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   const [tab, setTab] = useState<RoomTab>("room");
   // The room's Board: its space's tasks, pages and decisions, in place of the conversation.
   const [boardOpen, setBoardOpen] = useState(false);
-  // While this conversation is in front of you, a node's question here waits in it for a minute before Needs me.
+  // While this conversation is in front of you, a node's question here holds its urgent alert a minute (it is in Needs me at once).
   const editorHidesChat = !useConversationShown();
   useRoomPresence(room ? roomId : null, conversationInView({ board: isPeople && boardOpen, editorHidesChat }), usePlaceAccess());
   const meId = boot.data?.me.id ?? "";
@@ -194,10 +194,9 @@ export function RoomView({ roomId }: { roomId: string }) {
   }, [boot.data, room, client]);
 
   const all = messages.data ?? [];
-  // A crew's plan card holds its steps' cards: their run cards, and their questions to me while the card is loaded.
-  const holders = useMemo(() => planHolders(all.filter((row) => !isPeople || tabOf(row) === tab)), [all, isPeople, tab]);
-  // Those cards are not in the timeline; a room with other people shows one tab at a time.
-  const loaded = useMemo(() => all.filter((row) => inTimeline(row, holders) && (!isPeople || tabOf(row) === tab)), [all, holders, isPeople, tab]);
+  // A plan shows here as one line (its receipt), so a step's run card stays in it, but a step's question to me stays in
+  // the timeline where it was asked: an ask always shows in the chat. A room with other people shows one tab at a time.
+  const loaded = useMemo(() => all.filter((row) => inTimeline(row) && (!isPeople || tabOf(row) === tab)), [all, isPeople, tab]);
   const inPlan = useMemo(() => {
     const byPlan = new Map<string, Message[]>();
     for (const row of all) if (row.planId) byPlan.set(row.planId, [...(byPlan.get(row.planId) ?? []), row]);
@@ -206,10 +205,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   const list = filter === "mentions" ? loaded.filter((row) => mentionsMe(row, meId)) : loaded;
   const nodes = useMemo(() => nodesById(boot.data, room), [boot.data, room]);
   const whole = everything.data ?? all;
-  const timeline = useMemo(() => {
-    const shown = planHolders(whole);
-    return whole.filter((row) => inTimeline(row, shown));
-  }, [whole]);
+  const timeline = useMemo(() => whole.filter((row) => inTimeline(row)), [whole]);
   // Each session's newest card here (step runs inside plan cards too): it keeps the session's line once its run ended.
   const sessionCards = useMemo(() => newestSessionCards(whole), [whole]);
   // Runs' cards by job, and the cards of their questions by decision: a question with its own card is answered there.
@@ -487,7 +483,12 @@ export function RoomView({ roomId }: { roomId: string }) {
   // The questions waiting for me, oldest first, and the one shown in the tray above the composer.
   const asks = useMemo(() => work.asks.map((id) => whole.find((row) => row.id === id)).filter((row): row is Message => Boolean(row)), [work.asks, whole]);
   const [askId, setAskId] = useState<string | null>(null);
-  const showAsk = useCallback((messageId: string) => setAskId(messageId), []);
+  // Each request to show a question opens the strip on it, the same one again too.
+  const [askRequest, setAskRequest] = useState(0);
+  const showAsk = useCallback((messageId: string) => {
+    setAskId(messageId);
+    setAskRequest((count) => count + 1);
+  }, []);
   const openWork = useCallback((messageId: string | null) => focusWork({ roomId, messageId }), [roomId]);
   const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: showAsk, helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, showAsk]);
   useEffect(() => publishWork(published, roomId), [published, roomId]);
@@ -985,7 +986,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       {isPeople && boardOpen ? null : (
       <div className="relative">
       <QuietAsks messages={whole} nodes={nodes} />
-      <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
+      <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} request={askRequest} />
       {streamSignedOut ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
           <span className="min-w-0 flex-1">You&apos;re signed out, so new replies can&apos;t arrive.</span>

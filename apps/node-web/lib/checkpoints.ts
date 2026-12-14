@@ -27,6 +27,22 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 /** Whether a card stays open in the chat: it waits for an answer, or the answer is being carried out; a live session's card while it lasts. */
 export const cardOpen = (data: CardData): boolean => (data?.type === "live" ? liveOpen(data) : OPEN.has(text(data?.status) || "pending"));
 
+/** A secret's save older than this is stuck, and the card waits on its owner again (hub-api node/node-secrets.ts `SAVE_STALE_MS`). */
+const SECRET_SAVE_STALE_MS = 30_000;
+
+/**
+ * Whether a card waits on its owner, as Ensemble's Needs me counts it (hub-api node/needs-me.ts `cardWaits`, node/routes.ts
+ * `pendingApprovals`): pending, a sign-in its computer works on or whose site asks for a code, a secret whose save is
+ * stuck. A card being carried out (applying, saving, running) no longer waits: Ensemble works on the answer.
+ */
+export function waitsOnOwner(data: CardData, now = Date.now()): boolean {
+  const status = text(data?.status) || "pending";
+  if (status === "pending") return true;
+  if (data?.type === "login") return status === "working" || status === "needs_code";
+  if (data?.type === "secret" && status === "saving") return typeof data?.savingAt === "string" && now - Date.parse(data.savingAt) > SECRET_SAVE_STALE_MS;
+  return false;
+}
+
 /**
  * The owner cards still open in the loaded lists, at most `limit`: the chat on screen's first (`first`),
  * then the rest, each newest first by `createdAt` (a `seq` counts only within its room). After a gap in

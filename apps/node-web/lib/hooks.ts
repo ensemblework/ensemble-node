@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, ApiError, eventsUrl, evidence, liveFrame, messageById, ownerSettings, ownSpaces, peerRequests, peopleRooms, planById, roomWork, routines, sessions, shareToRoom } from "./api";
 import { keepOlder, matchesAuthor, optimisticMessage, reactionsOf, sendBody, toggleReaction, type SendInput } from "./chat";
-import { openCardIds, type LocalAnswer } from "./checkpoints";
+import { cardOpen, openCardIds, type LocalAnswer } from "./checkpoints";
 import { expectSnapshot, live, type LiveCall } from "./live";
 import { retryDelay, STREAM_CHECK_EVENT, streamHealth, streamStale } from "./stream";
 import { HOST_SHOWN_EVENT } from "./embed-client";
@@ -303,15 +303,21 @@ export async function fileLimit(client: QueryClient): Promise<number | null> {
   return maxFileBytes;
 }
 
+/** Every answer to a card on its way (`useSettle`, `useDecide`): the strip above the composer drops its card at once. */
+const ANSWER_KEY = ["answer"] as const;
+
 export function useSettle() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: ANSWER_KEY,
     mutationFn: (input: { messageId: string; decision: "approve" | "discard"; callIds?: string[]; body?: string }) =>
       api<{ message: Message }>(`/api/node/approvals/${input.messageId}`, { body: { decision: input.decision, callIds: input.callIds, body: input.body } }).then((result) => result.message),
     onSuccess: (message) => {
       putMessage(client, message);
       void client.invalidateQueries({ queryKey: keys.activity });
     },
+    // Refused (answered elsewhere meanwhile, or no longer waiting): the card is read again, so it shows where it stands.
+    onError: (_error, input) => rereadCards(client, [input.messageId]),
   });
 }
 
@@ -438,6 +444,30 @@ export function answerLocally(messageId: string, answer: LocalAnswer) {
 /** The answer given here to this card, while its card may still say pending. */
 export function useLocalAnswer(messageId: string): LocalAnswer | undefined {
   return useSyncExternalStore(onAnswers, () => localAnswers.get(messageId), () => undefined);
+}
+
+/** Where an answer given here stands: on its way to Ensemble, or answered (the card may still say pending). */
+export type AnswerState = "sending" | "answered";
+
+/**
+ * Answers given here, by card id and by decision id (`useSettle`, `useDecide`): on their way, or answered here (a local
+ * answer). A failed answer is neither: its card asks again, with its error.
+ */
+export function useAnswerStates(): ReadonlyMap<string, AnswerState> {
+  const sending = useMutationState({
+    filters: { mutationKey: ANSWER_KEY, status: "pending" },
+    select: (mutation) => {
+      const input = mutation.state.variables as { cardId?: string; messageId?: string; id?: string } | undefined;
+      return [input?.cardId, input?.messageId, input?.id].filter(Boolean).join(" ");
+    },
+  }).join(" ");
+  const answered = useSyncExternalStore(onAnswers, () => [...localAnswers.keys()].join(" "), () => "");
+  return useMemo(() => {
+    const states = new Map<string, AnswerState>();
+    for (const id of answered ? answered.split(" ") : []) states.set(id, "answered");
+    for (const id of sending ? sending.split(" ") : []) if (!states.has(id)) states.set(id, "sending");
+    return states;
+  }, [sending, answered]);
 }
 
 /** A run approval answered in this tab: Ensemble's list drops it, so its run card keeps the checkpoint from here. */
@@ -676,6 +706,7 @@ function refreshAnswered(client: QueryClient, jobId: string | undefined) {
 export function useDecide() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: ANSWER_KEY,
     mutationFn: (input: { id: string; body: DecisionBody; jobId?: string; note?: string; cardId?: string }) => api<unknown>(`/api/decisions/${input.id}/decide`, { body: input.body }),
     onSuccess: (_data, input) => {
       client.setQueryData<AgentDecision[]>(keys.decisions, (rows) => rows?.filter((row) => row.id !== input.id));
@@ -857,6 +888,51 @@ export function useRoomRequests(roomId: string, enabled: boolean) {
 /** Cards that changed after a decision: read again at once, so the page does not wait for the event stream. */
 function rereadCards(client: QueryClient, ids: ReadonlyArray<string | null | undefined>) {
   for (const id of new Set(ids.filter((row): row is string => Boolean(row)))) void messageById(id).then((message) => putMessage(client, message), () => undefined);
+}
+
+let needsTimer: ReturnType<typeof setTimeout> | null = null;
+let needsIds: Set<string> | "all" = new Set();
+
+/** The open cards loaded here that `id` is about (the card, or the card of that decision): all in the chat on screen, then others; every open one without an id. */
+function openCardsAbout(client: QueryClient, ids: Set<string> | "all", limit = 12): Message[] {
+  const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
+  const open = new Map<string, Message>();
+  for (const [, list] of client.getQueriesData<Message[]>({ queryKey: ["messages"] })) {
+    for (const row of list ?? []) {
+      if (row.kind !== "approval" || row.id.startsWith("local-") || !cardOpen(row.data)) continue;
+      if (ids === "all" || ids.has(row.id) || (typeof row.data?.decisionId === "string" && ids.has(row.data.decisionId))) open.set(row.id, row);
+    }
+  }
+  // Every one in the chat on screen; at most `limit` from the others.
+  const newest = (a: Message, b: Message) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  const all = [...open.values()];
+  return [...all.filter((row) => row.roomId === onScreen).sort(newest), ...all.filter((row) => row.roomId !== onScreen).sort(newest).slice(0, limit)];
+}
+
+/**
+ * Needs me changed somewhere (an ask answered in the Hub, on the phone, by a computer; `id`: the decision or card it
+ * is about): the matching open cards loaded here are read again, the chat on screen's first, once per burst. Their own
+ * update on the stream usually came first; this settles a card whose update this page missed, so an answered ask
+ * never stays open here. A copy read while it was still open never undoes an answer that arrived meanwhile.
+ */
+export function rereadOpenCards(client: QueryClient, id: string | null = null) {
+  if (needsIds !== "all") {
+    if (id) needsIds.add(id);
+    else needsIds = "all";
+  }
+  if (needsTimer) return;
+  needsTimer = setTimeout(() => {
+    needsTimer = null;
+    const ids = needsIds;
+    needsIds = new Set();
+    for (const card of openCardsAbout(client, ids)) {
+      void messageById(card.id).then((message) => {
+        const now = client.getQueriesData<Message[]>({ queryKey: ["messages"] }).flatMap(([, list]) => list ?? []).find((row) => row.id === message.id);
+        if (now && !cardOpen(now.data) && cardOpen(message.data)) return;
+        putMessage(client, message);
+      }, () => undefined);
+    }
+  }, 400);
 }
 
 /** Accepts (optionally edited, optionally always), declines (with a note) or cancels a peer request. */
@@ -1163,9 +1239,18 @@ export function useNodeEvents(enabled: boolean) {
     });
     // A question or approval changed (a run asks, or one was answered anywhere): re-read them now, not at the next poll.
     // `keys.decisions` covers the recent answers too, which a run card on screen shows as its checkpoints.
-    on("node.needs", () => {
+    on("node.needs", (event) => {
       void client.invalidateQueries({ queryKey: keys.approvals });
       void client.invalidateQueries({ queryKey: keys.decisions });
+      // The chat list's "Needs you" and the strip's questions not loaded here come from the activity feed.
+      void client.invalidateQueries({ queryKey: keys.activity });
+      let id: unknown = null;
+      try {
+        id = (JSON.parse(event.data || "{}") as { id?: unknown }).id;
+      } catch {
+        id = null;
+      }
+      rereadOpenCards(client, typeof id === "string" ? id : null);
     });
     on("node.invite", () => {
       void client.invalidateQueries({ queryKey: keys.invites });

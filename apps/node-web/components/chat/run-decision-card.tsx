@@ -88,8 +88,10 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
             </span>
           ) : null}
           {data.runTitle ? (
-            runCard ? (
-              <button type="button" onClick={() => ctx.onJump(runCard.id)} className="min-w-0 break-words text-left link-quiet">
+            // Inside the work panel's plan card a step's run is right there: no link to a card the chat does not have.
+            runCard && !(runCard.planId && !ctx.onOpenWork) ? (
+              // A plan step's run card is inside its plan, not in the chat: it opens in the work panel.
+              <button type="button" onClick={() => (runCard.planId && ctx.onOpenWork ? ctx.onOpenWork(runCard.id) : ctx.onJump(runCard.id))} className="min-w-0 break-words text-left link-quiet">
                 In the run “{data.runTitle}”
               </button>
             ) : (
@@ -97,7 +99,7 @@ export function RunDecisionCard({ message, ctx, node }: { message: Message; ctx:
             )
           ) : null}
           {data.plan?.id ? (
-            <button type="button" onClick={() => ctx.onJump(data.plan!.id!)} className="link-quiet">
+            <button type="button" onClick={() => (ctx.onOpenWork ? ctx.onOpenWork(data.plan!.id!) : ctx.onJump(data.plan!.id!))} className="link-quiet">
               For a step of the plan
             </button>
           ) : null}

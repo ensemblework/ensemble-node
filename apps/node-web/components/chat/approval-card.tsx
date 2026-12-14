@@ -5,7 +5,7 @@
  * message; a crew's plan card shows its own steps' cards inside it, with the same buttons and calls.
  */
 import { Check, CircleSlash, Cpu } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { cardWords, runAgent, runCardAgent } from "@/lib/cards";
 import { formatEntityText, messageRefs } from "@/lib/entity-text";
 import { useLocalAnswer, useSettle } from "@/lib/hooks";
@@ -22,7 +22,7 @@ import { DeviceCodeCard } from "./device-code-card";
 import { HeldCapturesCard } from "./held-captures";
 import { LiveCard } from "./live-card";
 import type { MessageContext } from "./message";
-import { CardCheckpoint, OwnerCard } from "./owner-card";
+import { AskMeta, CardCheckpoint, OwnerCard } from "./owner-card";
 import { PlanDecisionCard } from "./plan-decision-card";
 import { CrewAddCard, DisclosureCard, NodeProposalCard, RequestDraftCard, RequestOwnerCard } from "./room-cards";
 import { ResultFacts } from "./room-work";
@@ -53,6 +53,7 @@ export function ApprovalCard({ message: original, ctx, node }: { message: Messag
   const local = useLocalAnswer(original.id);
   useQuietEpoch();
   usePermissionEpoch();
+  const meta = useMemo(() => ({ node, at: original.createdAt }), [node, original.createdAt]);
   // A mode that already decided this card does not show it. An answer given here still folds into its checkpoint.
   if (!local && !cardWaits(node, original.data)) return null;
   // A run's question names the agent that asks, from the run's own card when Ensemble's card does not.
@@ -60,9 +61,11 @@ export function ApprovalCard({ message: original, ctx, node }: { message: Messag
   const agent = jobId && !runAgent(original.data) ? runCardAgent(ctx.runCardOf?.(jobId)?.data) : null;
   const message = agent ? { ...original, data: { ...original.data, agent } } : original;
   return (
-    <CardCheckpoint message={message} handle={node?.slug ?? "node"} roomTitle={ctx.roomTitle}>
-      {(shown) => <ApprovalBody message={shown} ctx={ctx} node={node} />}
-    </CardCheckpoint>
+    <AskMeta.Provider value={meta}>
+      <CardCheckpoint message={message} handle={node?.slug ?? "node"} roomTitle={ctx.roomTitle}>
+        {(shown) => <ApprovalBody message={shown} ctx={ctx} node={node} />}
+      </CardCheckpoint>
+    </AskMeta.Provider>
   );
 }
 

@@ -1,7 +1,7 @@
 /**
  * Local, stateful browser fixture for the owner's rule on asks (Ensemble docs/35 §8.6): every question a node or its
  * run asks shows in full in the chat where it was asked and stays there until answered, a plan step's question too;
- * a compact strip above the composer says how many wait and takes the chat to each; answered in the chat, in
+ * a strip above the composer, folded by default, opens each in place ("1 of 3"); answered in the chat, in
  * Ensemble's Needs me or on the phone, it settles here at once, with no reload, even when this page missed the card's
  * own update (`node.needs` re-reads the open cards). At 375 and 1440 px. Never points at a hosted account or calls a
  * model. Run like e2e/chat-ui.mjs (docs/05 › Browser regression); NODE_CHAT_SHOTS saves the screenshots.
@@ -123,15 +123,10 @@ try {
     const shoot = async (name) => { await page.waitForTimeout(500); if (shots) await page.screenshot({ path: `${shots}/node-web-${name}-${width}.png` }); };
     const strip = page.getByRole("region", { name: "Questions for you", exact: true });
     const card = (id) => page.locator(`#m-${id}`);
-    const inView = (id) => card(id).evaluate((el) => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < window.innerHeight; });
 
     await page.goto(`${WEB}/r/crew`);
     await page.locator(".chat-timeline").waitFor();
-    await strip.waitFor().catch(async (error) => {
-      if (shots) await page.screenshot({ path: `${shots}/debug-${width}.png` });
-      console.log("errors:", errors, "unmocked:", [...unexpected]);
-      throw error;
-    });
+    await strip.waitFor();
 
     // 1. Every question is in the chat, in full, where it was asked: the plan step's too.
     for (const [id, words] of [["q1", "Run npm test?"], ["a1", "vercel.com"], ["p1", "Post this in “Launch crew” for you?"]]) {
@@ -140,20 +135,26 @@ try {
     }
     assert.equal(await card("q1").getByRole("button", { name: "Allow once", exact: true }).isVisible(), true, `${width}: the plan step's question is answerable in the chat`);
     assert.equal(await strip.getAttribute("data-ask-count"), "3", `${width}: the strip counts what waits`);
-    assert.ok((await strip.innerText()).includes("3 need you"));
+    const stripText = await strip.innerText();
+    assert.ok(stripText.includes("Needs you") && stripText.includes("1 of 3"), `${width}: Needs you, 1 of 3`);
+    assert.equal(await strip.locator(".ask-tray-body").count(), 0, `${width}: folded by default`);
+    // Every inline ask card's head says so: Needs you, who asks.
+    assert.ok((await card("a1").innerText()).includes("Needs you"), `${width}: the card's head says Needs you`);
     assert.equal(await page.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth + 2), true, `${width}px fits`);
     await page.locator(".chat-timeline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
     await shoot("pending");
 
-    // 2. The strip takes the chat to each question.
-    await page.locator(".chat-timeline").evaluate((el) => { el.scrollTop = 0; });
+    // 2. Answer opens the same card inside the strip, so the chat keeps its place; the arrows go to the next; the chevron folds it.
     await strip.getByRole("button", { name: /^Answer:/ }).click();
-    await page.waitForTimeout(400);
-    assert.equal(await inView("q1"), true, `${width}: Answer brings the first question into view`);
+    await strip.locator(".ask-tray-body").waitFor();
+    assert.ok((await strip.locator(".ask-tray-body").innerText()).includes("Run npm test?"), `${width}: the oldest question opens in the strip`);
     await strip.getByRole("button", { name: "Next question", exact: true }).click();
-    await page.waitForTimeout(400);
-    assert.equal(await inView("a1"), true, `${width}: the next one too`);
-    await shoot("strip-jump");
+    await page.waitForTimeout(200);
+    assert.ok((await strip.locator(".ask-tray-body").innerText()).includes("vercel.com"), `${width}: the next one`);
+    assert.ok((await strip.innerText()).includes("2 of 3"));
+    await shoot("strip-open");
+    await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
+    await strip.locator(".ask-tray-body").waitFor({ state: "detached" });
 
     // 3. Answered in Ensemble's Needs me while this page missed the card's own update: `node.needs` alone settles it here.
     const q1 = state.messages.find((row) => row.id === "q1");

@@ -1,40 +1,64 @@
 "use client";
 
 /**
- * The frame of every card only its owner sees, and its checkpoint. While a card waits for its owner it
- * is open and stands out ("Waiting for you"); once answered it folds into a checkpoint chip in the chat,
- * one line saying what was decided, which opens back into the card, read only (lib/checkpoints.ts).
+ * The frame of every card only its owner sees, and its checkpoint (DESIGN_SPEC §5.2). While a card waits for its owner
+ * its head says so ("Needs you", who asks, when); once answered it folds into a checkpoint chip in the chat, one line
+ * saying what was decided, which opens back into the card, read only (lib/checkpoints.ts).
  */
-import { AlertTriangle, Check, ChevronDown, Clock3, Lock, ShieldQuestion, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Clock3, Lock, X } from "lucide-react";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { cardCheckpoint, cardOpen, withLocalAnswer, type Checkpoint } from "@/lib/checkpoints";
 import { useLocalAnswer } from "@/lib/hooks";
 import type { Badge } from "@/lib/plan";
-import type { Message } from "@/lib/types";
+import { clock } from "@/lib/text";
+import type { Message, NodePublic } from "@/lib/types";
+import { NodeGlyph } from "../node-avatar";
 import { Pill } from "../ui";
 
 /** Set around a settled card opened from its checkpoint: it shows as a record, not as a question. */
 const Settled = createContext(false);
+/** Set around a card shown in the strip above the composer: the strip is its frame and says who asks. */
+export const InTray = createContext(false);
+/** Who asks and when, for the card's head (set by approval-card.tsx around each owner card). */
+export const AskMeta = createContext<{ node?: NodePublic; at?: string } | null>(null);
 
-/** The frame of a card only its owner sees: what it asks, that it is theirs alone, and where it stands. */
+/** The frame of a card only its owner sees: who asks and where it stands, what it asks, that it is theirs alone. */
 export function OwnerCard({ title, state, children }: { title: ReactNode; state: Badge; children: ReactNode }) {
   const settled = useContext(Settled);
+  const tray = useContext(InTray);
+  const meta = useContext(AskMeta);
   // An open card in the warning tone waits for its owner; one being carried out has its own tone.
   const waiting = !settled && state.tone === "warn";
   return (
     <div
       data-owner-card={waiting ? "waiting" : settled ? "settled" : "open"}
-      className={`owner-card mt-1 rounded-[18px] p-3.5 ${settled ? "bg-transparent" : "bg-panel"} shadow-[inset_0_0_0_1px_rgb(var(--line))]`}
+      className={tray ? "owner-card" : `owner-card mt-1 w-full max-w-[min(560px,94%)] rounded-[18px] p-3.5 ${settled ? "bg-transparent" : "bg-panel"} shadow-[inset_0_0_0_1px_rgb(var(--line))]`}
     >
-      <div className="mb-2.5 flex items-start gap-2.5">
-        <span className={`mt-px flex size-7 shrink-0 items-center justify-center rounded-full ${waiting ? "bg-warn/[.14] text-warn" : "bg-ink/[.06] text-muted"}`} aria-hidden><ShieldQuestion size={15} /></span>
-        <span className="min-w-0 flex-1 break-words pt-[3px] text-[13.5px] font-medium leading-5">{title}</span>
-        <span className="flex shrink-0 items-center gap-1.5 pt-0.5">
-          <span className="inline-flex items-center gap-1 text-[11px] text-private" title="Only you see this card"><Lock size={10} aria-hidden /><span className="hidden sm:inline">Only you</span><span className="sr-only sm:hidden">Only you</span></span>
-          <Pill tone={state.tone}>{state.label}</Pill>
-        </span>
-      </div>
-      <div className="owner-card-body pl-0 sm:pl-[38px]">{children}</div>
+      {tray ? null : (
+        <div className="flex min-h-5 items-center gap-2 text-[12.5px]">
+          {waiting ? (
+            <>
+              <span className="needs-you-dot" aria-hidden />
+              <span className="shrink-0 font-medium text-warn">{state.label === "Waiting for you" ? "Needs you" : state.label}</span>
+            </>
+          ) : (
+            <Pill tone={state.tone}>{state.label}</Pill>
+          )}
+          {meta?.node ? (
+            <span className="flex min-w-0 items-center gap-1.5 text-muted">
+              <span className="text-faint" aria-hidden>·</span>
+              <NodeGlyph avatar={meta.node.avatar} size={16} />
+              <span className="truncate">{meta.node.name}</span>
+            </span>
+          ) : null}
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums text-faint">
+            <span className="text-private" title="Only you see this card"><Lock size={10} aria-hidden /><span className="sr-only">Only you</span></span>
+            {meta?.at ? <time dateTime={meta.at}>{clock(meta.at)}</time> : null}
+          </span>
+        </div>
+      )}
+      <div className={`${tray ? "" : "mt-2 "}break-words text-[14px] font-medium leading-5`}>{title}</div>
+      <div className="owner-card-body mt-2">{children}</div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, ApiError, eventsUrl, evidence, liveFrame, messageById, ownerSettings, ownSpaces, peerRequests, peopleRooms, planById, roomWork, routines, sessions, shareToRoom } from "./api";
 import { keepOlder, matchesAuthor, optimisticMessage, reactionsOf, sendBody, toggleReaction, type SendInput } from "./chat";
@@ -312,6 +312,8 @@ export function useSettle() {
       putMessage(client, message);
       void client.invalidateQueries({ queryKey: keys.activity });
     },
+    // Refused (answered elsewhere meanwhile, or no longer waiting): the card is read again, so it shows where it stands.
+    onError: (_error, input) => rereadCards(client, [input.messageId]),
   });
 }
 
@@ -438,6 +440,12 @@ export function answerLocally(messageId: string, answer: LocalAnswer) {
 /** The answer given here to this card, while its card may still say pending. */
 export function useLocalAnswer(messageId: string): LocalAnswer | undefined {
   return useSyncExternalStore(onAnswers, () => localAnswers.get(messageId), () => undefined);
+}
+
+/** Of these cards, the ones answered here that may still say pending: the strip above the composer drops them at once. */
+export function useAnsweredHere(ids: readonly string[]): ReadonlySet<string> {
+  const key = useSyncExternalStore(onAnswers, () => ids.filter((id) => localAnswers.has(id)).join(" "), () => "");
+  return useMemo(() => new Set(key ? key.split(" ") : []), [key]);
 }
 
 /** A run approval answered in this tab: Ensemble's list drops it, so its run card keeps the checkpoint from here. */
@@ -859,6 +867,22 @@ function rereadCards(client: QueryClient, ids: ReadonlyArray<string | null | und
   for (const id of new Set(ids.filter((row): row is string => Boolean(row)))) void messageById(id).then((message) => putMessage(client, message), () => undefined);
 }
 
+let needsTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Needs me changed somewhere (an ask answered in the Hub, on the phone, by a computer): the open cards loaded here
+ * are read again, the chat on screen's first, once per burst. Their own update on the stream usually came first;
+ * this settles a card whose update this page missed, so an answered ask never stays open here.
+ */
+export function rereadOpenCards(client: QueryClient) {
+  if (needsTimer) return;
+  needsTimer = setTimeout(() => {
+    needsTimer = null;
+    const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
+    rereadCards(client, openCardIds(client.getQueriesData<Message[]>({ queryKey: ["messages"] }).map(([, list]) => list), onScreen, 12));
+  }, 400);
+}
+
 /** Accepts (optionally edited, optionally always), declines (with a note) or cancels a peer request. */
 export function usePeerDecision(roomId: string) {
   const client = useQueryClient();
@@ -1166,6 +1190,7 @@ export function useNodeEvents(enabled: boolean) {
     on("node.needs", () => {
       void client.invalidateQueries({ queryKey: keys.approvals });
       void client.invalidateQueries({ queryKey: keys.decisions });
+      rereadOpenCards(client);
     });
     on("node.invite", () => {
       void client.invalidateQueries({ queryKey: keys.invites });

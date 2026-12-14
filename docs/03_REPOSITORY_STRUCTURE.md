@@ -45,7 +45,7 @@ ensemble-node/
 │   │   │                        (computer-card.tsx), a run's question or permission (run-decision-card.tsx), a
 │   │   │                        command to run as administrator (sudo-card.tsx), captures held for the owner to check
 │   │   │                        (held-captures.tsx), a run's live view (live-view.tsx), plan card (plan-card.tsx), helper
-│   │   │                        threads (helper-thread.tsx), the question tray above the composer (ask-tray.tsx), a plan's
+│   │   │                        threads (helper-thread.tsx), the questions strip above the composer (ask-tray.tsx), a plan's
 │   │   │                        or run's one-line receipt in the chat (receipt.tsx), rooms with
 │   │   │                        other people: their cards (room-cards.tsx: a request and its owner's card, a
 │   │   │                        disclosure, status cards, a node's proposal, a lead asking to add a node to its

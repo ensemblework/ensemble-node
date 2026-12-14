@@ -15,26 +15,23 @@ import { Pill } from "../ui";
 
 /** Set around a settled card opened from its checkpoint: it shows as a record, not as a question. */
 const Settled = createContext(false);
-/** Set around a card shown in the question tray above the composer: the tray is its frame. */
-export const InTray = createContext(false);
 
 /** The frame of a card only its owner sees: what it asks, that it is theirs alone, and where it stands. */
 export function OwnerCard({ title, state, children }: { title: ReactNode; state: Badge; children: ReactNode }) {
   const settled = useContext(Settled);
-  const tray = useContext(InTray);
   // An open card in the warning tone waits for its owner; one being carried out has its own tone.
   const waiting = !settled && state.tone === "warn";
   return (
     <div
       data-owner-card={waiting ? "waiting" : settled ? "settled" : "open"}
-      className={tray ? "owner-card" : `owner-card mt-1 rounded-[18px] p-3.5 ${waiting ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]" : settled ? "bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--line))]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]"}`}
+      className={`owner-card mt-1 rounded-[18px] p-3.5 ${settled ? "bg-transparent" : "bg-panel"} shadow-[inset_0_0_0_1px_rgb(var(--line))]`}
     >
       <div className="mb-2.5 flex items-start gap-2.5">
         <span className={`mt-px flex size-7 shrink-0 items-center justify-center rounded-full ${waiting ? "bg-warn/[.14] text-warn" : "bg-ink/[.06] text-muted"}`} aria-hidden><ShieldQuestion size={15} /></span>
         <span className="min-w-0 flex-1 break-words pt-[3px] text-[13.5px] font-medium leading-5">{title}</span>
         <span className="flex shrink-0 items-center gap-1.5 pt-0.5">
           <span className="inline-flex items-center gap-1 text-[11px] text-private" title="Only you see this card"><Lock size={10} aria-hidden /><span className="hidden sm:inline">Only you</span><span className="sr-only sm:hidden">Only you</span></span>
-          {waiting && tray ? null : <Pill tone={state.tone}>{state.label}</Pill>}
+          <Pill tone={state.tone}>{state.label}</Pill>
         </span>
       </div>
       <div className="owner-card-body pl-0 sm:pl-[38px]">{children}</div>

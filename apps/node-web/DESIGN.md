@@ -452,6 +452,7 @@ Tactile and restrained: they press, they do not glow.
 - **Quiet:** muted text and no fill until hover.
 - **Danger:** red text on a 10% red wash (Stop, Delete), 16% on hover.
 - **Icon buttons:** 36px square (32px from 768px), 8px corners, a muted 18px icon (16px from 768px), ink on a `raised` hover.
+- **Icons:** lucide at one 1.8 stroke (`svg.lucide` in `globals.css`), 14px beside 12–13px text, 16px on rows and menu items, 20px in empty states. Never decoration, never gold: no sparkles, robots, brains, wands or lightning; Ensemble's work is its knot, a node its face, a model its vendor logo.
 - **Send:** a 36px circle in the chat's colour (gold, or the node's in a DM), 35% opacity while there is nothing to send. While a node writes, a 36px ink circle with a stop square replaces it.
 
 ### Chips

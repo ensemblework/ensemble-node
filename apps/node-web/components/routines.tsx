@@ -9,7 +9,7 @@
  */
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarClock, Check, ChevronRight, Copy, History, KeyRound, MessageSquare, Pencil, Play, Plus, Repeat, Trash2, Webhook, Zap } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, Copy, History, KeyRound, MessageSquare, Pencil, Play, Plus, Radio, Repeat, Trash2, Webhook } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { routines as routinesApi } from "@/lib/api";
@@ -61,7 +61,7 @@ import { NodeAvatar } from "./node-avatar";
 import { Button, Drawer, Field, Input, Notice, Pill, Segmented, Spinner, Textarea } from "./ui";
 import { ContentSkeleton, SkeletonRows } from "./motion/skeletons";
 
-const TRIGGER_ICON = { schedule: CalendarClock, event: Zap, webhook: Webhook } as const;
+const TRIGGER_ICON = { schedule: CalendarClock, event: Radio, webhook: Webhook } as const;
 const SELECT = "rounded-xl border border-line bg-bg px-2.5 py-2 text-sm text-ink outline-none transition focus:border-ink/30";
 
 /** "5m ago", "just now", or the day for older ones. */

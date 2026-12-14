@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Crown, Hash, Plus, Sparkles, Users, X } from "lucide-react";
+import { Check, ChevronDown, Crown, Plus, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { isEmail } from "@/lib/chat";
 import { blankAvatar, crewDraft, draftNode, handleForName, handleProblem, handleProblems, nameProblems, pickLead, refusedField, renameDraft, titleTaken, uniqueName, type DraftNode } from "@/lib/crew";
@@ -114,7 +114,7 @@ function NewNode({ boot }: { boot: Bootstrap }) {
 
   // Phones show two compact cards a row, and the chosen one's summary under them.
   const card = (selected: boolean) => `relative flex min-w-0 items-center gap-2.5 rounded-2xl p-2.5 text-left transition-[background-color,transform] duration-150 ease-out active:scale-[.98] sm:items-start sm:gap-3 sm:p-3 ${selected ? "bg-accent/[.12]" : "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:bg-raised/70"}`;
-  const tick = <span className="absolute right-2.5 top-2.5 hidden size-5 items-center justify-center rounded-full bg-accent text-accent-ink sm:flex" aria-hidden><Check size={12} strokeWidth={2.5} /></span>;
+  const tick = <span className="absolute right-2.5 top-2.5 hidden size-5 items-center justify-center rounded-full bg-accent text-accent-ink sm:flex" aria-hidden><Check size={12} /></span>;
   const scratchSummary = "Name it, give it a role and write its instructions yourself.";
 
   return (
@@ -632,9 +632,9 @@ function NewPage() {
             router.replace(`/new?tab=${next}`);
           }}
           options={[
-            { id: "node", label: <><Sparkles size={15} /> Node</> },
-            { id: "crew", label: <><Users size={15} /> Crew</>, title: "You and nodes you pick" },
-            { id: "room", label: <><Hash size={15} /> Room</>, title: "With other people and their nodes" },
+            { id: "node", label: "Node" },
+            { id: "crew", label: "Crew", title: "You and nodes you pick" },
+            { id: "room", label: "Room", title: "With other people and their nodes" },
           ]}
         />
         {tab === "node" ? <NewNode boot={boot.data} /> : tab === "crew" ? <NewCrew boot={boot.data} /> : <NewRoom boot={boot.data} />}

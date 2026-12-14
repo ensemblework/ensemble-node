@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleSlash, Copy, KeyRound, Lock, LogIn, Monitor, MonitorSmartphone, QrCode as QrIcon, ShieldAlert, ShieldCheck, Smartphone, SquareTerminal } from "lucide-react";
+import { Check, Copy, KeyRound, Lock, LogIn, Monitor, MonitorSmartphone, QrCode as QrIcon, ShieldAlert, ShieldCheck, Smartphone, SquareTerminal, X } from "lucide-react";
 import { api, messageById } from "@/lib/api";
 import { CLI_COMMAND } from "@/lib/config";
 import { keys, putMessage } from "@/lib/hooks";
@@ -232,7 +232,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                 <KeyRound size={14} /> Send the code
               </Button>
               <Button type="button" size="sm" tone="quiet" busy={busy === "decline"} disabled={working} onClick={() => void send("decline", () => ({ action: "decline" }))}>
-                <CircleSlash size={14} /> Not now
+                <X size={14} /> Not now
               </Button>
             </div>
           </form>
@@ -294,7 +294,7 @@ export function LoginBox({ message, nodeName, handle }: { message: Message; node
                 </Button>
               ) : null}
               <Button size="sm" tone="quiet" busy={busy === "decline"} disabled={working} onClick={() => void send("decline", () => ({ action: "decline" }))}>
-                <CircleSlash size={14} /> Not now
+                <X size={14} /> Not now
               </Button>
             </div>
             {!data.takeover && !data.display ? (

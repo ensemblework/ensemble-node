@@ -57,6 +57,8 @@ body {
 
 button, a, summary, select { touch-action: manipulation; }
 button:not(:disabled), summary { cursor: pointer; }
+/* One stroke for every lucide icon, Hub's: no icon sets its own strokeWidth. */
+svg.lucide { stroke-width: 1.8; }
 .file-divider::after { content: ""; position: absolute; inset: 0 -10px; }
 .document-preview .icon-btn { @apply inline-flex size-8 items-center justify-center rounded-lg hover:bg-raised disabled:opacity-40; }
 .document-preview .btn-ghost { @apply inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-raised; }

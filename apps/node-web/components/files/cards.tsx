@@ -15,7 +15,7 @@ export function OriginalFilesCard({ message }: { message: Message }) {
   return <section className="mt-2 overflow-hidden card-frame" aria-label="Original files">
     <header className="border-b border-line px-3.5 py-2.5 text-xs font-medium">{sources.length} {sources.length === 1 ? "file" : "files"} <span className="ml-1 font-normal text-muted">· originals on your computer</span></header>
     <div className="p-1">{(all ? sources : sources.slice(0, 6)).map(file => <button key={file.fileId} type="button" onClick={() => workspace.open({ source: { kind: "node", id: message.id, fileId: file.fileId, path: file.path }, deviceId: message.data.deviceId, folder: file.folder, roomId: message.roomId, nodeId: message.authorNodeId ?? undefined, deleted: file.deleted })} className="group flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-raised" title={file.path}>
-      <FileCode2 size={20} strokeWidth={1.5} className="shrink-0 text-faint" />
+      <FileCode2 size={20} className="shrink-0 text-faint" />
       <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-medium ${file.deleted ? "line-through" : ""}`}>{fileName(file.path)}</span><span className="block truncate text-[11px] text-muted">{file.path === fileName(file.path) ? file.folder : file.path}{file.deleted ? " · deleted" : ""}</span></span>
       <ArrowUpRight size={14} className="shrink-0 text-muted group-hover:text-ink" />
     </button>)}</div>

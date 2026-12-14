@@ -1,4 +1,5 @@
 "use client";
+/** @jsxRuntime automatic */
 
 import { useEffect, useRef, useState } from "react";
 import { connectorLogo, toolConnectorId } from "@/lib/connector-logos";

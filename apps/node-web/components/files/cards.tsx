@@ -1,26 +1,31 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, FileCode2, Quote } from "lucide-react";
+import { ArrowUpRight, Quote } from "lucide-react";
 import { fileName, type FileQuote } from "@/lib/original-files";
 import type { Message } from "@/lib/types";
+import { changedFilesOf } from "@/lib/file-changes";
+import { useBootstrap } from "@/lib/hooks";
+import { FileChangesCard } from "../chat/file-changes";
 import { useFileWorkspace } from "./workspace";
 
-type Changed = { path: string; fileId: string; folder: string; deleted?: boolean };
+/** The files a node changed on a computer (a `files` message), as the file changes card (spec §6.4): each opens its original. */
 export function OriginalFilesCard({ message }: { message: Message }) {
   const workspace = useFileWorkspace();
-  const [all, setAll] = useState(false);
-  const sources = Array.isArray(message.data.sources) ? message.data.sources.filter((file: unknown): file is Changed => Boolean(file && typeof file === "object" && "path" in file && typeof file.path === "string" && "fileId" in file && typeof file.fileId === "string")) : [];
-  if (!sources.length) return null;
-  return <section className="mt-2 overflow-hidden card-frame" aria-label="Original files">
-    <header className="border-b border-line px-3.5 py-2.5 text-xs font-medium">{sources.length} {sources.length === 1 ? "file" : "files"} <span className="ml-1 font-normal text-muted">· originals on your computer</span></header>
-    <div className="p-1">{(all ? sources : sources.slice(0, 6)).map(file => <button key={file.fileId} type="button" onClick={() => workspace.open({ source: { kind: "node", id: message.id, fileId: file.fileId, path: file.path }, deviceId: message.data.deviceId, folder: file.folder, roomId: message.roomId, nodeId: message.authorNodeId ?? undefined, deleted: file.deleted })} className="group flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-raised" title={file.path}>
-      <FileCode2 size={20} className="shrink-0 text-faint" />
-      <span className="min-w-0 flex-1"><span className={`block truncate text-sm font-medium ${file.deleted ? "line-through" : ""}`}>{fileName(file.path)}</span><span className="block truncate text-[11px] text-muted">{file.path === fileName(file.path) ? file.folder : file.path}{file.deleted ? " · deleted" : ""}</span></span>
-      <ArrowUpRight size={14} className="shrink-0 text-muted group-hover:text-ink" />
-    </button>)}</div>
-    {!all && sources.length > 6 ? <button type="button" className="w-full border-t border-line px-3 py-2 text-xs text-muted hover:bg-raised hover:text-ink" onClick={() => setAll(true)}>Show all {sources.length} files</button> : null}
-  </section>;
+  const boot = useBootstrap();
+  const files = changedFilesOf(message.data);
+  if (!files.length) return null;
+  const deviceId = typeof message.data.deviceId === "string" ? message.data.deviceId : null;
+  const computer = deviceId ? (boot.data?.computers.find((row) => row.id === deviceId)?.name ?? null) : null;
+  return (
+    <FileChangesCard
+      files={files}
+      where={computer}
+      onOpen={(file) => {
+        const fileId = file.key.includes(":") ? null : file.key;
+        if (fileId) workspace.open({ source: { kind: "node", id: message.id, fileId, path: file.path }, deviceId: message.data.deviceId, folder: file.folder ?? "", roomId: message.roomId, nodeId: message.authorNodeId ?? undefined, deleted: file.status === "deleted" });
+      }}
+    />
+  );
 }
 
 export function SentFileQuotes({ quotes, own }: { quotes?: FileQuote[]; own: boolean }) {

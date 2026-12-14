@@ -30,7 +30,11 @@ test("message tables render semantic headers, rows, links and inline formatting"
 
 test("table alignment applies to both headers and body cells in a keyboard-scrollable region", () => {
   const html = render("Left | Middle | Right\n:--- | :---: | ---:\na | b | c");
-  assert.match(html, /class="[^"]*max-w-full[^"]*overflow-x-auto[^"]*"[^>]*role="region"[^>]*aria-label="Table"[^>]*tabindex="0"/);
+  assert.match(html, /class="[^"]*overflow-auto[^"]*max-h-\[400px\][^"]*"[^>]*role="region"[^>]*aria-label="Table"[^>]*tabindex="0"/);
+  assert.match(html, /<th[^>]*class="[^"]*sticky top-0[^"]*"/, "the header stays in view");
+  assert.match(html, />Copy<\/button>/);
+  assert.match(html, /> Download CSV<\/button>/);
+  assert.match(html, /aria-label="Full screen"/);
   for (const align of ["left", "center", "right"]) {
     assert.match(html, new RegExp(`<th[^>]*style="text-align:${align}"`));
     assert.match(html, new RegExp(`<td[^>]*style="text-align:${align}"`));
@@ -63,10 +67,18 @@ test("table content stays escaped and unsafe link schemes never become active li
 
 test("other message Markdown and code-fenced table examples keep their rendering", () => {
   const html = render("## Plan\n1. **Draft**\n2. [Review](/tasks/review)\n\n> Ask @writer\n\n````\n| Task | Owner |\n| --- | --- |\n````\n\nDone with `code`.");
-  assert.match(html, /<p class="font-semibold">Plan<\/p>/);
+  assert.match(html, /<p class="font-semibold[^"]*text-\[16px\][^"]*">Plan<\/p>/, "a level-2 heading is 16 px");
   assert.match(html, /<ol[^>]*><li><strong>Draft<\/strong><\/li><li><a /);
   assert.match(html, /<blockquote[^>]*>Ask <span[^>]*>@writer<\/span><\/blockquote>/);
   assert.match(html, /<pre[^>]*><code[^>]*>\| Task \| Owner \|/);
   assert.match(html, /Done with <code[^>]*>code<\/code>/);
   assert.doesNotMatch(html, /<table\b/);
+});
+
+test("a table streaming in has no toolbar yet, and a code block no Copy", () => {
+  const html = renderToStaticMarkup(createElement(RichText, { text: "| a | b |\n| --- | --- |\n| 1 | 2 |\n\n```ts\nconst x = 1;\n```", handles: new Set<string>(), streaming: true }));
+  assert.match(html, /role="region"/);
+  assert.doesNotMatch(html, /Download CSV/);
+  assert.doesNotMatch(html, /aria-label="Copy code"/);
+  assert.match(html, /data-language="ts"/);
 });

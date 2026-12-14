@@ -14,7 +14,8 @@
  * ComposerPendingApprovalPanel (MIT License, Copyright (c) 2026 T3 Tools Inc.).
  */
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, ExternalLink, FileCode2, Square, Wrench } from "lucide-react";
+import { ChevronRight, ExternalLink, Square, Wrench } from "lucide-react";
+import { FileChangesCard } from "./file-changes";
 import { pageAddress, takeoverReady } from "@/lib/captures";
 import { ENSEMBLE_LINKS } from "@/lib/config";
 import { approvalCheckpoint, decisionCheckpoint, type Checkpoint } from "@/lib/checkpoints";
@@ -27,7 +28,7 @@ import { sessionAgent } from "@/lib/session";
 import { RUN_LABEL } from "@/lib/text";
 import { toast, toastError } from "@/lib/toast";
 import type { AgentDecision, ApprovalRecord, Message, NodePublic, RunSession, RunSettings, StepReport } from "@/lib/types";
-import { cardRunSettings, elapsedSeconds, formatElapsed, runEnded, runFacts, runStatus, shortPath, workLog } from "@/lib/work-log";
+import { cardRunSettings, elapsedSeconds, formatElapsed, runEnded, runFacts, runStatus, workLog } from "@/lib/work-log";
 import { ApprovalActions, DecisionActions } from "../decision-answer";
 import { External, Pill, Spinner } from "../ui";
 import { AgentActivityMark } from "../motion/agent-activity-mark";
@@ -99,45 +100,15 @@ function Elapsed({ since }: { since: string }) {
   );
 }
 
-function DiffStat({ added, removed }: { added: number; removed: number }) {
-  return (
-    <span className="inline-flex shrink-0 gap-1.5 font-mono text-[11px] tabular-nums" aria-label={`${added} added, ${removed} removed`}>
-      <span className="text-ok">+{added}</span>
-      <span className="text-danger">−{removed}</span>
-    </span>
-  );
-}
-
-function ChangedFiles({ files, jobId, deviceId }: { files: Array<{ path: string; added: number; removed: number }>; jobId: string; deviceId?: string | null }) {
+/** The files the run changed (spec §6.4): each opens its original beside the chat. */
+function ChangedFiles({ files, jobId, deviceId, deviceName }: { files: Array<{ path: string; added: number; removed: number }>; jobId: string; deviceId?: string | null; deviceName?: string | null }) {
   const workspace = useFileWorkspace();
-  const [all, setAll] = useState(false);
-  const shown = all ? files : files.slice(0, 6);
-  const added = files.reduce((sum, file) => sum + (file.added || 0), 0);
-  const removed = files.reduce((sum, file) => sum + (file.removed || 0), 0);
   return (
-    <section className="mt-3 rounded-xl bg-ink/[.035] px-2.5 py-2" aria-label="Changed files">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-medium">
-          {files.length} {files.length === 1 ? "file" : "files"} changed
-        </span>
-        <DiffStat added={added} removed={removed} />
-      </div>
-      <ul className="mt-1 space-y-0.5">
-        {shown.map((file) => (
-          <li key={file.path}>
-            <button type="button" onClick={() => workspace.open({ source: { kind: "job", id: jobId, path: file.path }, deviceId })} className="group flex min-h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left text-xs hover:bg-raised" title={`Open original: ${file.path}`}>
-              <FileCode2 size={14} className="shrink-0 text-faint" /><span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{shortPath(file.path, 60)}</span>
-              <DiffStat added={file.added || 0} removed={file.removed || 0} /><ArrowUpRight size={12} className="shrink-0 text-muted" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {files.length > shown.length ? (
-        <button type="button" className="mt-1 text-xs link-quiet" onClick={() => setAll(true)}>
-          Show all {files.length}
-        </button>
-      ) : null}
-    </section>
+    <FileChangesCard
+      files={files.map((file) => ({ key: file.path, path: file.path, added: file.added || 0, removed: file.removed || 0 }))}
+      where={deviceName}
+      onOpen={(file) => workspace.open({ source: { kind: "job", id: jobId, path: file.path }, deviceId })}
+    />
   );
 }
 
@@ -458,7 +429,7 @@ export function RunCard({ message, ctx, node, requirementOf, inStep = false }: {
       ) : null}
       {/* Inside a plan step, the step's own gallery already holds its runs' evidence. */}
       {evidence.length && !inStep ? <EvidenceGallery items={evidence} requirementOf={requirementOf} className="mt-3" /> : null}
-      {detail?.files?.length ? <ChangedFiles files={detail.files} jobId={jobId} deviceId={detail.deviceId} /> : null}
+      {detail?.files?.length ? <ChangedFiles files={detail.files} jobId={jobId} deviceId={detail.deviceId} deviceName={detail.deviceName} /> : null}
       {reply ? (
         <div className="mt-3">
           <RichText text={reply} handles={ctx.handles} small kindLinks={Boolean(report)} />

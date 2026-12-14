@@ -130,6 +130,10 @@ try {
       }
       const settle = /^\/api\/node\/approvals\/([^/]+)$/.exec(path);
       if (settle && request.method() === "POST") {
+        if (state.slowSettle) {
+          state.slowSettle = false;
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+        }
         const row = [...state.older, ...state.messages].find((item) => item.id === settle[1]);
         row.data = { ...row.data, status: request.postDataJSON().decision === "approve" ? "posted" : "discarded" };
         return json({ message: row });
@@ -183,14 +187,14 @@ try {
     assert.ok((await strip.innerText()).includes("2 of 3"));
     await shoot("strip-open");
     await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
-    await strip.locator(".ask-tray-body").waitFor({ state: "detached" });
+    await strip.locator(".ask-tray-body").waitFor({ state: "hidden" });
     // The chat list's "3 questions for you" opens the strip, and again after it was folded.
     if (!phone) {
       for (let round = 0; round < 2; round += 1) {
         await page.getByRole("button", { name: /3 questions for you/ }).first().click();
         await strip.locator(".ask-tray-body").waitFor({ timeout: 3000 });
         await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
-        await strip.locator(".ask-tray-body").waitFor({ state: "detached" });
+        await strip.locator(".ask-tray-body").waitFor({ state: "hidden" });
       }
     }
 
@@ -203,6 +207,8 @@ try {
     await page.waitForTimeout(400);
     assert.ok((await strip.innerText()).includes("Sending…"), `${width}: sending, in the strip`);
     assert.ok((await strip.locator(".ask-tray-body").innerText()).includes("vercel.com"), `${width}: the card stays while its answer is on its way`);
+    assert.equal(await strip.getByRole("button", { name: "Fold the question", exact: true }).isDisabled(), true, `${width}: it cannot be folded away while sending`);
+    assert.equal(await strip.getByRole("button", { name: "Next question", exact: true }).isDisabled(), true, `${width}: nor left for another`);
     await shoot("strip-sending");
     await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "2", null, { timeout: 5000 });
     await card("a1").locator("[data-checkpoint]").waitFor();
@@ -217,6 +223,9 @@ try {
     assert.equal(await strip.getAttribute("data-ask-count"), "2");
     await shoot("strip-failed");
     await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
+    await strip.getByRole("button", { name: /^Answer:/ }).click();
+    assert.ok(await strip.locator(".ask-tray-body").getByText("Studio Mac is offline", { exact: false }).isVisible(), `${width}: the reason is still there when it opens again`);
+    await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
 
     // 4. Answered in Ensemble's Needs me while this page missed the card's own update: `node.needs` naming it settles it here.
     const q1 = state.messages.find((row) => row.id === "q1");
@@ -229,8 +238,12 @@ try {
     await card("q1").locator("[data-checkpoint]").waitFor();
     assert.equal(await card("q1").getByRole("button", { name: "Allow once", exact: true }).count(), 0, `${width}: no buttons left on the answered card`);
 
-    // 5. Answered in the chat: the strip goes once none wait.
+    // 5. Answered in the chat while the strip shows the same card: the copy there takes no press meanwhile; then the strip goes.
+    await strip.getByRole("button", { name: /^Answer:/ }).click();
+    await strip.locator(".ask-tray-body").getByRole("button", { name: "Post", exact: true }).waitFor();
+    state.slowSettle = true;
     await card("p1").getByRole("button", { name: "Post", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector(".ask-tray-body")?.hasAttribute("inert") === true, null, { timeout: 2000 });
     await strip.waitFor({ state: "detached", timeout: 5000 });
     await card("p1").locator("[data-checkpoint]").waitFor();
     await page.locator(".chat-timeline").evaluate((el) => { el.scrollTop = el.scrollHeight; });

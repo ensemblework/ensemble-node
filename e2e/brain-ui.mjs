@@ -329,6 +329,7 @@ try {
       // A crew answers coordinated or with independent views: one row, its words in the ⓘ.
       await page.getByRole("button", { name: "Site crew settings", exact: true }).click();
       const crew = page.getByRole("dialog", { name: "Crew settings", exact: true });
+      await crew.locator('[data-settings-row="mode"]').click();
       const modes = crew.getByRole("radiogroup", { name: "Group answers" });
       await modes.waitFor();
       assert.equal(await modes.getByRole("radio", { name: "Coordinated" }).getAttribute("aria-checked"), "true");
@@ -344,6 +345,7 @@ try {
       // A node's memories: markers, pin, change the words, restore an archived one, delete.
       await page.goto(`${WEB}/n/a3`);
       const settings = page.getByRole("dialog", { name: "Node settings" });
+      await settings.locator('[data-settings-row="memory"]').click();
       const list = settings.locator("[data-memories]");
       await list.getByText("Run coding work with GitHub Copilot.").waitFor();
       const row = (text) => list.locator("li").filter({ hasText: text });

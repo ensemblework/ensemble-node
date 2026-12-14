@@ -493,6 +493,7 @@ try {
     // The run profile a node's agent sessions use, in its settings.
     await page.goto(`${WEB}/n/a3`);
     const settings = page.getByRole("dialog", { name: "Node settings" });
+    await settings.locator('[data-settings-row="model"]').click();
     await settings.getByText("Agent sessions use:").waitFor();
     assert.ok(await settings.getByText("(GitHub Copilot · gpt-6.1-sol · medium thinking · long context)", { exact: false }).isVisible());
     await page.keyboard.press("Escape");

@@ -485,6 +485,7 @@ Tactile and restrained: they press, they do not glow.
 - **Work tree:** under the open chat on a hairline rail indented 32px: 28px rows, 12.5px text, 14px of indent per depth, a 16px node glyph, the agent's mark and a state icon. The selected row fills with `raised`; the "questions for you" row is amber text.
 - **State icons:** the still Ensemble knot, 20 by 18px (working), the amber needs-you dot (needs you), a green tick (done), a red cross (failed), a faint minus circle (stopped), a faint hollow circle (waiting).
 - **Filters and segmented choices:** 28px text buttons with the chosen one filled `raised`; a segmented control lifts its choice onto `panel` with a hairline and a 1px shadow.
+- **Settings lists:** a node's and a crew's settings are rows, never tabs: groups on `panel` with one inset hairline around and between rows, each row 44px tall with a 16px muted icon, its name at 14px, what it is set to in muted 13px at the right and a faint chevron. A row opens its section, headed by Back and its title; Back and Escape return to the row. Actions (Pause, Export chat, Delete) sit under the list.
 - **Mobile:** the chat list is a left drawer; the phone header carries the menu, the mark and search, with an amber dot on the menu when something waits.
 
 ### Bubbles (signature)

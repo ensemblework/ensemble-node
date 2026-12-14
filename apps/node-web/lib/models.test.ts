@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterModels, modelDetail, modelName, modelSections, shortModelName } from "./models";
+import { filterModels, modelDetail, modelName, modelSections, modelSummary, shortModelName } from "./models";
 import type { ModelOption } from "./types";
 
 const options: ModelOption[] = [
@@ -38,4 +38,14 @@ test("each model says where it runs and what it costs", () => {
   assert.equal(modelDetail(options[2]!), "Your anthropic key");
   assert.equal(modelDetail(options[3]!), "Claude Code on Mira's MacBook");
   assert.deepEqual(filterModels(options, "macbook").map((row) => row.model), ["sonnet"]);
+});
+
+test("a settings row reads a model by its short name and where it runs, as the phone app does", () => {
+  const where = (provider: string | null, model: string | null) => { const row = modelSummary(options, provider, model, "gpt-5-mini"); return `${row.name} · ${row.where}`; };
+  assert.equal(where(null, null), "GPT-5 mini · Included", "no model is the default, included");
+  assert.equal(where("ensemble", "gpt-6.1-sol"), "GPT-6.1 Sol · Included");
+  assert.equal(where("anthropic", "claude-x"), "claude-x · Your key");
+  assert.equal(where("claude-code", "sonnet"), "Sonnet · Claude Code", "an AI plan names its vendor");
+  assert.equal(where("openai", "gpt-9"), "gpt-9 · openai", "a model the list does not know yet names its provider");
+  assert.deepEqual(modelSummary(options, null, null, "x"), { name: "GPT-5 mini", where: "Included", model: "gpt-5-mini", provider: "ensemble" });
 });

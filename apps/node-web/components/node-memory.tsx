@@ -19,11 +19,14 @@ import { Button, Input, Pill, Spinner, Textarea } from "./ui";
 /** The most characters one memory holds (Ensemble's `MEMORY_CHARS`). */
 const MEMORY_CHARS = 500;
 
+/** One hairline around the list and between its rows (the settings list's look). */
+const LIST = "divide-y divide-line overflow-hidden rounded-xl bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]";
+
 type Change = { content?: string; pinned?: boolean; archived?: boolean } | "delete";
 
 function RowButton({ label, onClick, disabled, tone, children }: { label: string; onClick: () => void; disabled?: boolean; tone?: "danger"; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted transition hover:bg-raised disabled:opacity-40 ${tone === "danger" ? "hover:text-danger" : "hover:text-ink"}`}>
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className={`inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised disabled:opacity-40 ${tone === "danger" ? "hover:text-danger" : "hover:text-ink"}`}>
       {children}
     </button>
   );
@@ -39,7 +42,7 @@ function MemoryRow({ nodeId, memory }: { nodeId: string; memory: NodeMemory }) {
   const change = (next: Change, done?: () => void) => actions.mutate({ memoryId: memory.id, change: next }, { onSuccess: done });
   const words = draft.trim();
   return (
-    <li className="rounded-xl border border-line bg-bg px-3 py-2 text-sm" data-memory={memory.archived ? "archived" : memory.pinned ? "pinned" : "live"}>
+    <li className="px-3.5 py-2.5 text-[13.5px] leading-5" data-memory={memory.archived ? "archived" : memory.pinned ? "pinned" : "live"}>
       {editing ? (
         <div className="space-y-2">
           <Textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={MEMORY_CHARS} aria-label="What it remembers" autoFocus />
@@ -55,25 +58,25 @@ function MemoryRow({ nodeId, memory }: { nodeId: string; memory: NodeMemory }) {
       ) : (
         <div className="flex items-start gap-2">
           <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${memory.archived ? "text-muted" : ""}`}>{memory.content}</span>
-          <span className="-mr-1.5 -mt-1 flex shrink-0 items-center">
+          <span className="-my-1 -mr-2 flex shrink-0 items-center">
             {busy ? <Spinner size={14} className="mx-1.5" /> : null}
             {editable && !memory.archived ? (
               <>
                 <RowButton label="Edit" disabled={busy} onClick={() => (setDraft(memory.content), setEditing(true))}>
-                  <Pencil size={14} aria-hidden />
+                  <Pencil size={16} aria-hidden />
                 </RowButton>
                 <RowButton label={memory.pinned ? "Unpin" : "Pin"} disabled={busy} onClick={() => change({ pinned: !memory.pinned })}>
-                  {memory.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}
+                  {memory.pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}
                 </RowButton>
               </>
             ) : null}
             {editable ? (
               <RowButton label={memory.archived ? "Restore" : "Archive"} disabled={busy} onClick={() => change({ archived: !memory.archived })}>
-                {memory.archived ? <ArchiveRestore size={14} aria-hidden /> : <Archive size={14} aria-hidden />}
+                {memory.archived ? <ArchiveRestore size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
               </RowButton>
             ) : null}
             <RowButton label="Delete" tone="danger" disabled={busy} onClick={() => change("delete")}>
-              <Trash2 size={14} aria-hidden />
+              <Trash2 size={16} aria-hidden />
             </RowButton>
           </span>
         </div>
@@ -97,7 +100,10 @@ export function NodeMemories({ nodeId }: { nodeId: string }) {
   const [text, setText] = useState("");
   const [adding, setAdding] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
-  const { live, archived } = memoryGroups(memories.data ?? []);
+  const groups = memoryGroups(memories.data ?? []);
+  // Pinned first, the rest in the order the server keeps them.
+  const live = [...groups.live].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  const archived = groups.archived;
   const add = () => {
     const content = text.trim();
     if (!content) return;
@@ -120,19 +126,22 @@ export function NodeMemories({ nodeId }: { nodeId: string }) {
       </div>
       {memories.isLoading ? <Spinner /> : null}
       {memories.error ? <p className="text-sm text-danger">{memories.error.message}</p> : null}
-      <ul className="space-y-1.5" data-memories>
-        {live.map((memory) => (
-          <MemoryRow key={memory.id} nodeId={nodeId} memory={memory} />
-        ))}
-        {memories.data && !live.length ? <li className="text-sm text-muted">Nothing yet.</li> : null}
-      </ul>
+      {live.length ? (
+        <ul className={LIST} data-memories>
+          {live.map((memory) => (
+            <MemoryRow key={memory.id} nodeId={nodeId} memory={memory} />
+          ))}
+        </ul>
+      ) : memories.data ? (
+        <p className="text-sm text-muted" data-memories>Nothing yet.</p>
+      ) : null}
       {archived.length ? (
         <div className="space-y-1.5">
           <button type="button" aria-expanded={archivedOpen} onClick={() => setArchivedOpen(!archivedOpen)} className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
-            Archived ({archived.length}) <ChevronDown size={12} className={`transition-transform ${archivedOpen ? "rotate-180" : ""}`} aria-hidden />
+            Archived ({archived.length}) <ChevronDown size={14} className={`transition-transform ${archivedOpen ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {archivedOpen ? (
-            <ul className="space-y-1.5">
+            <ul className={LIST}>
               {archived.map((memory) => (
                 <MemoryRow key={memory.id} nodeId={nodeId} memory={memory} />
               ))}

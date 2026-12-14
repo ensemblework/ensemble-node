@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, ChevronRight, ExternalLink, Info, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ExternalLink, Info, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type RefObject, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { dismissToast, TOAST_MS, toastError, useToasts, type Toast } from "@/lib/toast";
@@ -186,6 +186,48 @@ export function SettingRow({ title, hint, info, children }: { title: ReactNode; 
   );
 }
 
+/**
+ * Settings as a list (MausBot's, and the phone app's): rows in unlabelled groups, each opening its own
+ * section, which `SettingsSection` heads with Back. One hairline around a group and between its rows.
+ */
+export function SettingsGroup({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-line overflow-hidden rounded-xl bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]">{children}</div>;
+}
+
+/** One row of a settings list: its icon, its name, what it is set to now, and a chevron. */
+export function SettingsLink({ icon, label, value, onClick, section }: { icon: ReactNode; label: string; value?: ReactNode; onClick: () => void; section?: string }) {
+  return (
+    <button type="button" onClick={onClick} data-settings-row={section} className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left transition-colors duration-100 hover:bg-ink/[.04] focus-visible:bg-ink/[.04] focus-visible:outline-offset-[-2px]">
+      <span className="flex size-4 shrink-0 items-center justify-center text-muted" aria-hidden>{icon}</span>
+      <span className="shrink-0 text-[14px]">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-right text-[13px] text-muted">{value}</span>
+      <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden />
+    </button>
+  );
+}
+
+/** A section opened from a settings list: Back returns to the list (and to the row that opened it). */
+export function SettingsSection({ title, hint, onBack, children }: { title: string; hint?: ReactNode; onBack: () => void; children: ReactNode }) {
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    back.current?.focus({ preventScroll: true });
+    back.current?.closest("[data-drawer-body]")?.scrollTo({ top: 0 });
+  }, []);
+  // Escape goes back first; a menu or picker inside that handles it keeps it.
+  return (
+    <section className="space-y-4" aria-label={title} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); onBack(); } }}>
+      <div className="-ml-1.5 flex items-center gap-1">
+        <button ref={back} type="button" onClick={onBack} aria-label={`Back from ${title}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
+          <ChevronLeft size={18} aria-hidden />
+        </button>
+        <h3 className="min-w-0 truncate text-[15px] font-semibold">{title}</h3>
+      </div>
+      {hint ? <p className="-mt-2 text-[13px] leading-5 text-muted">{hint}</p> : null}
+      {children}
+    </section>
+  );
+}
+
 /** A small set of mutually exclusive choices, like a tab strip. */
 export function Segmented<T extends string>({ value, onChange, options, label, size = "md" }: { value: T; onChange: (next: T) => void; options: ReadonlyArray<{ id: T; label: ReactNode; title?: string }>; label: string; size?: "sm" | "md" }) {
   return (
@@ -228,7 +270,7 @@ function ToastItem({ row }: { row: Toast }) {
       remaining.current = Math.max(0, remaining.current - (performance.now() - started));
     };
   }, [paused, row.id]);
-  const Icon = row.tone === "error" ? AlertCircle : row.tone === "ok" ? CheckCircle2 : Info;
+  const Icon = row.tone === "error" ? CircleAlert : row.tone === "ok" ? CircleCheck : Info;
   const tone = row.tone === "error" ? "text-danger" : row.tone === "ok" ? "text-ok" : "text-muted";
   return (
     <div role={row.tone === "error" ? "alert" : "status"} className="node-toast pointer-events-auto relative flex w-full max-w-[420px] items-center gap-2.5 overflow-hidden rounded-xl bg-panel px-3 py-2 text-[13px] text-ink shadow-pop"
@@ -236,7 +278,7 @@ function ToastItem({ row }: { row: Toast }) {
       onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerLeave={() => setHovered(false)}
       onFocus={event => setFocused(event.target.matches(":focus-visible"))}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
-      <Icon size={17} className={`shrink-0 ${tone}`} aria-hidden />
+      <Icon size={16} className={`shrink-0 ${tone}`} aria-hidden />
       <span className="min-w-0 flex-1 break-words">{row.text}</span>
       <button type="button" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink" aria-label="Dismiss notification" onClick={() => dismissToast(row.id)}><X size={15} className="pointer-events-none" aria-hidden /></button>
       <span className={`toast-drain absolute inset-x-0 bottom-0 h-0.5 origin-left ${row.tone === "error" ? "bg-danger/60" : "bg-accent/60"}`} style={{ animationDuration: `${TOAST_MS}ms`, animationPlayState: paused ? "paused" : "running" }} aria-hidden />

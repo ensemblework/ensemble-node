@@ -355,6 +355,7 @@ try {
     // A node's routines in its settings, and a new one for that node.
     await page.goto(`${WEB}/r/dm-lead?settings=1`);
     const settings = page.getByRole("dialog", { name: "Node settings" });
+    await settings.locator('[data-settings-row="routines"]').click();
     await settings.getByRole("article", { name: "Morning summary" }).waitFor();
     assert.equal(await settings.getByRole("article", { name: "Morning summary" }).getByRole("link", { name: "Edit or see its runs" }).getAttribute("href"), "/routines#routine-r-morning");
     await settings.getByRole("button", { name: "New routine" }).click();

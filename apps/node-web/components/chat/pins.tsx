@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { messagePreview, plainPreview } from "@/lib/chat";
 import { usePin, usePins } from "@/lib/hooks";
 import { ago } from "@/lib/text";
-import type { Message, Room } from "@/lib/types";
+import type { Member, Message, NodePublic, Room } from "@/lib/types";
 import { Drawer, Spinner } from "../ui";
 import { authorLabel, type MessageContext } from "./message";
 
@@ -52,43 +52,50 @@ export function PinnedBar({ room, ctx, onAll }: { room: Room; ctx: MessageContex
   );
 }
 
-export function PinsDrawer({ room, ctx, open, onClose, max }: { room: Room; ctx: MessageContext; open: boolean; onClose: () => void; max: number }) {
-  const pins = usePins(room.id, open);
+/** Who wrote a pinned message, from the room's own members (settings have no chat context). */
+export function pinAuthors(room: Room, meId: string): Pick<MessageContext, "meId" | "nodes" | "people"> {
+  const nodes = new Map<string, NodePublic>();
+  const people = new Map<string, Extract<Member, { kind: "person" }>>();
+  for (const member of room.members) {
+    if (member.kind === "node") nodes.set(member.node.id, member.node);
+    else people.set(member.accountId, member);
+  }
+  return { meId, nodes, people };
+}
+
+/** The pinned messages, newest first: each goes to its message; Unpin takes it off. In the drawer and in settings. */
+export function PinsList({ room, who, onJump }: { room: Room; who: Pick<MessageContext, "meId" | "nodes" | "people">; onJump: (messageId: string) => void }) {
+  const pins = usePins(room.id, true);
   const pin = usePin(room.id);
+  if (pins.isLoading) return <div className="flex justify-center py-6 text-muted"><Spinner /></div>;
+  if (pins.error) return <p className="text-sm text-danger">{pins.error.message}</p>;
+  const list = pins.data ?? [];
+  if (!list.length) return <p className="text-sm text-muted">Nothing is pinned. Pin a message from its menu (hover it, or press and hold on a phone).</p>;
+  return (
+    <ul className="divide-y divide-line overflow-hidden rounded-xl bg-panel shadow-[inset_0_0_0_1px_rgb(var(--line))]" data-pins>
+      {list.map((message) => (
+        <li key={message.id} className="flex items-start gap-1 py-1 pl-1 pr-1.5">
+          <button type="button" className="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left transition-colors duration-100 hover:bg-ink/[.04]" onClick={() => onJump(message.id)} title="Go to the message">
+            <span className="flex items-baseline justify-between gap-2 text-[12.5px]">
+              <span className="truncate font-medium">{authorLabel(message, who)}</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-faint">{ago(message.createdAt)}</span>
+            </span>
+            <span className="mt-0.5 line-clamp-2 block text-[13.5px] leading-5 text-ink/80">{excerpt(message)}</span>
+          </button>
+          <button type="button" aria-label="Unpin" title="Unpin" disabled={pin.isPending} className="mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised hover:text-ink disabled:opacity-40" onClick={() => pin.mutate({ messageId: message.id, pinned: false })}>
+            <PinOff size={16} aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function PinsDrawer({ room, ctx, open, onClose, max }: { room: Room; ctx: MessageContext; open: boolean; onClose: () => void; max: number }) {
   return (
     <Drawer open={open} onClose={onClose} title="Pinned messages">
-      <p className="mb-3 text-xs text-muted">Everyone in this conversation sees these. Up to {max}; only messages everyone here can read.</p>
-      {pins.isLoading ? (
-        <div className="flex justify-center py-6 text-muted">
-          <Spinner />
-        </div>
-      ) : (pins.data ?? []).length ? (
-        <ul className="space-y-2">
-          {(pins.data ?? []).map((message) => (
-            <li key={message.id} className="rounded-xl border border-line bg-bg p-3">
-              <button
-                type="button"
-                className="block w-full text-left"
-                onClick={() => {
-                  onClose();
-                  ctx.onJump(message.id);
-                }}
-              >
-                <span className="flex items-center justify-between gap-2 text-xs text-muted">
-                  <span className="font-medium text-ink">{authorLabel(message, ctx)}</span>
-                  <span>{ago(message.createdAt)}</span>
-                </span>
-                <span className="mt-1 line-clamp-3 block text-sm">{excerpt(message)}</span>
-              </button>
-              <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs text-muted hover:text-danger" onClick={() => pin.mutate({ messageId: message.id, pinned: false })}>
-                <PinOff size={12} /> Unpin
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted">Nothing is pinned. Pin a message from its menu (hover it, or press and hold on a phone).</p>
-      )}
+      <p className="mb-3 text-[13px] text-muted">Everyone in this conversation sees these. Up to {max}; only messages everyone here can read.</p>
+      <PinsList room={room} who={ctx} onJump={(messageId) => { onClose(); ctx.onJump(messageId); }} />
     </Drawer>
   );
 }

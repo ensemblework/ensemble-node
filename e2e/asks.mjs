@@ -52,7 +52,8 @@ function fixture() {
     { id: "dec-browse", source: "ensemble", event: "permission", toolName: "Computer tools", title: "Open vercel.com", detail: { deviceName: "Studio Mac" }, cwd: null, sessionId: null, canAnswer: true, status: "pending", requestedAt: at(-1), expiresAt: at(60) },
   ];
   const boot = { me: { id: "me", name: "Mira Chen", email: "mira@fieldnote.example", verified: true }, nodes, rooms: [room], computers: [{ id: "dev-1", name: "Studio Mac", online: true }], credits: null, invites: [], templates: { nodes: [], crews: [] }, limits: { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"], declineBlockDays: 30 }, models: { default: "gpt-5-mini", options: [{ provider: "ensemble", model: "gpt-5-mini", label: "GPT-5 mini", default: true, group: "included" }] } };
-  return { boot, messages, decisions };
+  // Only in the activity feed: an older question that is not on the pages loaded, and a run that waits with no card.
+  return { boot, messages, decisions, older: [], runs: [] };
 }
 
 const answeredRun = (data) => ({ ...data, status: "answered", decision: "allow", answer: null, answeredAt: at(0), answeredBy: "owner" });
@@ -84,7 +85,7 @@ try {
       if (path === "/api/auth/places/release") return route.fulfill({ status: 204, headers });
       if (path === "/api/auth/me") return json({ user: state.boot.me });
       if (path === "/api/node/bootstrap") return json(state.boot);
-      if (path === "/api/node/activity") return json({ approvals: state.messages.filter((row) => row.kind === "approval" && row.data.status === "pending"), runs: [], turns: [], computers: [], credits: null });
+      if (path === "/api/node/activity") return json({ approvals: [...state.older, ...state.messages].filter((row) => row.kind === "approval" && row.data.status === "pending"), runs: state.runs, turns: [], computers: [], credits: null });
       if (path === "/api/node/evidence") return json({ evidence: [] });
       if (path === "/api/decisions") return json({ decisions: new URL(request.url()).searchParams.get("status") === "recent" ? [] : state.decisions });
       if (path === "/api/approvals") return json({ approvals: [] });
@@ -107,12 +108,21 @@ try {
       const one = /^\/api\/node\/messages\/([^/]+)$/.exec(path);
       if (one && request.method() === "GET") {
         reread.push(one[1]);
-        const row = state.messages.find((item) => item.id === one[1]);
+        const row = [...state.older, ...state.messages].find((item) => item.id === one[1]);
         return row ? json({ message: row }) : json({ error: "No message" }, 404);
+      }
+      const decide = /^\/api\/decisions\/([^/]+)\/decide$/.exec(path);
+      if (decide && request.method() === "POST") {
+        // Slow on purpose: the strip drops a question answered here before Ensemble says so.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const row = state.messages.find((item) => item.data.decisionId === decide[1]);
+        if (row) row.data = { ...row.data, status: "allowed", answer: request.postDataJSON().reason ?? "Once", answeredAt: at(0) };
+        state.decisions = state.decisions.filter((item) => item.id !== decide[1]);
+        return json({ decision: { id: decide[1], status: "decided" } });
       }
       const settle = /^\/api\/node\/approvals\/([^/]+)$/.exec(path);
       if (settle && request.method() === "POST") {
-        const row = state.messages.find((item) => item.id === settle[1]);
+        const row = [...state.older, ...state.messages].find((item) => item.id === settle[1]);
         row.data = { ...row.data, status: request.postDataJSON().decision === "approve" ? "posted" : "discarded" };
         return json({ message: row });
       }
@@ -136,7 +146,11 @@ try {
 
     // 1. Every question is in the chat, in full, where it was asked: the plan step's too.
     for (const [id, words] of [["q1", "Run npm test?"], ["a1", "vercel.com"], ["p1", "Post this in “Launch crew” for you?"]]) {
-      await card(id).waitFor();
+      await card(id).waitFor().catch(async (error) => {
+        if (shots) await page.screenshot({ path: `${shots}/debug-${width}.png` });
+        console.log("errors:", errors, "unmocked:", [...unexpected], await page.locator("[id^=m-]").evaluateAll((els) => els.map((el) => el.id)));
+        throw error;
+      });
       assert.ok((await card(id).innerText()).includes(words), `${width}: ${id} shows in full in the chat`);
     }
     assert.equal(await card("q1").getByRole("button", { name: "Allow once", exact: true }).isVisible(), true, `${width}: the plan step's question is answerable in the chat`);
@@ -171,30 +185,54 @@ try {
       }
     }
 
-    // 3. Answered in Ensemble's Needs me while this page missed the card's own update: `node.needs` alone settles it here.
+    // 3. Answered inside the strip: it leaves the strip at once, before Ensemble's answer comes back (a local answer).
+    for (let step = 0; step < 3 && !(await strip.innerText()).includes("vercel.com"); step += 1) await strip.getByRole("button", { name: "Next question", exact: true }).click();
+    await strip.getByRole("button", { name: /^Answer:/ }).click();
+    await strip.locator(".ask-tray-body").waitFor();
+    assert.ok((await strip.locator(".ask-tray-body").innerText()).includes("vercel.com"), `${width}: the strip opens the one it names`);
+    const sent = Date.now();
+    await strip.locator(".ask-tray-body").getByRole("button", { name: "Just once", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "2", null, { timeout: 1200 });
+    assert.ok(Date.now() - sent < 1500, `${width}: gone from the strip before the answer came back`);
+    await card("a1").locator("[data-checkpoint]").waitFor();
+    await page.waitForTimeout(1800); // Ensemble's answer comes back, and the card is read once more.
+
+    // 4. Answered in Ensemble's Needs me while this page missed the card's own update: `node.needs` naming it settles it here.
     const q1 = state.messages.find((row) => row.id === "q1");
     q1.data = answeredRun(q1.data);
     state.decisions = state.decisions.filter((row) => row.id !== "dec1");
-    await emit("node.needs", { kind: "decision" });
-    await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "2", null, { timeout: 5000 });
-    assert.ok(reread.includes("q1"), `${width}: the open cards were read again`);
+    reread.length = 0;
+    await emit("node.needs", { kind: "decision", id: "dec1" });
+    await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "1", null, { timeout: 5000 });
+    assert.deepEqual([...new Set(reread)], ["q1"], `${width}: only the card it is about was read again`);
     await card("q1").locator("[data-checkpoint]").waitFor();
     assert.equal(await card("q1").getByRole("button", { name: "Allow once", exact: true }).count(), 0, `${width}: no buttons left on the answered card`);
 
-    // 4. Answered in the chat: it leaves the strip at once.
+    // 5. Answered in the chat: the strip goes once none wait.
     await card("p1").getByRole("button", { name: "Post", exact: true }).click();
-    await page.waitForFunction(() => document.querySelector("[data-ask-tray]")?.getAttribute("data-ask-count") === "1", null, { timeout: 5000 });
-    await card("p1").locator("[data-checkpoint]").waitFor();
-
-    // 5. Answered on the phone: its update arrives live and the strip goes.
-    const a1 = state.messages.find((row) => row.id === "a1");
-    a1.data = { ...a1.data, status: "allowed", answer: "Once", answeredAt: at(0) };
-    state.decisions = [];
-    await emit("node.message.updated", a1);
     await strip.waitFor({ state: "detached", timeout: 5000 });
-    await card("a1").locator("[data-checkpoint]").waitFor();
+    await card("p1").locator("[data-checkpoint]").waitFor();
     await page.locator(".chat-timeline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
     await shoot("answered");
+
+    // 6. A question older than the pages loaded is in the strip all the same (from the activity feed), answered there.
+    state.older.push({ ...state.messages.find((row) => row.id === "p1"), id: "o1", seq: 0, body: "Draft: the launch post for the blog.", data: { type: "post", status: "pending", private: true }, createdAt: at(-600) });
+    await emit("node.needs", { kind: "approval", id: "o1" });
+    await strip.waitFor({ timeout: 5000 });
+    assert.equal(await card("o1").count(), 0, `${width}: not on the pages loaded`);
+    await strip.getByRole("button", { name: /^Answer:/ }).click();
+    await strip.locator(".ask-tray-body").getByRole("button", { name: "Post", exact: true }).click();
+    await strip.waitFor({ state: "detached", timeout: 5000 });
+
+    // 7. A run that waits on me with no question card here: the strip names it and Answer opens it in the work panel.
+    state.runs.push({ id: "run-9", nodeId: "swe", roomId: "crew", messageId: "run2", jobId: "j9", taskId: "t9", title: "Deploy the docs", status: "waiting_approval", progress: null, summary: null, computer: "Studio Mac", createdAt: at(-1) });
+    await emit("node.needs", { kind: "approval" });
+    await strip.waitFor({ timeout: 5000 });
+    assert.ok((await strip.innerText()).includes("Deploy the docs"), `${width}: the waiting run is named`);
+    await strip.getByRole("button", { name: /^Answer:/ }).click();
+    if (phone) await page.getByRole("dialog").waitFor({ timeout: 5000 });
+    else await page.locator("[data-work-panel]").waitFor({ timeout: 5000 });
+    await shoot("run-waiting");
 
     assert.deepEqual(errors, [], `${width}: no page errors`);
     if (unexpected.size) console.log(`unmocked at ${width}: ${[...unexpected].join(", ")}`);

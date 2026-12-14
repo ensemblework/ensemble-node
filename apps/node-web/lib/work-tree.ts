@@ -3,7 +3,7 @@
  * Agents tab): my plans with their steps, my agent sessions outside a plan, and the questions waiting
  * for me. Built only from messages already loaded; it asks the server for nothing.
  */
-import { cardOpen } from "./checkpoints";
+import { waitsOnOwner } from "./checkpoints";
 import { cardRunSettings } from "./work-log";
 import { isWorkCard, missionView, planProgress, stepBadges } from "./plan";
 import { sessionStatus } from "./session";
@@ -53,8 +53,8 @@ const LIVE_RUN: ReadonlySet<string> = new Set(["running", "claimed", "waiting_ap
 /** Owner cards that show something rather than ask: they stay cards in the chat, never in the questions strip. */
 export const SHOWN: ReadonlySet<string> = new Set(["live", "device_code"]);
 
-/** Whether a card is a waiting question: in full in the chat, and in the strip above the composer (not a live view). */
-export const isAsk = (message: Pick<Message, "kind" | "data">): boolean => message.kind === "approval" && cardOpen(message.data) && !SHOWN.has(String(message.data?.type));
+/** Whether a card is a waiting question, as Ensemble's Needs me counts it: in full in the chat, and in the strip above the composer (not a live view). */
+export const isAsk = (message: Pick<Message, "kind" | "data">): boolean => message.kind === "approval" && waitsOnOwner(message.data) && !SHOWN.has(String(message.data?.type));
 
 /** A run card's state: live, waiting on me, or how it ended. */
 export function runState(status: string | null | undefined, asking = false): WorkState {
@@ -88,7 +88,7 @@ export function stepState(step: PlanStep, steps: readonly PlanStep[], asking: bo
  */
 export function roomWork(messages: readonly Message[], meId: string, ownerOf: (nodeId: string | null) => string | null | undefined, keep: (message: Message) => boolean = () => true): RoomWork {
   // A live session or a device code is shown, not asked: it stays a card in the chat.
-  const asks = messages.filter((row) => row.kind === "approval" && cardOpen(row.data) && !SHOWN.has(String(row.data?.type)) && keep(row)).sort((a, b) => a.seq - b.seq);
+  const asks = messages.filter((row) => isAsk(row) && keep(row)).sort((a, b) => a.seq - b.seq);
   const askingJobs = new Set(asks.map((row) => (typeof row.data?.jobId === "string" ? row.data.jobId : null)).filter(Boolean));
   const askingSteps = new Set(asks.map((row) => (typeof row.data?.plan?.step === "string" && typeof row.data?.plan?.id === "string" ? `${row.data.plan.id}:${row.data.plan.step}` : null)).filter(Boolean));
   const runsByStep = new Map<string, Message>();

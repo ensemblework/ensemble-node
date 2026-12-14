@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, ApiError, eventsUrl, evidence, liveFrame, messageById, ownerSettings, ownSpaces, peerRequests, peopleRooms, planById, roomWork, routines, sessions, shareToRoom } from "./api";
 import { keepOlder, matchesAuthor, optimisticMessage, reactionsOf, sendBody, toggleReaction, type SendInput } from "./chat";
 import { cardOpen, openCardIds, type LocalAnswer } from "./checkpoints";
@@ -303,9 +303,13 @@ export async function fileLimit(client: QueryClient): Promise<number | null> {
   return maxFileBytes;
 }
 
+/** Every answer to a card on its way (`useSettle`, `useDecide`): the strip above the composer drops its card at once. */
+const ANSWER_KEY = ["answer"] as const;
+
 export function useSettle() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: ANSWER_KEY,
     mutationFn: (input: { messageId: string; decision: "approve" | "discard"; callIds?: string[]; body?: string }) =>
       api<{ message: Message }>(`/api/node/approvals/${input.messageId}`, { body: { decision: input.decision, callIds: input.callIds, body: input.body } }).then((result) => result.message),
     onSuccess: (message) => {
@@ -442,10 +446,15 @@ export function useLocalAnswer(messageId: string): LocalAnswer | undefined {
   return useSyncExternalStore(onAnswers, () => localAnswers.get(messageId), () => undefined);
 }
 
-/** Of these cards, the ones answered here that may still say pending: the strip above the composer drops them at once. */
+/**
+ * Of these cards, the ones answered here: on their way to Ensemble, or answered while the card may still say pending.
+ * The strip above the composer drops them at once; one whose answer fails comes back, with its error on the card.
+ */
 export function useAnsweredHere(ids: readonly string[]): ReadonlySet<string> {
+  const sending = useMutationState({ filters: { mutationKey: ANSWER_KEY, status: "pending" }, select: (mutation) => { const input = mutation.state.variables as { cardId?: string; messageId?: string } | undefined; return input?.cardId ?? input?.messageId ?? ""; } });
   const key = useSyncExternalStore(onAnswers, () => ids.filter((id) => localAnswers.has(id)).join(" "), () => "");
-  return useMemo(() => new Set(key ? key.split(" ") : []), [key]);
+  const sent = sending.filter((id) => id && ids.includes(id)).join(" ");
+  return useMemo(() => new Set([...(key ? key.split(" ") : []), ...(sent ? sent.split(" ") : [])]), [key, sent]);
 }
 
 /** A run approval answered in this tab: Ensemble's list drops it, so its run card keeps the checkpoint from here. */
@@ -684,6 +693,7 @@ function refreshAnswered(client: QueryClient, jobId: string | undefined) {
 export function useDecide() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: ANSWER_KEY,
     mutationFn: (input: { id: string; body: DecisionBody; jobId?: string; note?: string; cardId?: string }) => api<unknown>(`/api/decisions/${input.id}/decide`, { body: input.body }),
     onSuccess: (_data, input) => {
       client.setQueryData<AgentDecision[]>(keys.decisions, (rows) => rows?.filter((row) => row.id !== input.id));
@@ -870,7 +880,7 @@ function rereadCards(client: QueryClient, ids: ReadonlyArray<string | null | und
 let needsTimer: ReturnType<typeof setTimeout> | null = null;
 let needsIds: Set<string> | "all" = new Set();
 
-/** The open cards loaded here that `id` is about (the card, or the card of that decision), the chat on screen's first; every open one without an id. */
+/** The open cards loaded here that `id` is about (the card, or the card of that decision): all in the chat on screen, then others; every open one without an id. */
 function openCardsAbout(client: QueryClient, ids: Set<string> | "all", limit = 12): Message[] {
   const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
   const open = new Map<string, Message>();
@@ -880,7 +890,10 @@ function openCardsAbout(client: QueryClient, ids: Set<string> | "all", limit = 1
       if (ids === "all" || ids.has(row.id) || (typeof row.data?.decisionId === "string" && ids.has(row.data.decisionId))) open.set(row.id, row);
     }
   }
-  return [...open.values()].sort((a, b) => Number(b.roomId === onScreen) - Number(a.roomId === onScreen) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, limit);
+  // Every one in the chat on screen; at most `limit` from the others.
+  const newest = (a: Message, b: Message) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  const all = [...open.values()];
+  return [...all.filter((row) => row.roomId === onScreen).sort(newest), ...all.filter((row) => row.roomId !== onScreen).sort(newest).slice(0, limit)];
 }
 
 /**
@@ -1216,6 +1229,8 @@ export function useNodeEvents(enabled: boolean) {
     on("node.needs", (event) => {
       void client.invalidateQueries({ queryKey: keys.approvals });
       void client.invalidateQueries({ queryKey: keys.decisions });
+      // The chat list's "Needs you" and the strip's questions not loaded here come from the activity feed.
+      void client.invalidateQueries({ queryKey: keys.activity });
       let id: unknown = null;
       try {
         id = (JSON.parse(event.data || "{}") as { id?: unknown }).id;

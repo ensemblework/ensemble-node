@@ -6,11 +6,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, AtSign, Bot, CircleStop, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Pause, Pin, Search, Settings2, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
-import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, planHolders, mentionsMe, messagePreview, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
+import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, planHolders, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
-import { useBusyNodes, useLiveRoom } from "@/lib/live";
+import { answeredIn, live as liveState, useBusyNodes, useExpecting, useLiveRoom, type LiveRow } from "@/lib/live";
+import { STREAM_CHECK_EVENT, useStreamDown, useStreamSignedOut } from "@/lib/stream";
 import { roomWork, workCounts } from "@/lib/work-tree";
 import { cardRunSettings, engineName } from "@/lib/work-log";
 import { isWorkCard, missionView } from "@/lib/plan";
@@ -50,7 +51,8 @@ import { WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useConversationShown, useFileWorkspace } from "../files/workspace";
 import { WorkingStatus } from "../working-status";
-import { pageSeen, useHostVisible } from "@/lib/embed-client";
+import { embeddedNow, pageSeen, reportSignedOut, useHostVisible } from "@/lib/embed-client";
+import { loginPath } from "@/lib/next-path";
 import { conversationInView } from "@/lib/room-presence";
 import { useRoomPresence } from "@/lib/use-room-presence";
 import { usePlaceAccess } from "../active-place-gate";
@@ -116,6 +118,10 @@ export function RoomView({ roomId }: { roomId: string }) {
   const send = useSend(roomId);
   const sendMessage = send.mutate;
   const live = useLiveRoom(roomId);
+  // The reply I wait for here (lib/live.ts `expect`): its node shows working from the moment I send.
+  const expecting = useExpecting(roomId);
+  const streamDown = useStreamDown();
+  const streamSignedOut = useStreamSignedOut();
   const [panel, setPanel] = useState<null | "settings" | "pins" | "trust" | "request">(null);
   // A room with other people has two tabs: the shared Room and my own My crew (rooms v2).
   const isPeople = Boolean(room && isPeopleRoom(room));
@@ -235,17 +241,31 @@ export function RoomView({ roomId }: { roomId: string }) {
       ...looseThreads(threads, new Set(under.keys()), room).map((thread) => ({ thread, messageId: null })),
     ];
   }, [attached, threads, room]);
+  // Stop pressed while the message is still on its way would find nothing running (it is not stored yet):
+  // it waits for the send to land, then stops.
+  const sendPending = send.isPending;
+  const stopAfterSend = useRef(false);
   const stopRoom = useCallback(async () => {
     setStopping(true);
+    if (sendPending) {
+      stopAfterSend.current = true;
+      return;
+    }
     try {
       const result = await api<{ stopped?: number } | undefined>(`/api/node/rooms/${roomId}/stop`, { body: {} });
+      liveState.unexpect(roomId);
       toast(result?.stopped ? "Stopped. What was changed so far stays." : "Nothing was running here.", result?.stopped ? "ok" : "info");
     } catch (error) {
       toastError(error);
     } finally {
       setStopping(false);
     }
-  }, [roomId]);
+  }, [roomId, sendPending]);
+  useEffect(() => {
+    if (sendPending || !stopAfterSend.current) return;
+    stopAfterSend.current = false;
+    void stopRoom();
+  }, [sendPending, stopRoom]);
   // Paging counts every message loaded, the ones shown inside plan cards too.
   const lastSeq = all.reduce((max, row) => (row.sending || row.id.startsWith("local-") ? max : Math.max(max, row.seq)), 0);
   const firstReal = all.find((row) => !row.id.startsWith("local-"));
@@ -290,7 +310,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   tabRef.current = tab;
   if (atBottom && lastSeq > seenSeq.current) seenSeq.current = lastSeq;
   const newBelow = atBottom ? 0 : loaded.filter((row) => row.seq > seenSeq.current && !row.sending && row.kind !== "status" && !(row.authorKind === "human" && row.authorAccountId === meId)).length;
-  const liveKey = live.map((row) => row.text.length + row.tools.length).join(",");
+  const liveKey = `${live.map((row) => row.text.length + row.tools.length).join(",")}${expecting ? `:${expecting.nodeId}` : ""}`;
   const days = useMemo(() => {
     const out: Array<{ key: string; label: string; items: Message[] }> = [];
     for (const message of list) {
@@ -479,6 +499,17 @@ export function RoomView({ roomId }: { roomId: string }) {
     return ids;
   }, [work]);
 
+  // The node of mine that will answer what I send now, if any (lib/chat.ts `replyExpectedFrom`).
+  const expectFor = useCallback(
+    (body: string, isPrivate: boolean, fileTarget = false) => (room && meId ? (replyExpectedFrom({ kind: room.kind, meId, members: room.members, body, private: isPrivate, fileTarget }) ?? undefined) : undefined),
+    [room, meId],
+  );
+  // The reply came in while the stream missed it (read again with the room): the wait ends.
+  const waitAnswered = expecting ? answeredIn(expecting, whole) : false;
+  useEffect(() => {
+    if (expecting && waitAnswered) liveState.unexpect(roomId, expecting.clientId);
+  }, [expecting, waitAnswered, roomId]);
+
   const ctx: MessageContext | null = useMemo(() => {
     if (!boot.data || !room) return null;
     const people = new Map(room.members.flatMap((row) => (row.kind === "person" ? [[row.accountId, row] as const] : [])));
@@ -494,7 +525,10 @@ export function RoomView({ roomId }: { roomId: string }) {
       pinned: new Set(room.pinned ?? []),
       onReply: (message: Message) => setReply(message),
       onJump: (messageId: string) => void jumpTo(messageId),
-      onRetry: (message: Message) => sendMessage(resendInput(message)),
+      onRetry: (message: Message) => {
+        const input = resendInput(message);
+        sendMessage({ ...input, expect: expectFor(input.body, input.private, Boolean(input.fileTarget)) });
+      },
       onEdit: (message: Message) => {
         updateMessages(client, roomId, (list) => list.filter((row) => row.id !== message.id));
         setDraft({ nonce: Date.now(), body: message.body, private: message.private, files: messageFiles(message), fileQuotes: message.data.fileQuotes?.map(quote => ({ ...quote, ...(message.data.fileTarget ? { target: message.data.fileTarget } : {}) })) });
@@ -546,7 +580,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
+  }, [boot.data, room, jumpTo, sendMessage, expectFor, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
 
   if (!boot.data || !ctx || !room) {
     return (
@@ -568,10 +602,13 @@ export function RoomView({ roomId }: { roomId: string }) {
   const others = people.filter((row) => row.accountId !== me.id);
   const dmNode: NodeFull | undefined = room.kind === "dm" ? boot.data.nodes.find((node) => node.id === nodeMembers[0]?.node.id) : undefined;
   const lead = nodeMembers.find((row) => row.lead)?.node;
-  const myBusy = live.some((row) => ctx.nodes.get(row.nodeId)?.ownerId === me.id);
+  // The reply I wait for shows as its node's working row until the stream says the node started (same row, same place).
+  const waiting = expecting && !waitAnswered && !live.some((row) => row.nodeId === expecting.nodeId) ? expecting : null;
+  const rows: LiveRow[] = waiting ? [...live, { nodeId: waiting.nodeId, thinking: true, text: "", tools: [], private: waiting.private }] : live;
+  const myBusy = rows.some((row) => ctx.nodes.get(row.nodeId)?.ownerId === me.id);
   const showLive = filter === "all" || filter === "nodes";
   // In a room with other people, a live reply shows in the tab it is written for (the stream says: My crew, or the Room).
-  const liveHere = isPeople ? live.filter((row) => liveTabOf(row) === tab) : live;
+  const liveHere = isPeople ? rows.filter((row) => liveTabOf(row) === tab) : rows;
   const spaceName = isPeople && room.spaceId ? (space.data?.space?.name ?? null) : null;
   const whose = (accountId: string) => people.find((person) => person.accountId === accountId)?.name ?? "someone";
   // Who answers where, in a room with other people: said beside each node as it is mentioned.
@@ -593,10 +630,10 @@ export function RoomView({ roomId }: { roomId: string }) {
       ? "Nodes read files only from their owner's messages. Others here see a file's name but cannot open it."
       : `${dmNode ? dmNode.name : "Your nodes"} read${dmNode ? "s" : ""} what you attach: the text of documents and code, and pictures when ${dmNode ? "its" : "their"} model can see images. Ask ${dmNode ? "it" : "one"} to save a file on your computer.`;
   const placeholder = dmNode ? `Message ${dmNode.name}` : room.kind === "crew" ? "Message your crew" : `Message ${room.title}`;
-  const suggest = (text: string) => send.mutate({ body: text, private: isPeople && tab === "crew", clientId: crypto.randomUUID() });
+  const suggest = (text: string) => send.mutate({ body: text, private: isPeople && tab === "crew", clientId: crypto.randomUUID(), expect: expectFor(text, isPeople && tab === "crew") });
   const filterInfo = FILTERS.find((row) => row.id === filter)!;
   const workingNodes = workingNodeIds(whole);
-  for (const row of live) if (row.thinking) workingNodes.add(row.nodeId);
+  for (const row of rows) if (row.thinking) workingNodes.add(row.nodeId);
 
   // A checkpoint (a card that was answered) sits under the node's previous message like a reply of its own.
   const grouped = (message: Message, previous: Message | undefined) =>
@@ -866,7 +903,7 @@ export function RoomView({ roomId }: { roomId: string }) {
               </p>
               <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
                 {SUGGESTIONS[room.kind].map((text) => (
-                  <button key={text} onClick={() => send.mutate({ body: text, private: false, clientId: crypto.randomUUID() })} disabled={!me.verified} className="rounded-full bg-raised px-3 py-1.5 text-[13px] text-muted transition-[transform,color,background-color] duration-150 ease-out hover:bg-line/70 hover:text-ink active:scale-[.96] disabled:opacity-50">
+                  <button key={text} onClick={() => send.mutate({ body: text, private: false, clientId: crypto.randomUUID(), expect: expectFor(text, false) })} disabled={!me.verified} className="rounded-full bg-raised px-3 py-1.5 text-[13px] text-muted transition-[transform,color,background-color] duration-150 ease-out hover:bg-line/70 hover:text-ink active:scale-[.96] disabled:opacity-50">
                     {text}
                   </button>
                 ))}
@@ -949,6 +986,22 @@ export function RoomView({ roomId }: { roomId: string }) {
       <div className="relative">
       <QuietAsks messages={whole} nodes={nodes} />
       <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
+      {streamSignedOut ? (
+        <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
+          <span className="min-w-0 flex-1">You&apos;re signed out, so new replies can&apos;t arrive.</span>
+          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-ink hover:bg-raised" onClick={() => (embeddedNow() ? reportSignedOut() : window.location.assign(loginPath(`${window.location.pathname}${window.location.search}`)))}>
+            Sign in
+          </button>
+        </div>
+      ) : streamDown ? (
+        <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
+          <Spinner size={12} />
+          <span className="min-w-0 flex-1">Connection lost. Reconnecting…</span>
+          <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-ink hover:bg-raised" onClick={() => window.dispatchEvent(new CustomEvent(STREAM_CHECK_EVENT, { detail: { force: true } }))}>
+            Try now
+          </button>
+        </div>
+      ) : null}
       {dmNode?.status === "paused" ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status">
           <Pause size={13} className="shrink-0 text-warn" />
@@ -1008,7 +1061,8 @@ export function RoomView({ roomId }: { roomId: string }) {
           setAtBottom(true);
           if (filter !== "all" && filter !== "people") setFilter("all");
           const privately = isPrivate || (isPeople && tab === "crew");
-          send.mutate({ body, private: privately, clientId: crypto.randomUUID(), ...(reply ? { replyTo: replyOf(reply, ctx) } : {}), ...(files.length ? { files } : {}), ...(fileQuotes.length ? { fileQuotes } : {}), ...(fileQuotes[0]?.target ? { fileTarget: fileQuotes[0].target } : {}) });
+          const fileTarget = fileQuotes[0]?.target;
+          send.mutate({ body, private: privately, clientId: crypto.randomUUID(), expect: expectFor(body, privately, Boolean(fileTarget)), ...(reply ? { replyTo: replyOf(reply, ctx) } : {}), ...(files.length ? { files } : {}), ...(fileQuotes.length ? { fileQuotes } : {}), ...(fileTarget ? { fileTarget } : {}) });
           setReply(null);
           // Asking my nodes from the Room: the question and its answer are in My crew.
           if (isPeople && tab === "room" && privately) showTab("crew", "bottom");

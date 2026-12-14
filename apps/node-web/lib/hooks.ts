@@ -5,7 +5,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError, eventsUrl, evidence, liveFrame, messageById, ownerSettings, ownSpaces, peerRequests, peopleRooms, planById, roomWork, routines, sessions, shareToRoom } from "./api";
 import { keepOlder, matchesAuthor, optimisticMessage, reactionsOf, sendBody, toggleReaction, type SendInput } from "./chat";
 import { openCardIds, type LocalAnswer } from "./checkpoints";
-import { live, type LiveCall } from "./live";
+import { expectSnapshot, live, type LiveCall } from "./live";
+import { retryDelay, STREAM_CHECK_EVENT, streamHealth, streamStale } from "./stream";
+import { HOST_SHOWN_EVENT } from "./embed-client";
 import { waitingLoginCard } from "./login";
 import type { OwnerSettings } from "./owner-settings";
 import { refsOf } from "./entity-text";
@@ -230,8 +232,12 @@ export function nodesById(boot: Bootstrap | undefined, room?: Room): Map<string,
   return map;
 }
 
+/** When a reply still shows no sign after a send, the room is read again and the stream checks itself. */
+const REPLY_CHECKS_MS = [12_000, 40_000, 90_000];
+
 /**
- * Sends a message: it shows at once, and stays with "Not sent" when the server refuses. Its files are
+ * Sends a message: it shows at once, and stays with "Not sent" when the server refuses. `expect`: the node
+ * that should answer, whose working row shows at once (lib/live.ts `expect`). Its files are
  * already in Files, so a retry (same clientId) only sends their ids again.
  */
 export function useSend(roomId: string) {
@@ -247,12 +253,27 @@ export function useSend(roomId: string) {
     onMutate: (input) => {
       const boot = client.getQueryData<Bootstrap>(keys.bootstrap);
       putMessage(client, optimisticMessage(roomId, boot?.me.id ?? "", input));
+      // The node that should answer shows working at once, not when the stream first says so.
+      if (input.expect) live.expect(roomId, { nodeId: input.expect.nodeId, clientId: input.clientId, private: input.expect.private });
     },
-    onSuccess: (message) => {
+    onSuccess: (message, input) => {
       putMessage(client, message);
+      live.sent(roomId, input.clientId, message.id);
       void client.invalidateQueries({ queryKey: keys.bootstrap });
+      // Still no sign of the node a little later: read the room again (the stream may have missed it) and let the
+      // stream check itself; the working row stays until the node starts or answers.
+      if (input.expect) {
+        for (const delay of REPLY_CHECKS_MS) {
+          setTimeout(() => {
+            if (expectSnapshot(roomId)?.clientId !== input.clientId) return;
+            void client.invalidateQueries({ queryKey: keys.roomMessages(roomId) });
+            window.dispatchEvent(new Event(STREAM_CHECK_EVENT));
+          }, delay);
+        }
+      }
     },
     onError: (error, input) => {
+      live.unexpect(roomId, input.clientId);
       const failed = { ...optimisticMessage(roomId, client.getQueryData<Bootstrap>(keys.bootstrap)?.me.id ?? "", input), sending: false, failed: error instanceof Error ? error.message : String(error) };
       putMessage(client, failed);
     },
@@ -1002,7 +1023,17 @@ export function markRead(client: QueryClient, roomId: string, seq: number, left 
   }, 800));
 }
 
-/** The account's live stream: messages, card updates, who is thinking, room changes, requests to join. Reconnects by itself. */
+/** `node.statuses` rows as sent; anything malformed is left out. */
+export function statusRows(value: unknown): Array<{ roomId: string; nodeId: string; state: string; private?: boolean; cardId?: string | null }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((row) => {
+    const data = row as { roomId?: unknown; nodeId?: unknown; state?: unknown; private?: unknown; cardId?: unknown } | null;
+    if (!data || typeof data.roomId !== "string" || typeof data.nodeId !== "string" || (data.state !== "thinking" && data.state !== "waiting")) return [];
+    return [{ roomId: data.roomId, nodeId: data.nodeId, state: data.state, ...(typeof data.private === "boolean" ? { private: data.private } : {}), cardId: typeof data.cardId === "string" ? data.cardId : null }];
+  });
+}
+
+/** The account's live stream: messages, card updates, who is thinking, room changes, requests to join. Opens itself again (lib/stream.ts). */
 export function useNodeEvents(enabled: boolean) {
   const client = useQueryClient();
   const refresh = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1039,7 +1070,9 @@ export function useNodeEvents(enabled: boolean) {
         void client.invalidateQueries({ queryKey: ["sessions"] });
       }, 800);
     };
-    const source = new EventSource(eventsUrl(), { withCredentials: true });
+    // Every handler, attached to each stream this page opens (it opens a new one after the old one closed or went quiet).
+    const handlers: Array<[string, (event: MessageEvent<string>) => void]> = [];
+    const on = (type: string, handler: (event: MessageEvent<string>) => void) => void handlers.push([type, handler]);
     const onMessage = (event: MessageEvent<string>) => {
       const message = JSON.parse(event.data) as Message;
       putMessage(client, message);
@@ -1065,26 +1098,33 @@ export function useNodeEvents(enabled: boolean) {
         laterSessions();
       }
       later();
+      return message;
     };
-    source.addEventListener("node.message", onMessage as EventListener);
-    source.addEventListener("node.message.updated", onMessage as EventListener);
-    source.addEventListener("node.sessions", () => { void client.invalidateQueries({ queryKey: ["sessions"] }); void client.invalidateQueries({ queryKey: ["session"] }); });
-    source.addEventListener("node.editor-theme", () => { void client.invalidateQueries({ queryKey: ["node-editor-theme"] }); });
-    source.addEventListener("node.files", ((event: MessageEvent<string>) => { void client.invalidateQueries({ queryKey: ["node-originals"] }); window.dispatchEvent(new CustomEvent("node:originals-changed", { detail: JSON.parse(event.data) })); }) as EventListener);
-    source.addEventListener("node.status", ((event: MessageEvent<string>) => {
+    // A node's reply, or Ensemble's line about the room: a reply this window waits for may be in.
+    on("node.message", (event) => live.arrived(onMessage(event)));
+    on("node.message.updated", onMessage);
+    on("node.sessions", () => { void client.invalidateQueries({ queryKey: ["sessions"] }); void client.invalidateQueries({ queryKey: ["session"] }); });
+    on("node.editor-theme", () => { void client.invalidateQueries({ queryKey: ["node-editor-theme"] }); });
+    on("node.files", (event: MessageEvent<string>) => { void client.invalidateQueries({ queryKey: ["node-originals"] }); window.dispatchEvent(new CustomEvent("node:originals-changed", { detail: JSON.parse(event.data) })); });
+    on("node.status", (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data) as { roomId: string; nodeId: string; state: string; private?: boolean; cardId?: unknown };
       // `private`: the reply is for its owner's My crew in a room with other people. `waiting`: the node waits for its owner's answer on a card.
       live.status(data.roomId, data.nodeId, data.state === "thinking", typeof data.private === "boolean" ? data.private : undefined, data.state === "waiting" ? { cardId: typeof data.cardId === "string" ? data.cardId : null } : null);
       if (data.state !== "thinking") void client.invalidateQueries({ queryKey: keys.activity });
-    }) as EventListener);
-    source.addEventListener("node.frame", ((event: MessageEvent<string>) => {
+    });
+    on("node.frame", (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data) as { roomId: string; nodeId: string; showIds?: boolean; private?: boolean; frame: { type: string; text?: string; refs?: unknown; call?: LiveCall } };
       if (typeof data.private === "boolean") live.place(data.roomId, data.nodeId, data.private);
       if (data.frame.type === "delta" && data.frame.text) live.delta(data.roomId, data.nodeId, data.frame.text);
       else if (data.frame.type === "refs") live.refs(data.roomId, data.nodeId, refsOf(data.frame.refs), data.showIds === true);
       else if (data.frame.call) live.tool(data.roomId, data.nodeId, data.frame.call);
-    }) as EventListener);
-    source.addEventListener("node.room", ((event: MessageEvent<string>) => {
+    });
+    // Who is thinking or waiting now, sent as a stream opens: what this window missed while it had no stream.
+    on("node.statuses", (event) => {
+      const data = JSON.parse(event.data || "{}") as { statuses?: unknown };
+      live.replace(statusRows(data.statuses));
+    });
+    on("node.room", (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data || "{}") as { roomId?: string };
       if (data.roomId) {
         void client.invalidateQueries({ queryKey: keys.pins(data.roomId) });
@@ -1092,27 +1132,27 @@ export function useNodeEvents(enabled: boolean) {
         refreshRoomWork(client, data.roomId);
       }
       later();
-    }) as EventListener);
+    });
     // Someone's presence or status card changed in a room with other people: its cards are read again (no content in the event).
-    const cardsChanged = ((event: MessageEvent<string>) => {
+    const cardsChanged = (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data || "{}") as { roomId?: string };
       if (typeof data.roomId === "string") void client.invalidateQueries({ queryKey: keys.roomStatus(data.roomId) });
-    }) as EventListener;
-    source.addEventListener("node.presence", cardsChanged);
-    source.addEventListener("node.cards", cardsChanged);
+    };
+    on("node.presence", cardsChanged);
+    on("node.cards", cardsChanged);
     // A routine changed or started a run: its list and history are read again (no content in the event).
-    source.addEventListener("node.routine", ((event: MessageEvent<string>) => {
+    on("node.routine", (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data || "{}") as { id?: string };
       if (typeof data.id === "string") laterRoutine(data.id);
       else void client.invalidateQueries({ queryKey: keys.routines });
-    }) as EventListener);
+    });
     // A peer request changed in a room: its list is read again; its card comes as a message update.
-    source.addEventListener("node.request", ((event: MessageEvent<string>) => {
+    on("node.request", (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data || "{}") as { roomId?: string };
       if (typeof data.roomId === "string") void client.invalidateQueries({ queryKey: keys.requests(data.roomId) });
-    }) as EventListener);
+    });
     // A run's live view changed (owner only): its picture is read again, or it shows why it paused.
-    source.addEventListener("node.live", ((event: MessageEvent<string>) => {
+    on("node.live", (event: MessageEvent<string>) => {
       const data = JSON.parse(event.data || "{}") as { jobId?: unknown; at?: unknown; paused?: unknown };
       if (typeof data.jobId !== "string") return;
       const paused = typeof data.paused === "string" && data.paused ? data.paused : null;
@@ -1120,45 +1160,141 @@ export function useNodeEvents(enabled: boolean) {
       liveHeard.set(data.jobId, { when: Date.now(), at, paused });
       if (paused) client.setQueryData<LiveFrame | null>(keys.live(data.jobId), (current) => ({ image: null, at, tab: current?.tab ?? null, url: current?.url ?? null, title: current?.title ?? null, width: null, height: null, paused }));
       else void client.invalidateQueries({ queryKey: keys.live(data.jobId) });
-    }) as EventListener);
+    });
     // A question or approval changed (a run asks, or one was answered anywhere): re-read them now, not at the next poll.
     // `keys.decisions` covers the recent answers too, which a run card on screen shows as its checkpoints.
-    source.addEventListener("node.needs", () => {
+    on("node.needs", () => {
       void client.invalidateQueries({ queryKey: keys.approvals });
       void client.invalidateQueries({ queryKey: keys.decisions });
     });
-    source.addEventListener("node.invite", () => {
+    on("node.invite", () => {
       void client.invalidateQueries({ queryKey: keys.invites });
       later();
     });
     // After a reconnect, fetch what was said while the stream was down: also when this window's stream opens again after
     // it waited for Node's place, so a card answered meanwhile (in Needs me, on a phone) does not stay pending here.
     let opened = streamed.current;
-    source.onopen = () => {
-      if (opened) {
-        // The chat on screen's open cards first, so the cap never drops them.
-        const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
-        rereadCards(client, openCardIds(client.getQueriesData<Message[]>({ queryKey: ["messages"] }).map(([, list]) => list), onScreen));
-        void client.invalidateQueries({ queryKey: ["messages"] });
-        void client.invalidateQueries({ queryKey: ["plan"] });
-        void client.invalidateQueries({ queryKey: ["requests"] });
-        void client.invalidateQueries({ queryKey: ["sessions"] });
-        void client.invalidateQueries({ queryKey: ["live"] });
-        void client.invalidateQueries({ queryKey: ["room-status"] });
-        void client.invalidateQueries({ queryKey: ["room-space"] });
-        void client.invalidateQueries({ queryKey: ["room-board"] });
-        void client.invalidateQueries({ queryKey: keys.routines });
-        void client.invalidateQueries({ queryKey: keys.invites });
-        void client.invalidateQueries({ queryKey: keys.approvals });
-        void client.invalidateQueries({ queryKey: keys.decisions });
-        void client.invalidateQueries({ queryKey: keys.activity });
-        later();
-      }
-      opened = true;
-      streamed.current = true;
+    const catchUp = () => {
+      // The chat on screen's open cards first, so the cap never drops them.
+      const onScreen = /^\/r\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null;
+      rereadCards(client, openCardIds(client.getQueriesData<Message[]>({ queryKey: ["messages"] }).map(([, list]) => list), onScreen));
+      void client.invalidateQueries({ queryKey: ["messages"] });
+      void client.invalidateQueries({ queryKey: ["plan"] });
+      void client.invalidateQueries({ queryKey: ["requests"] });
+      void client.invalidateQueries({ queryKey: ["sessions"] });
+      void client.invalidateQueries({ queryKey: ["live"] });
+      void client.invalidateQueries({ queryKey: ["room-status"] });
+      void client.invalidateQueries({ queryKey: ["room-space"] });
+      void client.invalidateQueries({ queryKey: ["room-board"] });
+      void client.invalidateQueries({ queryKey: keys.routines });
+      void client.invalidateQueries({ queryKey: keys.invites });
+      void client.invalidateQueries({ queryKey: keys.approvals });
+      void client.invalidateQueries({ queryKey: keys.decisions });
+      void client.invalidateQueries({ queryKey: keys.activity });
+      later();
     };
+
+    // The stream itself (lib/stream.ts): opened again after an error answer the browser gives up on, after a
+    // silence longer than the API's pings allow (a socket that died while a laptop slept), and at once when the
+    // page is shown again or a reply is late and it has been quiet for a while.
+    let source: EventSource | null = null;
+    let heard = Date.now();
+    let attempt = 0;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let ended = false;
+    let signedOut = false;
+    const open = () => {
+      if (ended || signedOut) return;
+      if (retry) clearTimeout(retry);
+      retry = null;
+      source?.close();
+      const next = new EventSource(eventsUrl(), { withCredentials: true });
+      source = next;
+      heard = Date.now();
+      const current = () => source === next;
+      for (const [type, handler] of handlers) {
+        next.addEventListener(type, ((event: MessageEvent<string>) => {
+          if (!current()) return;
+          heard = Date.now();
+          handler(event);
+        }) as EventListener);
+      }
+      next.addEventListener("ping", () => {
+        if (current()) heard = Date.now();
+      });
+      next.onopen = () => {
+        if (!current()) return;
+        heard = Date.now();
+        attempt = 0;
+        streamHealth.up();
+        if (opened) catchUp();
+        opened = true;
+        streamed.current = true;
+      };
+      next.onerror = () => {
+        if (!current()) return;
+        // Events may have been missed (even before a first open: a 502 on load during a deploy): the next open catches up.
+        opened = true;
+        streamHealth.down();
+        // Closed for good (an error answer): this page opens it again; otherwise the browser is already trying.
+        if (next.readyState === 2 && !retry) {
+          // Signed out: say so once, and stop trying. Another window holding Node's place is the place gate's to say.
+          void api("/api/auth/me").then(
+            () => undefined,
+            (error: unknown) => {
+              if (!current() || !(error instanceof ApiError) || error.status !== 401) return;
+              if (retry) clearTimeout(retry);
+              retry = null;
+              signedOut = true;
+              streamHealth.signedOut();
+            },
+          );
+          retry = setTimeout(open, retryDelay(attempt));
+          attempt += 1;
+        }
+      };
+    };
+    const check = (resumed: boolean, force = false) => {
+      if (ended || !source) return;
+      // Someone asked to try now ("Try now" while it reconnects, or after signing in again).
+      if (force) {
+        signedOut = false;
+        open();
+        return;
+      }
+      if (signedOut) return;
+      if (source.readyState === 2) {
+        if (resumed || !retry) open();
+        return;
+      }
+      if (streamStale(heard, Date.now(), resumed)) {
+        streamHealth.down();
+        open();
+      }
+    };
+    const watchdog = setInterval(() => check(false), 10_000);
+    const resumed = (event?: Event) => check(true, Boolean((event as CustomEvent<{ force?: boolean }> | undefined)?.detail?.force));
+    const shown = () => {
+      if (document.visibilityState === "visible") check(true);
+    };
+    document.addEventListener("visibilitychange", shown);
+    // Ensemble's Nodes tab was shown again (Node inside Ensemble: lib/embed-client.ts).
+    window.addEventListener(HOST_SHOWN_EVENT, resumed);
+    window.addEventListener("online", resumed);
+    window.addEventListener("pageshow", resumed);
+    window.addEventListener(STREAM_CHECK_EVENT, resumed);
+    open();
     return () => {
-      source.close();
+      ended = true;
+      source?.close();
+      if (retry) clearTimeout(retry);
+      clearInterval(watchdog);
+      document.removeEventListener("visibilitychange", shown);
+      window.removeEventListener(HOST_SHOWN_EVENT, resumed);
+      window.removeEventListener("online", resumed);
+      window.removeEventListener("pageshow", resumed);
+      window.removeEventListener(STREAM_CHECK_EVENT, resumed);
+      streamHealth.reset();
       if (refresh.current) clearTimeout(refresh.current);
       if (routineTimer) clearTimeout(routineTimer);
       if (sessionsTimer) clearTimeout(sessionsTimer);

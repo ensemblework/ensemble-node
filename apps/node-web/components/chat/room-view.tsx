@@ -128,7 +128,7 @@ export function RoomView({ roomId }: { roomId: string }) {
   const [tab, setTab] = useState<RoomTab>("room");
   // The room's Board: its space's tasks, pages and decisions, in place of the conversation.
   const [boardOpen, setBoardOpen] = useState(false);
-  // While this conversation is in front of you, a node's question here waits in it for a minute before Needs me.
+  // While this conversation is in front of you, a node's question here holds its urgent alert a minute (it is in Needs me at once).
   const editorHidesChat = !useConversationShown();
   useRoomPresence(room ? roomId : null, conversationInView({ board: isPeople && boardOpen, editorHidesChat }), usePlaceAccess());
   const meId = boot.data?.me.id ?? "";
@@ -483,7 +483,12 @@ export function RoomView({ roomId }: { roomId: string }) {
   // The questions waiting for me, oldest first, and the one shown in the tray above the composer.
   const asks = useMemo(() => work.asks.map((id) => whole.find((row) => row.id === id)).filter((row): row is Message => Boolean(row)), [work.asks, whole]);
   const [askId, setAskId] = useState<string | null>(null);
-  const showAsk = useCallback((messageId: string) => setAskId(messageId), []);
+  // Each request to show a question opens the strip on it, the same one again too.
+  const [askRequest, setAskRequest] = useState(0);
+  const showAsk = useCallback((messageId: string) => {
+    setAskId(messageId);
+    setAskRequest((count) => count + 1);
+  }, []);
   const openWork = useCallback((messageId: string | null) => focusWork({ roomId, messageId }), [roomId]);
   const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: showAsk, helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, showAsk]);
   useEffect(() => publishWork(published, roomId), [published, roomId]);
@@ -981,7 +986,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       {isPeople && boardOpen ? null : (
       <div className="relative">
       <QuietAsks messages={whole} nodes={nodes} />
-      <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} />
+      <AskTray asks={asks} ctx={ctx} nodes={nodes} current={askId} onCurrent={setAskId} request={askRequest} />
       {streamSignedOut ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
           <span className="min-w-0 flex-1">You&apos;re signed out, so new replies can&apos;t arrive.</span>

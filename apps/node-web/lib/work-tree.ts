@@ -50,10 +50,10 @@ export const EMPTY_WORK: RoomWork = { plans: [], sessions: [], asks: [] };
 const line = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 const sentence = (text: string | null | undefined) => line(text).split(/(?<=[.!?])\s/)[0] ?? "";
 const LIVE_RUN: ReadonlySet<string> = new Set(["running", "claimed", "waiting_approval", "stopping"]);
-/** Owner cards that show something rather than ask: they stay cards in the chat, never in the question tray. */
+/** Owner cards that show something rather than ask: they stay cards in the chat, never in the questions strip. */
 export const SHOWN: ReadonlySet<string> = new Set(["live", "device_code"]);
 
-/** Whether a card waits in the question tray above the composer (an open question, not a live view). */
+/** Whether a card is a waiting question: in full in the chat, and in the strip above the composer (not a live view). */
 export const isAsk = (message: Pick<Message, "kind" | "data">): boolean => message.kind === "approval" && cardOpen(message.data) && !SHOWN.has(String(message.data?.type));
 
 /** A run card's state: live, waiting on me, or how it ended. */

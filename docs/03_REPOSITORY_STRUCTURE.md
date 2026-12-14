@@ -118,7 +118,7 @@ ensemble-node/
 │   │   ├── work-tree.ts         a conversation's work from the loaded messages: questions, plans, sessions, helpers (tested)
 │   │   ├── room-presence.ts, use-room-presence.ts
 │   │   │                        room presence: tells Ensemble while a chat is open in front of you, so its questions
-│   │   │                        wait there a minute before Needs me (rules tested); the hook the open chat runs
+│   │   │                        hold their alert a minute (rules tested); the hook the open chat runs
 │   │   ├── link-label.ts        a bare link's chip label, GitHub pull requests and issues as owner/repo #N (tested)
 │   │   ├── environment.ts       testing or production; refuses a build that mixes them (tested)
 │   │   ├── appearance.ts, node-life.ts, sidebar.ts

@@ -34,21 +34,21 @@ export function AskLine({ message, ctx, node }: { message: Message; ctx: Message
 
 /**
  * The strip pinned above the composer while questions wait: folded to one line by default; Answer opens the card
- * inside it, the chevron folds it again. `current` is the one it names; choosing one elsewhere ("Go to the question"
- * in the chat) opens it here. It cannot be dismissed while a question waits.
+ * inside it, the chevron folds it again. `current` is the one it names; each `request` (a question chosen in the chat,
+ * "Go to the question" or the work tree) opens it here. It cannot be dismissed while a question waits.
  */
-export function AskTray({ asks: all, ctx, nodes, current, onCurrent }: { asks: Message[]; ctx: MessageContext; nodes: Map<string, NodePublic>; current: string | null; onCurrent: (id: string | null) => void }) {
+export function AskTray({ asks: all, ctx, nodes, current, onCurrent, request = 0 }: { asks: Message[]; ctx: MessageContext; nodes: Map<string, NodePublic>; current: string | null; onCurrent: (id: string | null) => void; request?: number }) {
   const answered = useAnsweredHere(all.map((row) => row.id));
   const asks = answered.size ? all.filter((row) => !answered.has(row.id)) : all;
   const [open, setOpen] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const index = Math.max(0, asks.findIndex((row) => row.id === current));
   const shown = asks[index];
-  // Asked to show one from the chat: the strip opens on it.
-  const asked = useRef(current);
+  // Asked to show one from the chat ("Go to the question", the work tree): the strip opens on it, each time.
   useEffect(() => {
-    if (current && current !== asked.current) setOpen(true);
-    asked.current = current;
+    if (request > 0) setOpen(true);
+  }, [request]);
+  useEffect(() => {
     body.current?.scrollTo({ top: 0 });
   }, [current]);
   if (!shown) return null;

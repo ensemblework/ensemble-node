@@ -124,6 +124,12 @@ try {
     const strip = page.getByRole("region", { name: "Questions for you", exact: true });
     const card = (id) => page.locator(`#m-${id}`);
 
+    // A cold dev server compiles the page on its first visit and may reload it: let that happen before checking.
+    if (width === widths[0]) {
+      await page.goto(`${WEB}/r/crew`);
+      await page.waitForLoadState("networkidle").catch(() => undefined);
+      await page.waitForTimeout(3000);
+    }
     await page.goto(`${WEB}/r/crew`);
     await page.locator(".chat-timeline").waitFor();
     await strip.waitFor();
@@ -155,6 +161,15 @@ try {
     await shoot("strip-open");
     await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
     await strip.locator(".ask-tray-body").waitFor({ state: "detached" });
+    // The chat list's "3 questions for you" opens the strip, and again after it was folded.
+    if (!phone) {
+      for (let round = 0; round < 2; round += 1) {
+        await page.getByRole("button", { name: /3 questions for you/ }).first().click();
+        await strip.locator(".ask-tray-body").waitFor({ timeout: 3000 });
+        await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
+        await strip.locator(".ask-tray-body").waitFor({ state: "detached" });
+      }
+    }
 
     // 3. Answered in Ensemble's Needs me while this page missed the card's own update: `node.needs` alone settles it here.
     const q1 = state.messages.find((row) => row.id === "q1");

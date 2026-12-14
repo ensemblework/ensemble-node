@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, replyExpectedFrom, resendInput, sendBody, wideReply, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
+import { canDelete, canPin, dayLabel, firstUnread, highlightParts, inTimeline, keepOlder, planHolders, matchesAuthor, mentionsMe, messagePreview, optimisticMessage, plainPreview, reactionRows, replyExpectedFrom, resendInput, retryAfterFailure, sendBody, wideReply, snippet, takeEmails, toggleReaction, previewIsFiles } from "./chat";
 
 test("view filters match what the server sends for people and nodes", () => {
   assert.equal(matchesAuthor({ authorKind: "system" }, "people"), true);
@@ -180,6 +180,9 @@ test("the node of mine that will answer what I send, as the API's router picks i
   assert.deepEqual(ask("crew", crew, "Plan the launch"), who("lead"));
   assert.deepEqual(ask("crew", crew, "@writer draft the post"), who("writer"));
   assert.deepEqual(ask("crew", crew, "@writer and @lead, together"), who("lead"), "two named: the lead answers");
+  assert.deepEqual(replyExpectedFrom({ kind: "crew", meId: "me", members: crew, body: "@writer and @lead, each of you", private: false, mode: "independent" }), who("writer"), "independent views: the first named answers first");
+  assert.deepEqual(ask("crew", crew, "`@writer` sounds too formal"), who("lead"), "a handle in backticks is not a mention");
+  assert.deepEqual(ask("crew", crew, "@nodes check in"), who("lead"), "every node named: the lead");
   assert.deepEqual(ask("crew", crew, "email me@writer.example"), who("lead"), "an address is not a mention");
   assert.deepEqual(ask("crew", crew, "@dozy are you there?"), who("dozy"), "naming a paused node wakes it");
   assert.equal(ask("crew", [...crew, ben], "@ben can you check?"), null, "only people named: nobody");
@@ -204,4 +207,24 @@ test("a reply with a table, code or several headings gets a wider bubble", () =>
   assert.equal(wideReply("Run:\n```bash\npnpm test\n```"), true);
   assert.equal(wideReply("## One\ntext\n## Two"), true);
   assert.equal(wideReply("## Only one heading"), false);
+});
+
+test("mentions read as the API reads them", async () => {
+  const { parseMentions } = await import("./chat");
+  assert.deepEqual(parseMentions("@Writer, ask @scout_ and @lead- please").map((row) => row.handle), ["writer", "scout", "lead"]);
+  assert.deepEqual(parseMentions("`@writer` sounds formal; ```\n@scout\n``` and me@mail.example"), [], "code, fences and addresses are not mentions");
+  assert.deepEqual(parseMentions("(@nodes) and @everyone").map((row) => row.special), ["nodes", "everyone"]);
+});
+
+test("Retry only on the newest failure that my own message started", () => {
+  const row = (id: string, seq: number, extra: Partial<Parameters<typeof retryAfterFailure>[0][number]> = {}) => ({ id, roomId: "r", seq, authorKind: "human", authorAccountId: "me", authorNodeId: null, kind: "text", body: id, data: {}, private: false, mentions: [], rootMessageId: null, clientId: null, createdAt: "", ...extra }) as Parameters<typeof retryAfterFailure>[0][number];
+  const failed = (id: string, seq: number, type?: string) => row(id, seq, { authorKind: "node", authorNodeId: "n", kind: "error", data: type ? { type } : {} });
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2)], "me")?.message.id, "m1");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2), row("status", 3, { kind: "status", authorKind: "system" })], "me")?.errorId, "e1", "a status line after it does not count");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2), row("m2", 3)], "me"), null, "already retried, or moved on");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2), row("x", 3), failed("e2", 4)], "me")?.errorId, "e2", "only the newest");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2, "computer_offline")], "me"), null, "an offline notice is not a failed turn");
+  assert.equal(retryAfterFailure([row("m1", 1), failed("e1", 2, "file_tracking")], "me"), null);
+  assert.equal(retryAfterFailure([row("m1", 1, { authorAccountId: "ben" }), failed("e1", 2)], "me"), null, "someone else's message");
+  assert.equal(retryAfterFailure([row("m1", 1), row("run", 2, { authorKind: "node", authorNodeId: "n", kind: "run" }), failed("e1", 3)], "me"), null, "a run's or a routine's turn");
 });

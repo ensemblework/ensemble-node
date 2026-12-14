@@ -561,7 +561,7 @@ try {
 
     // The live reply shows in My crew, where it is written.
     await crewTab.click();
-    await timeline.locator('[data-live-row="thinking"]').getByText("Thinking…", { exact: true }).waitFor();
+    await timeline.locator('[data-live-row="thinking"]').getByText("Thinking…", { exact: true }).first().waitFor();
     await emit("node.status", { roomId: "launch", nodeId: "lead", state: "idle", private: true });
 
     // My plan for a task, from its row on the Board: the plan card in My crew.

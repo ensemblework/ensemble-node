@@ -239,7 +239,12 @@ try {
       const timeline = page.locator(".chat-timeline");
       const reply = timeline.locator('[id="m-r1"]');
       await reply.getByText("Fixed the build: the site builds again.").waitFor();
-      assert.equal(await timeline.locator('[id="m-u1"]').getByRole("button", { name: "Show steps", exact: true }).count(), 0, "a person's message has no trace");
+      // A person's message has no trace, also behind its ⋯.
+      const person = timeline.locator('[id="m-u1"]');
+      await action(person, "More actions").focus();
+      await action(person, "More actions").click();
+      assert.equal(await person.getByRole("button", { name: "Show steps", exact: true }).count(), 0, "a person's message has no trace");
+      await page.keyboard.press("Escape");
       // Show steps is behind ⋯ (More actions) on the message's toolbar.
       await action(reply, "More actions").focus();
       await action(reply, "More actions").click();

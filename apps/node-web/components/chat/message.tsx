@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Clock3, CornerUpLeft, Ellipsis, Handshake, ListTree, Lock, MessageSquareShare, Paperclip, Pin, PinOff, RefreshCw, Reply, Send, SmilePlus, SquareCheckBig, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { canDelete, canPin, canReact, isDeleted, messagePreview, reactionRows, reactionsOf, wideReply } from "@/lib/chat";
 import { ENSEMBLE_APP, ENSEMBLE_LINKS } from "@/lib/config";
 import { useDeleteMessage, usePin, useReact } from "@/lib/hooks";
@@ -94,8 +94,8 @@ export type MessageContext = {
   askOpen?: string | null;
   /** A message of mine sent while its node was working: that node's name, until its next turn starts (spec §4.5). */
   readsNext?: (message: Message) => string | null;
-  /** A turn that failed: send my message before it again (spec §4.2). */
-  onRetryAfter?: (message: Message) => void;
+  /** A failed turn's Retry, only on the newest one my own message started (spec §4.2; lib/chat.ts `retryAfterFailure`). */
+  retryAfter?: (message: Message) => (() => void) | null;
 };
 
 const appLink = (href: string | null | undefined) => (href ? (href.startsWith("http") ? href : `${ENSEMBLE_APP}${href}`) : null);
@@ -229,13 +229,16 @@ function Reactions({ message, ctx, mine }: { message: Message; ctx: MessageConte
   );
 }
 
-function ActionButton({ label, onClick, children, tone }: { label: string; onClick: () => void; children: ReactNode; tone?: "danger" }) {
+function ActionButton({ label, onClick, children, tone, ref }: { label: string; onClick: () => void; children: ReactNode; tone?: "danger"; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className={`inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised ${tone === "danger" ? "hover:text-danger" : "hover:text-ink"}`}>
+    <button ref={ref} type="button" aria-label={label} title={label} onClick={onClick} className={`inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors duration-100 hover:bg-raised ${tone === "danger" ? "hover:text-danger" : "hover:text-ink"}`}>
       {children}
     </button>
   );
 }
+
+/** The message bar that shows more than Reply, Copy and ⋯ now: opening another closes it. */
+let openBar: (() => void) | null = null;
 
 /** Reply, Copy and ⋯ (react, share to room, pin, show steps, delete; spec §4.6): on hover or focus on a computer, after a long press on a phone. */
 function MessageActions({ message, ctx, mine, open, setOpen, place }: { message: Message; ctx: MessageContext; mine: boolean; open: boolean; setOpen: (open: boolean) => void; place: "left" | "right" | "card" }) {
@@ -245,6 +248,8 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
   const [emoji, setEmoji] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [more, setMore] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const pinned = ctx.pinned.has(message.id);
   const shareable = Boolean(ctx.onShare) && canShare(message, ctx.meId) && !ctx.sharedCopyOf?.(message.id);
   const close = () => {
@@ -253,6 +258,34 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
     setMore(false);
     setOpen(false);
   };
+  const expanded = emoji || sharing || more;
+  // One expanded bar at a time; Escape or a click or tap elsewhere closes it, and Escape gives focus back to ⋯.
+  useEffect(() => {
+    if (!expanded) return;
+    const collapse = () => {
+      setEmoji(false);
+      setSharing(false);
+      setMore(false);
+    };
+    openBar?.();
+    openBar = collapse;
+    const away = (event: PointerEvent) => {
+      if (bar.current && !bar.current.contains(event.target as Node)) collapse();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      collapse();
+      requestAnimationFrame(() => moreButton.current?.focus());
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      if (openBar === collapse) openBar = null;
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
   const turnId = ctx.onTrace ? messageTurn(message, ctx.meId, (id) => ctx.nodes.get(id)?.ownerId) : null;
   const reactable = canReact(message);
   // A card of my own node's (an ask, a plan) offers only its trace here.
@@ -264,6 +297,7 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
   const textButton = "inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-ink transition-colors duration-100 hover:bg-raised";
   return (
     <div
+      ref={bar}
       // Beside the bubble where there is room (GrokBot), on its top corner otherwise (globals.css `.msg-actions`).
       className={`msg-actions z-20 flex items-center gap-px rounded-lg bg-panel p-0.5 shadow-float transition-opacity duration-150 ${open || emoji || sharing || more ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}
       data-place={place}
@@ -342,13 +376,13 @@ function MessageActions({ message, ctx, mine, open, setOpen, place }: { message:
             </ActionButton>
           ) : null}
           {reactable && message.body ? <CopyButton text={readableBody(message)} label="Copy text" className="hover:!bg-raised" /> : null}
-          <ActionButton label="More actions" onClick={() => setMore(true)}>
+          <ActionButton ref={moreButton} label="More actions" onClick={() => setMore(true)}>
             <Ellipsis size={15} />
           </ActionButton>
         </>
       )}
       {emoji || sharing || more ? (
-        <ActionButton label={sharing ? "Do not share" : emoji ? "Close reactions" : "Fewer actions"} onClick={() => (setEmoji(false), setSharing(false), setMore(false))}>
+        <ActionButton label={sharing ? "Do not share" : emoji ? "Close reactions" : "Fewer actions"} onClick={() => (setEmoji(false), setSharing(false), setMore(false), requestAnimationFrame(() => moreButton.current?.focus()))}>
           <X size={14} />
         </ActionButton>
       ) : null}
@@ -543,7 +577,8 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
               <Clock3 size={12} aria-hidden /> {readsNext} reads this next
             </div>
           ) : tail || slow || pinned || privateLabel ? (
-            <div className="mt-1 flex flex-wrap justify-end gap-x-2 px-1 text-[11px] text-faint">
+            // Its height is kept while the message is on its way, so what is under it does not jump when the time shows.
+            <div className="mt-1 flex min-h-4 flex-wrap justify-end gap-x-2 px-1 text-[11px] text-faint">
               {pinned ? (
                 <span className="inline-flex items-center gap-1 text-muted">
                   <Pin size={10} /> pinned
@@ -564,6 +599,7 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
   }
 
   const authorName = node ? node.name : (asker ?? person?.name ?? (message.authorKind === "system" ? "Ensemble" : "Someone"));
+  const retryFailed = message.kind === "error" ? (ctx.retryAfter?.(message) ?? null) : null;
   // Plain words get a bubble; cards (plans, runs, questions, files…) stand on their own.
   const bubbled = !deleted && message.kind === "text" && !["device_code", "live", "digest", "room_result"].includes(message.data.type);
   const tools: ToolChip[] = Array.isArray(message.data.tools) ? message.data.tools : [];
@@ -636,8 +672,8 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
                   <CircleAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden />
                   <span>{message.body}</span>
                 </span>
-                {ctx.onRetryAfter ? (
-                  <button type="button" onClick={() => ctx.onRetryAfter?.(message)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-medium transition-colors duration-150 hover:bg-line/70">
+                {retryFailed ? (
+                  <button type="button" onClick={retryFailed} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-medium transition-colors duration-150 hover:bg-line/70">
                     <RefreshCw size={14} aria-hidden /> Retry
                   </button>
                 ) : null}
@@ -662,7 +698,17 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
             ))
           : null}
         <Reactions message={message} ctx={ctx} mine={false} />
-        {dm && tail ? <div className="mt-1 px-1 text-[11px] tabular-nums text-faint">{clock(message.createdAt)}{pinned ? " · pinned" : ""}</div> : null}
+        {dm && (tail || pinned) ? (
+          <div className="mt-1 flex items-center gap-1 px-1 text-[11px] tabular-nums text-faint">
+            {tail ? clock(message.createdAt) : null}
+            {pinned ? (
+              <span className="inline-flex items-center gap-1 text-muted">
+                {tail ? <span className="text-faint">·</span> : null}
+                <Pin size={10} aria-hidden /> pinned
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

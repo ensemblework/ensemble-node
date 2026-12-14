@@ -205,8 +205,9 @@ export const live = {
     // Only the last few calls show, but every call's records are kept for the text.
     change(roomId, nodeId, (current) => ({ ...(current ?? { text: "", tools: [] }), thinking: true, tools: [...(current?.tools ?? []), call].slice(-6), note: null, steps: (current?.steps ?? 0) + 1, refs: [...(call.refs ?? []), ...(current?.refs ?? [])] }));
   },
+  /** Its words were posted: the text being written goes. Its steps stay until the turn ends (a new turn starts from none). */
   posted(roomId: string, nodeId: string) {
-    change(roomId, nodeId, (current) => (current ? { ...current, text: "", tools: [], steps: 0, refs: [], showIds: false } : null));
+    change(roomId, nodeId, (current) => (current ? { ...current, text: "", refs: [], showIds: false } : null));
   },
   /** The records this turn showed the model, sent before its text; `showIds` when someone asked for ids. */
   refs(roomId: string, nodeId: string, refs: EntityRef[], showIds: boolean) {

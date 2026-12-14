@@ -149,7 +149,7 @@ try {
       await timeline.getByText("Compare it with last month", { exact: true }).waitFor();
       assert.equal(await working.count(), 1, "the node shows working the moment the message goes");
       assert.equal(await working.getAttribute("data-live-row"), "thinking");
-      assert.ok(await working.getByText("Thinking…").isVisible(), "the activity line says what the node does");
+      assert.ok(await working.getByText("Thinking…").first().isVisible(), "the activity line says what the node does");
       assert.equal(await working.getByText("Scout", { exact: true }).count(), 0, "a DM's header names its node: no name line");
       assert.equal(await working.locator("[data-node-avatar]").count(), 1, "the node's face, working");
       assert.equal(await page.getByRole("button", { name: "Stop", exact: true }).count(), 1, "Send becomes Stop while the node works");
@@ -157,7 +157,7 @@ try {
       // The stream's own thinking and words take over the same row; the reply ends it.
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
       await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "tool", call: { id: "c1", name: "read_file", state: "ok", summary: "apps/web/pricing.tsx" } } });
-      await working.getByText("Reading pricing.tsx…").waitFor();
+      await working.getByText("Reading pricing.tsx…").first().waitFor();
       assert.equal(await working.locator("[data-steps-row]").getByText("Read a file").count(), 1, "a folded steps row once a step arrives");
       await shot("activity");
       await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "delta", text: "Last month the page kept" } });
@@ -167,6 +167,50 @@ try {
       await reply("dm", "Last month the page kept 31% of visitors; this month 24%.");
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
       await timeline.getByText("this month 24%").waitFor();
+      await gone();
+
+      // The ⋯ on a message: Escape closes it and gives focus back to ⋯ (spec §4.6).
+      const replyRow = timeline.locator(".chat-message").filter({ hasText: "this month 24%" });
+      const more = replyRow.getByRole("button", { name: "More actions", exact: true });
+      await more.focus();
+      await more.click();
+      await replyRow.getByRole("button", { name: "Fewer actions" }).waitFor();
+      await page.keyboard.press("Escape");
+      await replyRow.getByRole("button", { name: "Fewer actions" }).waitFor({ state: "detached" });
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "More actions");
+
+      // While it waits on my answer, what it wrote so far stays, with the amber line under it.
+      await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
+      await emit("node.frame", { roomId: "dm", nodeId: "scout", frame: { type: "delta", text: "I need to open one page first" } });
+      await emit("node.status", { roomId: "dm", nodeId: "scout", state: "waiting", cardId: "card-x" });
+      const waitingRow = timeline.locator('[data-live-row="waiting"]');
+      await waitingRow.getByText("I need to open one page first").waitFor();
+      await waitingRow.getByText("Waiting for your answer").first().waitFor();
+      await shot("waiting");
+      await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
+      await gone();
+
+      // A turn that failed after my message: Retry sends that message again, once.
+      await box.fill("Check the yearly plan");
+      const stored = page.waitForResponse((response) => response.url().endsWith("/api/node/rooms/dm/messages") && response.request().method() === "POST");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await stored;
+      const failRow = state.boot.rooms.find((room) => room.id === "dm");
+      const failure = { ...state.message("dm", ++failRow.lastSeq, "Scout couldn't finish: the model did not answer."), kind: "error", private: true };
+      state.messages.dm.push(failure);
+      await emit("node.message", failure);
+      await gone();
+      const failed = timeline.locator("[data-turn-failed]").last();
+      await failed.getByRole("button", { name: "Retry" }).waitFor();
+      await shot("failed-turn");
+      const before = sends.length;
+      await failed.getByRole("button", { name: "Retry" }).click();
+      await working.waitFor();
+      assert.equal(sends.length, before + 1);
+      assert.equal(sends.at(-1).body, "Check the yearly plan", "the message before the failure, sent again");
+      assert.notEqual(sends.at(-1).clientId, sends.at(-2).clientId, "as a new message");
+      await failed.getByRole("button", { name: "Retry" }).waitFor({ state: "detached" });
+      await reply("dm", "Second try: 31% then 24%.");
       await gone();
       assert.equal(await page.getByRole("button", { name: "Send", exact: true }).count(), 1, "Send is back once the node is done");
 
@@ -234,12 +278,12 @@ try {
       await crewBox.waitFor();
       await crewBox.fill("Plan the launch");
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      await working.getByText("Scout").waitFor();
+      await working.getByText("Scout", { exact: true }).waitFor();
       await reply("crew", "Here is the plan.");
       await gone();
       await crewBox.fill("@writer draft the post");
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      await working.getByText("Writer").waitFor();
+      await working.getByText("Writer", { exact: true }).waitFor();
       await reply("crew", "Drafted.", { authorNodeId: "writer" });
       await gone();
 
@@ -256,7 +300,7 @@ try {
       await page.getByRole("radio", { name: "Ask my nodes", exact: true }).click();
       await page.getByRole("textbox").filter({ hasText: "" }).last().fill("What's left for us?");
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      await working.getByText("Scout").waitFor();
+      await working.getByText("Scout", { exact: true }).waitFor();
       await shot("room-private-working");
       await reply("group", "Two tasks are left.", { private: true });
       await gone();
@@ -267,10 +311,13 @@ try {
       const opened = await page.evaluate(() => window.__opened);
       await page.evaluate(() => { const source = window.__nodeEvents.at(-1); source.readyState = 2; source.onerror?.(new Event("error")); });
       await page.waitForFunction((before) => window.__opened > before && window.__nodeEvents.length === 1, opened, { timeout: 5000 });
-      // A stream the browser keeps failing to reach says so after a few seconds; Try now opens it again.
+      // A stream the browser keeps failing to reach says so after a few seconds, also while a node works; Try now opens it again.
+      await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
+      await working.waitFor();
       await page.evaluate(() => { const source = window.__nodeEvents.at(-1); source.readyState = 0; source.onerror?.(new Event("error")); });
       const down = page.locator("[data-stream-down]");
       await down.waitFor({ timeout: 8000 });
+      await working.getByText("Reconnecting…").first().waitFor();
       assert.ok(await down.getByText("Connection lost. Reconnecting…").isVisible());
       await shot("reconnecting");
       await down.getByRole("button", { name: "Try now", exact: true }).click();

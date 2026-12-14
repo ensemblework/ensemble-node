@@ -70,15 +70,21 @@ export function ActivityLine({
   const last = tools.at(-1);
   const connector = last ? toolConnectorId(last.name) : null;
   const words = useHeld(reconnecting ? "Reconnecting…" : note ? note : activityText(last ?? null, connector ? (connectorLogo(connector)?.name ?? null) : null));
-  const elapsed = useElapsed(waiting ? undefined : since);
+  const elapsed = useElapsed(since);
+  const said = waiting ? "Waiting for your answer" : words;
   return (
-    <div className="flex h-8 items-center gap-2 px-1" role="status" aria-live="polite">
+    <div className="flex min-h-8 w-full min-w-0 items-center gap-2 px-1 py-0.5">
+      {/* Screen readers hear the phrase when it changes, never the ticking time or the shimmer's copy. */}
+      <span className="sr-only" role="status" aria-live="polite">{name ? `${name}: ${said}` : said}</span>
       <NodeCompanion node={node} size={28} thinking={!waiting} compact />
-      {name ? <span className="node-ink shrink-0 text-[12.5px] font-medium">{name}</span> : null}
+      {name ? <span className="node-ink shrink-0 text-[12.5px] font-medium" aria-hidden>{name}</span> : null}
       {waiting ? (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-warn">
-          <span className="size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
-          <span>Waiting for your answer</span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-warn">
+          <span className="inline-flex items-center gap-2" aria-hidden>
+            <span className="size-1.5 shrink-0 rounded-full bg-warn" />
+            Waiting for your answer
+          </span>
+          {elapsed ? <span className="text-[12px] tabular-nums text-faint" aria-hidden>· {elapsed}</span> : null}
           {onQuestion ? (
             <button type="button" onClick={onQuestion} className="font-medium text-ink underline-offset-2 hover:underline">
               Go to the question
@@ -86,7 +92,7 @@ export function ActivityLine({
           ) : null}
         </span>
       ) : (
-        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted" aria-hidden>
           <span className="shimmer-text min-w-0 truncate" data-text={words}>
             {words}
           </span>

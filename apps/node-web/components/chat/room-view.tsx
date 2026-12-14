@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, AtSign, Columns2, Download, Ellipsis, Files, Handshake, KanbanSquare, ListChecks, Lock, MessageSquareText, MessagesSquare, Network, Pause, Pin, Search, Settings2, ShieldCheck, Square, UserRound, Users, X } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { messageFiles, saveOnComputerAsk } from "@/lib/attachments";
-import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, serverAuthor, wideReply, type ViewFilter } from "@/lib/chat";
+import { dayKey, dayLabel, firstUnread, inTimeline, matchesAuthor, mentionsMe, messagePreview, replyExpectedFrom, resendInput, retryAfterFailure, serverAuthor, wideReply, type ViewFilter } from "@/lib/chat";
 import { ensureMessages, keys, limitsOf, loadOlder, markRead, nodesById, PAGE, updateMessages, useBootstrap, useMessages, usePlan, useRoomRequests, useRoomSpace, useSend, useShareToRoom, type Author } from "@/lib/hooks";
 import { cardOpen } from "@/lib/checkpoints";
 import { clearJump, useJump } from "@/lib/jump";
@@ -20,7 +20,7 @@ import { newestSessionCards } from "@/lib/session";
 import { helperThread, helperThreads, looseThreads, placeThreads, threadLabel, type HelperThread } from "@/lib/threads";
 import { toast, toastError } from "@/lib/toast";
 import type { Bootstrap, Member, Message, MessageFile, NodeFull, NodePublic, PlanData, Room } from "@/lib/types";
-import { workBoard, workingNodeIds } from "@/lib/work";
+import { workingNodeIds } from "@/lib/work";
 import { NodeCompanion } from "../node-companion";
 import { avatarTones, nodeTint } from "../node-avatar";
 import { RoomAvatar } from "../room-avatar";
@@ -220,9 +220,6 @@ export function RoomView({ roomId }: { roomId: string }) {
   // Each tab's unread as Ensemble counts it, and the newest message the shown tab has.
   const tabCounts = isPeople && room ? tabUnreadOf(room) : { room: 0, crew: 0 };
   const tabNewest = useMemo(() => timeline.reduce((max, row) => (row.sending || row.id.startsWith("local-") || (isPeople && tabOf(row) !== tab) ? max : Math.max(max, row.seq)), 0), [timeline, isPeople, tab]);
-  // What runs here, from what is loaded: Stop asks first when it is more than a reply being written.
-  const board = useMemo(() => workBoard(whole, meId, (id) => (id ? (nodes.get(id)?.ownerId ?? null) : null)), [whole, meId, nodes]);
-  const working = board.length > 0;
   // Helpers' rooms show as threads under the message that brought them in, or in the strip.
   const rooms = boot.data?.rooms;
   const threads = useMemo(() => helperThreads(rooms ?? []), [rooms]);
@@ -501,9 +498,10 @@ export function RoomView({ roomId }: { roomId: string }) {
 
   // The node of mine that will answer what I send now, if any (lib/chat.ts `replyExpectedFrom`).
   const expectFor = useCallback(
-    (body: string, isPrivate: boolean, fileTarget = false) => (room && meId ? (replyExpectedFrom({ kind: room.kind, meId, members: room.members, body, private: isPrivate, fileTarget }) ?? undefined) : undefined),
+    (body: string, isPrivate: boolean, fileTarget = false) => (room && meId ? (replyExpectedFrom({ kind: room.kind, meId, members: room.members, body, private: isPrivate, fileTarget, mode: room.mode }) ?? undefined) : undefined),
     [room, meId],
   );
+  const retry = useMemo(() => retryAfterFailure(whole, meId), [whole, meId]);
   // The reply came in while the stream missed it (read again with the room): the wait ends.
   const waitAnswered = expecting ? answeredIn(expecting, whole) : false;
   useEffect(() => {
@@ -527,11 +525,11 @@ export function RoomView({ roomId }: { roomId: string }) {
       onJump: (messageId: string) => void jumpTo(messageId),
       // Sent while its node was working: it reads this next, until its next turn starts (lib/live.ts `busyAtSend`).
       readsNext: (message: Message) => (expecting?.busyAtSend && (message.clientId === expecting.clientId || message.id === expecting.messageId) ? (nodes.get(expecting.nodeId)?.name ?? null) : null),
-      // A failed turn: my message before it, sent again.
-      onRetryAfter: (failed: Message) => {
-        const mine = whole.filter((row) => row.authorKind === "human" && row.authorAccountId === boot.data!.me.id && row.kind === "text" && !row.sending && !row.failed && row.seq < failed.seq && row.body.trim()).at(-1);
-        if (mine) sendMessage({ body: mine.body, private: mine.private, clientId: crypto.randomUUID(), expect: expectFor(mine.body, mine.private) });
-      },
+      // The newest failed turn my own message started: that message again, as it was (files, reply, quotes), as a new message.
+      retryAfter: (failed: Message) => (retry?.errorId === failed.id ? () => {
+        const input = { ...resendInput(retry.message), clientId: crypto.randomUUID() };
+        sendMessage({ ...input, expect: expectFor(input.body, input.private, Boolean(input.fileTarget)) });
+      } : null),
       onRetry: (message: Message) => {
         const input = resendInput(message);
         sendMessage({ ...input, expect: expectFor(input.body, input.private, Boolean(input.fileTarget)) });
@@ -587,7 +585,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           }
         : {}),
     };
-  }, [boot.data, room, jumpTo, sendMessage, expectFor, expecting, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
+  }, [boot.data, room, jumpTo, sendMessage, expectFor, expecting, retry, client, roomId, inPlan, nodes, attached, threads, tab, requests.data, shareMessage, whole, sessionCards, runLinks, openWork, focus, asking, showAsk, askId, asks]);
 
   if (!boot.data || !ctx || !room) {
     return (
@@ -762,15 +760,11 @@ export function RoomView({ roomId }: { roomId: string }) {
               <MenuItem onClick={() => (setPanel("settings"), setMenu(false))}>
                 <Settings2 size={15} /> {room.kind === "dm" ? "Node settings" : room.kind === "crew" ? "Crew settings" : room.kind === "task" ? "About this helper" : "Room settings"}
               </MenuItem>
-              {working || myBusy ? (
-                <>
-                  <div className="my-1 border-t border-line" />
-                  {/* Everything here, runs and sessions too (spec §4.5); the composer's Stop is for the reply. */}
-                  <MenuItem tone="danger" onClick={() => (setMenu(false), void stopRoom())}>
-                    <Square size={14} /> Stop all work here
-                  </MenuItem>
-                </>
-              ) : null}
+              <div className="my-1 border-t border-line" />
+              {/* Always here, even when this page does not know of work running (spec §4.5). It and the composer's Stop both stop everything of mine here: replies, plans and their runs. */}
+              <MenuItem tone="danger" onClick={() => (setMenu(false), void stopRoom())}>
+                <Square size={14} /> Stop all work here
+              </MenuItem>
             </div>
           ) : null}
         </div>
@@ -939,16 +933,18 @@ export function RoomView({ roomId }: { roomId: string }) {
                 return (
                   <div key={row.nodeId} className="mt-5 flex flex-col items-start gap-1" data-live-row={row.waiting ? "waiting" : "thinking"} style={node ? nodeTint(node.avatar) : undefined}>
                     {row.steps ? <StepsRow steps={row.tools} count={row.steps} /> : null}
-                    {row.text && !row.waiting ? (
+                    {row.text ? (
                       <div className={`min-w-0 ${wideReply(row.text) ? "max-w-[94%] md:max-w-[86%]" : "max-w-[86%] md:max-w-[78%]"}`}>
                         {crowd ? <NameLine node={node} name={node?.name ?? "A node"} /> : null}
                         <div data-message-surface className="chat-bubble w-fit max-w-full rounded-[18px] bg-bubble px-3.5 py-2">
                           <RichText text={row.text} handles={ctx.handles} refs={row.refs ?? []} showIds={row.showIds === true} streaming kindLinks />
                         </div>
                       </div>
-                    ) : (
-                      <ActivityLine node={node} tools={row.tools} note={row.note} since={row.since} waiting={Boolean(row.waiting)} reconnecting={streamDown} name={crowd ? (node?.name ?? "A node") : null} onQuestion={question} />
-                    )}
+                    ) : null}
+                    {/* Waiting on my answer keeps what it wrote so far, with the amber line under it. */}
+                    {!row.text || row.waiting ? (
+                      <ActivityLine node={node} tools={row.tools} note={row.note} since={row.since} waiting={Boolean(row.waiting)} reconnecting={streamDown} name={crowd && !row.text ? (node?.name ?? "A node") : null} onQuestion={question} />
+                    ) : null}
                   </div>
                 );
               })
@@ -969,7 +965,7 @@ export function RoomView({ roomId }: { roomId: string }) {
             Sign in
           </button>
         </div>
-      ) : streamDown && !liveHere.length ? (
+      ) : streamDown ? (
         <div className="mx-auto flex w-full max-w-[840px] items-center gap-2 px-4 pb-1 text-xs text-muted md:px-8" role="status" data-stream-down>
           <Spinner size={12} />
           <span className="min-w-0 flex-1">Connection lost. Reconnecting…</span>

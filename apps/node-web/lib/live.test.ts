@@ -207,3 +207,20 @@ test("with no sign at all, the wait ends after its limit, even once the message 
     mock.timers.reset();
   }
 });
+
+test("a turn's steps stay when it posts, and start again from none with its next turn", () => {
+  live.reset();
+  live.status("dm", "n1", true);
+  live.tool("dm", "n1", { name: "read_file", state: "ok" });
+  live.tool("dm", "n1", { name: "bash", state: "ok" });
+  live.delta("dm", "n1", "Done.");
+  live.posted("dm", "n1");
+  live.flush();
+  const row = roomSnapshot("dm")[0]!;
+  assert.equal(row.text, "", "the posted words leave the live row");
+  assert.equal(row.steps, 2, "its steps stay for the rest of the turn");
+  live.status("dm", "n1", false);
+  live.status("dm", "n1", true);
+  live.flush();
+  assert.equal(roomSnapshot("dm")[0]!.steps ?? 0, 0, "a new turn starts from none");
+});

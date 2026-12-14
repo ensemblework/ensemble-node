@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUp, ArrowUpRight, Inbox, Plus, ShieldQuestion } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Inbox, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useActivity, useBootstrap } from "@/lib/hooks";
 import { useBusyNodes } from "@/lib/live";
@@ -137,7 +137,7 @@ export default function Home() {
         {waitingIn.length ? (
           <section aria-labelledby="waiting-title" className="mx-auto max-w-2xl rounded-[20px] bg-panel px-4 py-3 text-sm shadow-[inset_0_0_0_1px_rgb(var(--line))]">
             <p id="waiting-title" className="flex items-center gap-2 font-medium">
-              <ShieldQuestion className="shrink-0 text-warn" size={18} aria-hidden />
+              <span className="needs-you-dot" aria-hidden />
               {waiting === 1 ? "Something waits for you" : `${waiting} things wait for you`} in {waitingIn.length === 1 ? "a chat" : `${waitingIn.length} chats`}
             </p>
             <ul className="mt-2 flex flex-wrap gap-1.5">

@@ -88,7 +88,7 @@ function RoomRow({ room, boot, busy, active, waiting = 0, compact = false, onNav
 function NavLink({ href, icon: Icon, label, badge, active, compact, onNavigate }: { href: string; icon: typeof Inbox; label: string; badge?: number; active: boolean; compact?: boolean; onNavigate?: () => void }) {
   return (
     <Link href={href} onClick={onNavigate} aria-label={label} title={compact ? label : undefined} aria-current={active ? "page" : undefined} className={`relative flex min-h-8 items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] transition-colors duration-100 ${compact ? "justify-center" : ""} ${active ? "bg-raised font-medium text-ink" : "text-muted hover:bg-raised hover:text-ink"}`}>
-      <Icon size={15} className="shrink-0" aria-hidden />
+      <Icon size={16} className="shrink-0" aria-hidden />
       {!compact ? <span className="flex-1 truncate">{label}</span> : null}
       {badge ? <span className={compact ? "absolute right-1 top-1 size-2 rounded-full bg-accent" : "min-w-[18px] rounded-full bg-accent px-1.5 text-center text-[10.5px] font-semibold leading-[18px] text-accent-ink"}>{compact ? null : badge}</span> : null}
     </Link>
@@ -138,13 +138,13 @@ function SidebarWorkspace({ boot, compact, waiting, onNavigate }: { boot: Bootst
             opened.opener = null;
             handOffPlace();
           }} className="flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-muted transition-colors duration-100 hover:bg-raised hover:text-ink">
-            <SquareArrowOutUpRight size={15} className="shrink-0" aria-hidden />
+            <SquareArrowOutUpRight size={16} className="shrink-0" aria-hidden />
             <span className="flex-1 truncate">Open in a new window</span>
           </button>
         </> : null}
       </nav> : null}
       <button ref={trigger} type="button" aria-label={embedded ? sharedSurfaces ? "Node menu" : "Node settings menu" : "Workspace menu"} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)} className={`relative flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg transition-colors duration-100 hover:bg-raised/70 ${open ? "bg-raised/70" : ""} ${compact ? "justify-center" : "px-2"}`}>
-        {embedded ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised text-muted" aria-hidden>{sharedSurfaces ? <Ellipsis size={15} /> : <Settings size={15} />}</span> : <PersonAvatar name={boot.me.name || boot.me.email} size={28} />}
+        {embedded ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-raised text-muted" aria-hidden>{sharedSurfaces ? <Ellipsis size={16} /> : <Settings size={16} />}</span> : <PersonAvatar name={boot.me.name || boot.me.email} size={28} />}
         {!compact ? <><span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium">{embedded ? sharedSurfaces ? "More" : "Node settings" : boot.me.name || boot.me.email}</span><Ellipsis size={16} className="shrink-0 text-faint" aria-hidden /></> : null}
         {boot.invites?.length || waiting ? <span className="absolute left-7 top-1.5 size-2 rounded-full bg-accent ring-2 ring-sidebar" aria-hidden /> : null}
       </button>
@@ -164,7 +164,7 @@ function Sidebar({ boot, onNavigate, onSearch, waiting, compact = false, onColla
   const activeId = pathname.startsWith("/r/") ? (pathname.split("/")[2] ?? null) : null;
   const published = usePublishedWork(activeId);
   const focus = useWorkFocus(activeId);
-  const addNode = <Link href="/new" onClick={onNavigate} title="Add a node or crew" aria-label="Add a node or crew" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink active:scale-[.96] md:size-8"><Plus size={17} aria-hidden /></Link>;
+  const addNode = <Link href="/new" onClick={onNavigate} title="Add a node or crew" aria-label="Add a node or crew" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-raised hover:text-ink active:scale-[.96] md:size-8"><Plus size={16} aria-hidden /></Link>;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={`flex shrink-0 items-center gap-0.5 ${compact ? "flex-col gap-1 px-2 pb-2 pt-3" : "h-12 px-2.5 pt-1"}`}>

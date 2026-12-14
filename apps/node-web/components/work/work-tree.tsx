@@ -5,7 +5,7 @@
  * and the questions waiting. Shown under the open chat in the chat list and as the work panel's overview.
  * Selecting a row opens it in the work panel; the open one is highlighted in both places.
  */
-import { ChevronRight, CircleMinus, ListChecks, Lock, Sparkles, X } from "lucide-react";
+import { ChevronRight, CircleMinus, ListChecks, Lock, X } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { engineName } from "@/lib/work-log";
 import type { Bootstrap, NodePublic } from "@/lib/types";
@@ -31,7 +31,7 @@ export function WorkStateIcon({ state, label }: { state: WorkState; label?: stri
       {state === "working" ? <span className="-mx-0.5 -my-px flex"><StillMark /></span>
         : state === "needs-you" ? <span className="needs-you-dot" aria-hidden />
         : state === "done" ? <svg viewBox="0 0 16 16" className="size-3.5 text-ok" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
-        : state === "failed" ? <X size={13} strokeWidth={2.25} className="text-danger" aria-hidden />
+        : state === "failed" ? <X size={13} className="text-danger" aria-hidden />
         : state === "stopped" ? <CircleMinus size={12} className="text-faint" aria-hidden />
         : <span className="size-2.5 rounded-full border-[1.5px] border-faint/80" aria-hidden />}
     </span>
@@ -74,7 +74,7 @@ export function WorkTree({ published, boot, selected, variant, onPicked }: { pub
                 className="-ml-1 flex size-4 shrink-0 items-center justify-center rounded text-faint hover:text-ink" aria-hidden>
                 <ChevronRight size={12} className={`transition-transform duration-150 ${open ? "rotate-90" : ""}`} />
               </span>
-              {plan.kind === "work" ? <Sparkles size={13} className="shrink-0 text-faint" aria-hidden /> : <ListChecks size={13} className="shrink-0 text-faint" aria-hidden />}
+              {plan.kind === "work" ? <span className="-mx-1 flex shrink-0" aria-hidden><StillMark /></span> : <ListChecks size={13} className="shrink-0 text-faint" aria-hidden />}
               <span className="min-w-0 flex-1 truncate font-medium text-ink/90">{plan.title}</span>
               {plan.total > 1 ? <span className="shrink-0 text-[11px] tabular-nums text-faint">{plan.done}/{plan.total}</span> : null}
               <WorkStateIcon state={plan.state} label={plan.label} />

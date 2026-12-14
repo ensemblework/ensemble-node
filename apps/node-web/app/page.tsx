@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ArrowRight, Cpu, MessagesSquare, Network, Sparkles } from "lucide-react";
-import { Wordmark } from "@/components/brand";
+import { ArrowRight, MessagesSquare, Monitor, Network } from "lucide-react";
+import { Mark, Wordmark } from "@/components/brand";
 import { NodeAvatar } from "@/components/node-avatar";
 import { External } from "@/components/ui";
 import { useMe } from "@/lib/hooks";
@@ -21,11 +21,12 @@ const CAST: Array<{ avatar: Avatar; name: string; x: string; y: string; size: nu
   { avatar: { shape: "spark", color: "#B39DDB", eyes: "wide" }, name: "@researcher", x: "66%", y: "84%", size: 60, delay: "1.7s" },
 ];
 
+// Tile marks are muted icons at the empty-state size; the Ensemble account is Ensemble's own knot.
 const FEATURES = [
-  { icon: MessagesSquare, title: "Talk to your nodes", body: "Direct chats, crews of your own nodes, and rooms with other people, each bringing their own nodes. @mention anyone." },
-  { icon: Network, title: "They delegate", body: "Ask your manager. It plans in Ensemble, hands each piece to the right node, follows up and reports back." },
-  { icon: Cpu, title: "On your own computer", body: "Real work runs on your paired computer through the Ensemble CLI or desktop app: no cloud VM, your tools, your rules." },
-  { icon: Sparkles, title: "One Ensemble account", body: "Same sign-in, workspace, connected apps, computers and 20,000 monthly credits across Ensemble, the CLI and Node." },
+  { icon: <MessagesSquare size={20} />, title: "Talk to your nodes", body: "Direct chats, crews of your own nodes, and rooms with other people, each bringing their own nodes. @mention anyone." },
+  { icon: <Network size={20} />, title: "They delegate", body: "Ask your manager. It plans in Ensemble, hands each piece to the right node, follows up and reports back." },
+  { icon: <Monitor size={20} />, title: "On your own computer", body: "Real work runs on your paired computer through the Ensemble CLI or desktop app: no cloud VM, your tools, your rules." },
+  { icon: <Mark size={20} />, title: "One Ensemble account", body: "Same sign-in, workspace, connected apps, computers and 20,000 monthly credits across Ensemble, the CLI and Node." },
 ];
 
 export default function Landing() {
@@ -94,9 +95,9 @@ export default function Landing() {
       </section>
 
       <section className="relative z-10 mx-auto grid max-w-6xl gap-4 px-5 pb-20 sm:grid-cols-2 lg:grid-cols-4">
-        {FEATURES.map(({ icon: Icon, title, body }) => (
+        {FEATURES.map(({ icon, title, body }) => (
           <div key={title} className="card-frame p-5">
-            <Icon className="mb-3 text-accent" size={22} />
+            <span className="mb-3 flex text-muted" aria-hidden>{icon}</span>
             <h2 className="mb-1 font-semibold">{title}</h2>
             <p className="text-sm text-muted">{body}</p>
           </div>

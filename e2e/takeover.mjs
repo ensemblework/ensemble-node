@@ -156,7 +156,7 @@ try {
       if (path === "/api/approvals") return json({ approvals: [] });
       if (path === "/api/devices") return json({ devices: [] });
       if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25000000 } });
-      if (/^\/api\/node\/rooms\/dm-lead\/read$/.test(path)) return json({});
+      if (/^\/api\/node\/rooms\/dm-lead\/(read|watch)$/.test(path)) return json({});
       if (path === "/api/node/rooms/dm-lead/messages" && method === "GET") return json({ messages: state.messages });
       if (path === "/api/node/messages/c-login" && method === "GET") return json({ message: cardOf() });
       if (path === "/api/node/takeovers" && method === "POST") {

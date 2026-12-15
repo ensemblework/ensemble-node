@@ -61,18 +61,27 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 768, isMobile: width < 768, colorScheme: width === 375 ? "light" : "dark", reducedMotion: width === 1440 ? "no-preference" : "reduce" });
     await context.addInitScript(() => {
       window.__nodeEvents = [];
+      // A pressed face plays its expression on the canvas through a `node-react` event (components/node-expressions.ts).
+      window.__faceReactions = [];
+      window.addEventListener("node-react", event => {
+        const face = event.target;
+        window.__faceReactions.push({ expression: event.detail, shape: face.dataset?.nodeShape ?? null, zone: face.dataset?.workZone ?? null, face: face.matches?.("[data-node-avatar]") ?? false,
+          companion: /node-companion-(profile|header|message)/.exec(face.closest?.(".node-companion")?.className ?? "")?.[1] ?? null });
+      }, true);
       window.EventSource = class extends EventTarget {
         constructor() { super(); window.__nodeEvents.push(this); setTimeout(() => this.onopen?.(new Event("open")), 0); }
         close() { window.__nodeEvents = window.__nodeEvents.filter(item => item !== this); }
       };
     });
     const page = await context.newPage();
-    const errors = [], unexpected = [], writes = [];
+    const errors = [], unexpected = [], writes = [], watches = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.route("**/api/**", async route => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
-      if (!["GET", "OPTIONS"].includes(request.method()) && !path.endsWith("/read")) writes.push(path);
+      // Read markers, room presence (lib/use-room-presence.ts) and Node's place heartbeat (active-place-gate.tsx) are
+      // the app's own bookkeeping, not mutations a face or an appearance change could cause.
+      if (!["GET", "OPTIONS"].includes(request.method()) && !/\/(read|watch)$/.test(path) && !path.startsWith("/api/auth/places")) writes.push(path);
       const json = async data => route.fulfill({ json: data, headers: { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true" } });
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": WEB, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, POST, PATCH, DELETE", "access-control-allow-headers": "content-type, accept" } });
       // Node's open-places check (components/active-place-gate.tsx): this browser may open the app.
@@ -94,6 +103,7 @@ try {
       if (path.endsWith("/memory")) return json({ memories: [] });
       if (path === "/api/node/routines") return json({ routines: [] });
       if (/^\/api\/node\/rooms\/[^/]+\/requests$/.test(path)) return json({ requests: [] });
+      if (/^\/api\/node\/rooms\/[^/]+\/watch$/.test(path)) { watches.push(path); return json({}); }
       const node = /^\/api\/node\/nodes\/([^/]+)$/.exec(path);
       if (node && request.method() === "PATCH") {
         const saved = state.boot.nodes.find(row => row.id === node[1]);
@@ -135,6 +145,40 @@ try {
       assert.equal(await input.evaluate(el => getComputedStyle(el).outlineStyle), "none", "search has no inner focus outline");
       assert.notEqual(await field.evaluate(el => getComputedStyle(el).borderColor), await page.evaluate(() => `rgb(${getComputedStyle(document.documentElement).getPropertyValue("--line").trim().split(/\s+/).join(", ")})`), "the outer search boundary carries focus");
     };
+    // Node faces are painted on a <canvas> inside span[data-node-avatar] (components/node-avatar.tsx): what a
+    // face shows is its data-* state, and its canvas must be backed at the screen's density and actually painted.
+    const faceOf = face => face.evaluate(el => {
+      const canvas = el.querySelector(":scope > canvas");
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      let painted = 0, rgb = [0, 0, 0];
+      if (canvas?.width) {
+        const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+        let solid = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] > 0) painted++;
+          if (data[i + 3] > 200) { solid++; rgb = rgb.map((sum, part) => sum + data[i + part]); }
+        }
+        painted /= canvas.width * canvas.height;
+        rgb = rgb.map(sum => Math.round(sum / Math.max(1, solid)));
+      }
+      return { shape: el.dataset.nodeShape, eyes: el.dataset.nodeEyes, state: el.dataset.nodeState, zone: el.dataset.workZone ?? null, resting: el.dataset.resting === "true", size: el.offsetWidth,
+        sharp: Boolean(canvas) && canvas.width === Math.max(1, Math.round(el.offsetWidth * dpr)) && canvas.height === Math.max(1, Math.round(el.offsetHeight * dpr)), painted, rgb };
+    });
+    const assertFace = async (face, expected, what) => {
+      const seen = await faceOf(face);
+      assert.ok(seen.sharp, `${what}: the canvas is backed at the screen's density`);
+      assert.ok(seen.painted > .05, `${what}: the face is painted (${(seen.painted * 100).toFixed(1)}% of the canvas)`);
+      for (const [key, value] of Object.entries(expected)) assert.equal(seen[key], value, `${what}: ${key}`);
+      return seen;
+    };
+    // Whether a face's canvas paints something different within `ms`: moving faces repaint, still ones never do.
+    const repaints = (face, ms) => face.evaluate(async (el, ms) => {
+      const canvas = el.querySelector(":scope > canvas");
+      const first = canvas.toDataURL();
+      await new Promise(resolve => setTimeout(resolve, ms));
+      return canvas.toDataURL() !== first;
+    }, ms);
+    const reactions = () => page.evaluate(() => window.__faceReactions.splice(0));
 
     await page.goto(`${WEB}/r/dm`);
     await page.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
@@ -164,8 +208,13 @@ try {
     assert.equal(await page.getByRole("complementary", { name: "Activity", exact: true }).count(), 0, "no right activity sidebar");
     assert.deepEqual(await chats().locator("[data-conversation]").evaluateAll(els => els.map(el => el.dataset.conversation)), ["crew", "group", "dm", "writer-dm"]);
     assert.equal(await chats().locator('[data-conversation="dm"]').evaluate(el => getComputedStyle(el, "::before").content), "none", "selected chats have no accent stripe");
-    await chats().locator('[data-conversation="writer-dm"] svg[data-resting="true"]').waitFor();
-    assert.ok(await chats().locator(".node-eyes").evaluateAll(eyes => eyes.every(eye => getComputedStyle(eye).animationName === "none")), "idle lists do not blink in unison");
+    // A node not heard from in a while sleeps in the list; the open chat's node is awake (shell.tsx RoomRow, face 48).
+    const restingFace = chats().locator('[data-conversation="writer-dm"] [data-node-avatar][data-resting="true"]');
+    await restingFace.waitFor();
+    await assertFace(restingFace, { state: "sleeping", zone: "sidebar", shape: "orb", size: 48 }, "a resting node in the list");
+    await assertFace(chats().locator('[data-conversation="dm"] [data-node-avatar]'), { state: "idle", zone: "sidebar", resting: false, size: 48 }, "the open chat's node in the list");
+    // apps/node-web/DESIGN.md › Node faces: "idle lists stay still" (no list face repaints while nothing works).
+    assert.deepEqual([await repaints(restingFace, 300), await repaints(chats().locator('[data-conversation="dm"] [data-node-avatar]'), 300)], [false, false], "idle lists stay still");
     await chats().getByRole("button", { name: "Groups", exact: true }).click();
     assert.equal(await chats().locator("[data-conversation]").count(), 2);
     await chats().getByRole("button", { name: "All", exact: true }).click();
@@ -173,12 +222,18 @@ try {
     await page.keyboard.press("Control+k");
     await searchFocus(page.getByRole("dialog", { name: "Search", exact: true }).getByRole("textbox", { name: "Search every conversation", exact: true }));
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Search this conversation", exact: true }).click();
+    // On a phone (< 640px) the header keeps only what matters most: search lives in its More menu.
+    if (width < 640) {
+      await page.locator("header").getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Search this conversation", exact: true }).click();
+    } else await page.getByRole("button", { name: "Search this conversation", exact: true }).click();
     await searchFocus(page.getByRole("textbox", { name: "Search this conversation", exact: true }));
     await page.getByRole("button", { name: "Close search", exact: true }).click();
-    assert.ok(await page.locator("header svg[data-node-avatar] .node-eyes").count(), "original Node signature in the chat header");
+    await assertFace(page.locator("header [data-node-avatar]"), { shape: "orb", eyes: "dot", state: "idle" }, "the original Node face in the chat header");
     assert.equal(await page.locator("[data-node-avatar] [data-model-brand]").count(), 0, "provider marks do not replace Node identities");
-    assert.ok(await page.locator(".chat-timeline svg[data-node-avatar] .node-eyes").count(), "messages retain Node signatures too");
+    // Spec §4.1: in a DM the header names the node, so its bubbles carry no face and no name line (a crew's do: below).
+    assert.ok(await page.locator("#m-dm-2 [data-message-surface]").count(), "the DM shows the node's bubbles");
+    assert.equal(await page.locator('.chat-timeline [id^="m-"] :is([data-node-avatar], [data-node-glyph])').count(), 0, "a DM has no face beside its bubbles");
     const timeline = page.locator(".chat-timeline");
     await timeline.evaluate(el => { el.scrollTop = 0; });
     await page.waitForTimeout(80);
@@ -211,7 +266,25 @@ try {
     await openChats();
     await chats().locator('[data-conversation="crew"]').click();
     await page.getByRole("heading", { name: "Launch crew", exact: true }).waitFor();
-    await page.locator('.chat-timeline [data-model-brand="copilot"]').waitFor();
+    // A run is a one-line receipt in the chat; its card, with the coding agent's real mark, opens in the work panel.
+    await page.locator('.chat-timeline [data-work-receipt="crew-3"]').click();
+    const runCard = page.locator(".work-panel-card");
+    await runCard.locator('[data-model-brand="copilot"]').waitFor();
+    if (width >= 1024) await page.locator("[data-work-panel]").getByRole("button", { name: "Close the work panel", exact: true }).click();
+    else await page.keyboard.press("Escape");
+    await runCard.waitFor({ state: "detached" });
+    // Spec §4.1: in a crew the first bubble of a node's group carries a name line with a 16px face glyph; mine has none.
+    const crewGlyph = page.locator("#m-crew-2 canvas[data-node-glyph]");
+    assert.equal(await crewGlyph.count(), 1, "a crew message keeps its Node signature");
+    assert.deepEqual(await crewGlyph.evaluate(el => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const data = el.getContext("2d").getImageData(0, 0, el.width, el.height).data;
+      let painted = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) painted++;
+      return { size: [el.offsetWidth, el.offsetHeight], sharp: el.width === Math.round(16 * dpr), painted: painted / (el.width * el.height) > .15 };
+    }), { size: [16, 16], sharp: true, painted: true }, "the name line's face is a painted 16px glyph");
+    assert.equal(await page.locator("#m-crew-2 .node-ink").first().textContent(), "Scout");
+    assert.equal(await page.locator("#m-crew-1 [data-node-glyph]").count(), 0, "my own bubble has no face");
     assert.ok(await page.locator("header .room-avatar").count(), "a crew has a graph avatar");
     const crewDraft = page.getByRole("textbox", { name: "Message your crew", exact: true });
     const tagged = "@scout please ask @writer, not @unknown.\nKeep this draft exactly as typed.";
@@ -326,7 +399,10 @@ try {
     const headerTop = (await drawerHeader.boundingBox()).y;
     await drawerBody.evaluate(element => { element.scrollTop = 500; });
     assert.equal((await drawerHeader.boundingBox()).y, headerTop, "the settings header stays outside the scrolling content");
-    assert.ok((await drawerHeader.boundingBox()).height >= 60, "the header covers the top edge without a gap");
+    // The redesigned drawer header is a 53px bar (components/ui.tsx Drawer): it starts at the panel's top edge, spans
+    // the panel and the scrolling body starts exactly under it, so nothing scrolls into a gap above or below it.
+    const [panelBox, headerBox, bodyBox] = [await settings.locator("[data-drawer-panel]").boundingBox(), await drawerHeader.boundingBox(), await drawerBody.boundingBox()];
+    assert.ok(Math.abs(headerBox.y - panelBox.y) <= 1 && panelBox.width - headerBox.width <= 2 && Math.abs(bodyBox.y - (headerBox.y + headerBox.height)) <= 1 && headerBox.height >= 44, "the header covers the top edge without a gap");
     assert.ok(!await drawerHeader.evaluate(element => getComputedStyle(element).backgroundColor.includes("rgba")), "the header is opaque");
     if (width >= 768) {
       const handle = settings.getByRole("separator", { name: "Settings panel width", exact: true });
@@ -344,116 +420,159 @@ try {
         assert.equal(await handle.getAttribute("aria-valuenow"), String(expectedDrawerWidth), "the settings drawer resizes by dragging");
       }
     }
+    // The picker's live preview (AppearancePicker): shape and eyes are its data-* state, the colour is in its paint.
+    const preview = appearance.locator("[data-appearance-picker] > [aria-hidden] [data-node-avatar]");
+    const gold = await assertFace(preview, { shape: "orb", eyes: "dot" }, "the saved look in the preview");
+    assert.ok(gold.rgb[0] > gold.rgb[2] + 40, "the preview paints the saved gold");
     await appearance.getByRole("button", { name: "hex", exact: true }).click();
-    await appearance.getByRole("button", { name: "line eyes", exact: true }).click();
+    await appearance.getByRole("button", { name: "sleepy eyes", exact: true }).click();
     await appearance.getByRole("button", { name: "Lavender", exact: true }).click();
-    const preview = settings.locator("svg[data-node-avatar]").first();
-    assert.equal(await preview.locator(".node-eyes rect").count(), 2);
-    assert.equal(await preview.locator("stop").nth(1).getAttribute("stop-color"), "#B39DDB");
+    await page.waitForFunction(() => document.querySelector("[data-appearance-picker] > [aria-hidden] [data-node-avatar]")?.dataset.nodeEyes === "sleepy");
+    const lavender = await assertFace(preview, { shape: "hex", eyes: "sleepy" }, "the chosen look in the preview");
+    assert.ok(lavender.rgb[2] > lavender.rgb[0] && lavender.rgb[2] > lavender.rgb[1], "the preview paints the chosen lavender");
     await settings.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("Saved.", { exact: true }).waitFor();
-    assert.deepEqual(state.boot.nodes[0].avatar, { shape: "hex", eyes: "line", color: "#B39DDB" });
+    assert.deepEqual(state.boot.nodes[0].avatar, { shape: "hex", eyes: "sleepy", color: "#B39DDB" });
     await page.reload();
     await page.getByRole("button", { name: "Scout's settings", exact: true }).click();
     await settings.locator('[data-settings-row="profile"]').click();
     await appearance.waitFor();
     if (width >= 768) assert.equal(await settings.getByRole("separator", { name: "Settings panel width", exact: true }).getAttribute("aria-valuenow"), String(expectedDrawerWidth), "drawer width persists");
     assert.equal(await appearance.getByRole("button", { name: "hex", exact: true }).getAttribute("aria-pressed"), "true");
-    assert.equal(await appearance.getByRole("button", { name: "line eyes", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await appearance.getByRole("button", { name: "sleepy eyes", exact: true }).getAttribute("aria-pressed"), "true");
+    await reactions();
     await settings.getByRole("button", { name: "Back from Profile", exact: true }).click();
     if (width === 1440) {
       const hello = settings.getByRole("button", { name: "Say hello to Scout", exact: true });
+      await assertFace(hello.locator("[data-node-avatar]"), { shape: "hex", eyes: "sleepy", size: 72 }, "the open profile's face");
+      // Back to the list mounts the profile's face again: it greets once, then waits for a press.
+      await page.waitForFunction(() => window.__faceReactions.some(row => row.companion === "profile" && row.expression === "hello"), null, { timeout: 3000 });
+      await page.waitForFunction(() => !document.querySelector(".node-companion-profile")?.dataset.expression, null, { timeout: 2000 });
+      await reactions();
       await hello.click();
-      await page.waitForTimeout(80);
-      assert.notEqual(await hello.locator(".node-body").evaluate(el => getComputedStyle(el).transform), "none", "a click gets a small response");
-      const box = await hello.boundingBox();
-      await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2 + 4);
-      await page.waitForTimeout(400);
-      const gaze = await hello.locator(".node-gaze").evaluate(el => getComputedStyle(el).transform);
-      assert.ok(gaze !== "none" && gaze !== "matrix(1, 0, 0, 1, 0, 0)", "only the open profile follows the nearby pointer");
-      await page.mouse.move(10, 10);
+      assert.equal(await hello.getAttribute("data-expression"), "delight", "a click gets a small response");
+      assert.deepEqual(await reactions(), [{ expression: "delight", shape: "hex", zone: null, face: true, companion: "profile" }], "the click plays on the profile's own face");
+      await page.waitForFunction(() => !document.querySelector(".node-companion-profile")?.dataset.expression, null, { timeout: 2000 });
     }
     await settings.getByRole("button", { name: "Close", exact: true }).click();
     if (width === 1440) {
       await page.goto(`${WEB}/r/dm`);
       await page.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
-      const actor = page.locator("#m-dm-40 .node-companion-message");
+      // A DM's bubbles carry no face now (spec §4.1): the face a press reacts on is the working line's (§4.3, face 28).
+      const live = page.locator('.chat-timeline [data-live-row="thinking"]');
+      const actor = live.getByRole("button", { name: "Say hello to Scout", exact: true });
+      const workFace = actor.locator("[data-node-avatar]");
+      const listFace = chats().locator('[data-conversation="dm"] [data-node-avatar]');
+      const headerFace = page.locator("header [data-node-avatar]");
+      const busyFaces = () => page.locator("[data-node-avatar]").evaluateAll(faces => faces.filter(face => ["thinking", "working"].includes(face.dataset.nodeState)).map(face => `${face.closest("[data-conversation]")?.dataset.conversation ?? "chat"}:${face.dataset.workZone}:${face.dataset.nodeState}`).sort());
+      // The working cue (lib/working-motion.ts): every `step` ms, which working faces moved in that step and the next. A face
+      // that stops paints one still frame and nothing after, so a handoff never counts two at once; one per step is the rule.
+      const workCue = (ms, step = 200) => page.locator("[data-node-avatar]").evaluateAll(async (faces, [ms, step]) => {
+        const busy = faces.filter(face => ["thinking", "working"].includes(face.dataset.nodeState));
+        const names = busy.map(face => `${face.closest("[data-conversation]")?.dataset.conversation ?? "line"}:${face.dataset.workZone}`);
+        const shot = () => busy.map(face => face.querySelector(":scope > canvas").toDataURL());
+        const changed = [];
+        let last = shot();
+        for (let at = 0; at < ms; at += step) {
+          await new Promise(resolve => setTimeout(resolve, step));
+          const now = shot();
+          changed.push(now.map((url, index) => url !== last[index]));
+          last = now;
+        }
+        return changed.slice(0, -1).map((row, at) => names.filter((_, index) => row[index] && changed[at + 1][index]));
+      }, [ms, step]);
+      const oneAtATime = (cue, what) => assert.ok(cue.length > 3 && cue.every(moving => moving.length === 1), `${what}: only one working face moves at a time (${JSON.stringify(cue)})`);
       const noCosmeticWrites = writes.length;
-      let clicks = 0;
-      for (const shape of ["orb", "square", "spark", "hex", "leaf", "compass", "pebble", "bloom"]) {
+      for (const shape of ["orb", "square", "spark", "hex", "leaf", "compass", "pebble", "bloom", "gumdrop"]) {
         state.boot.nodes[0].avatar = { shape, color: "#B39DDB", eyes: "dot" };
         await emit("node.room", { roomId: "dm" });
         await page.waitForFunction(shape => document.querySelector("header [data-node-avatar]")?.dataset.nodeShape === shape, shape);
         await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
-        await page.waitForFunction(() => document.querySelectorAll('[data-node-avatar][data-motion-active="true"]').length === 1);
-        const workingAvatar = page.locator('[data-node-avatar][data-motion-active="true"]');
-        assert.ok(["sidebar", "chat"].includes(await workingAvatar.getAttribute("data-work-zone")), "only the sidebar or chat receives working motion");
-        assert.equal(await page.locator("header [data-node-avatar]").getAttribute("data-motion-active"), null, "the top bar stays still while working");
-        const form = workingAvatar.locator(".node-form");
-        const laptop = await workingAvatar.getAttribute("data-vignette") === "laptop";
-        const motionPart = laptop ? workingAvatar.locator(".node-worker") : form;
-        const start = await motionPart.evaluate(el => getComputedStyle(el).transform);
-        await page.waitForTimeout(220);
-        assert.notEqual(await motionPart.evaluate(el => getComputedStyle(el).transform), start, `${shape} has visible working movement`);
+        await workFace.waitFor();
+        await page.waitForFunction(() => document.querySelector('.chat-timeline [data-live-row] [data-node-avatar]')?.dataset.nodeState === "working");
+        // Scout works: its chat list rows think (its DM, and the crew and room it leads), the working line works.
+        assert.deepEqual(await busyFaces(), ["chat:chat:working", "crew:sidebar:thinking", "dm:sidebar:thinking", "group:sidebar:thinking"], "only the sidebar and the chat show the work");
+        await assertFace(headerFace, { shape, state: "idle" }, "the top bar stays still while working");
+        await assertFace(workFace, { shape, state: "working", zone: "chat", size: 28 }, `${shape} in the working line`);
+        await assertFace(listFace, { shape, state: "thinking", zone: "sidebar" }, `${shape} in the chat list`);
+        // apps/node-web/DESIGN.md › Node faces: only one working face moves at a time; the one the cue is on visibly moves.
+        await page.waitForTimeout(300);
+        oneAtATime(await workCue(1400), `${shape} has visible working movement`);
         if (shots) await page.screenshot({ path: `${shots}/working-${shape}.png` });
-        const outline = actor.locator(".node-silhouette");
-        while (clicks % 4) { await actor.click(); clicks++; }
-        const original = await outline.getAttribute("d");
-        await actor.click(); clicks++;
+        // A press plays on the canvas (the face's own node-react), never by moving or spinning the face itself.
+        const box = await workFace.boundingBox();
+        await reactions();
+        await actor.click();
+        assert.equal(await actor.getAttribute("data-expression"), "delight", `${shape} reacts when pressed`);
+        assert.deepEqual((await reactions()).filter(row => row.companion === "message"), [{ expression: "delight", shape, zone: "chat", face: true, companion: "message" }], `${shape} plays the press on its own face`);
         await page.waitForTimeout(220);
-        const pose = await actor.evaluate(element => {
-          const bodyElement = element.querySelector(".node-body");
-          const body = new DOMMatrix(getComputedStyle(bodyElement).transform);
-          const [x, y] = bodyElement.getAttribute("data-svg-origin").split(" ").map(Number);
-          const shape = new DOMMatrix(getComputedStyle(element.querySelector(".node-pose")).transform);
-          return { y: body.m42 - y + body.b * x + body.d * y, rotation: Math.atan2(shape.b, shape.a) * 180 / Math.PI };
-        });
-        assert.ok(Math.abs(pose.y) <= 4.5, `${shape} keeps its happy jump low`);
-        assert.ok(Math.abs(pose.rotation) <= 5, `${shape} reacts without spinning`);
-        assert.notEqual(await outline.getAttribute("d"), original, `${shape} morphs when pressed`);
-        assert.ok(Number(await actor.locator(".node-happy-eyes").evaluate(el => getComputedStyle(el).opacity)) > .5, "a press shows happy eyes");
+        assert.deepEqual(await workFace.boundingBox(), box, `${shape} keeps its place while it reacts`);
+        assert.deepEqual(await actor.evaluate(button => [getComputedStyle(button).transform, getComputedStyle(button.querySelector("[data-node-avatar]")).transform]), ["none", "none"], `${shape} reacts without spinning`);
         if (shots) await page.screenshot({ path: `${shots}/happy-${shape}.png` });
-        await page.waitForTimeout(1100);
-        assert.equal(await outline.getAttribute("d"), original, "the outline returns to its saved shape");
+        await page.waitForFunction(() => !document.querySelector('.chat-timeline [data-live-row] .node-companion')?.dataset.expression, null, { timeout: 1500 });
+        assert.equal(await workFace.getAttribute("data-node-shape"), shape, "the face returns to its saved shape");
         await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
+        await live.waitFor({ state: "detached" });
       }
-      assert.equal(writes.length, noCosmeticWrites, "working and click expressions never call a mutation");
+      // Each press plays the next expression in turn (CLICK_EXPRESSIONS), replacing the one before.
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
-      await page.waitForFunction(() => document.querySelectorAll('[data-node-avatar][data-motion-active="true"]').length === 1);
-      const firstCue = await page.locator('[data-node-avatar][data-motion-active="true"]').getAttribute("data-work-zone");
-      await page.waitForFunction(zone => {
-        const active = document.querySelectorAll('[data-node-avatar][data-motion-active="true"]');
-        return active.length === 1 && active[0].getAttribute("data-work-zone") !== zone;
-      }, firstCue, { timeout: 8500 });
-      const sidebar = page.getByRole("complementary", { name: "Chat sidebar", exact: true, includeHidden: true });
-      await sidebar.evaluate(element => { element.style.display = "none"; });
-      const laptopAvatar = page.locator('[data-node-avatar][data-vignette="laptop"]');
-      await laptopAvatar.waitFor();
+      await workFace.waitFor();
+      await reactions();
+      for (const expression of ["delight", "twinkle", "wink", "double-blink"]) {
+        await actor.click();
+        assert.equal(await actor.getAttribute("data-expression"), expression);
+      }
+      assert.deepEqual((await reactions()).filter(row => row.companion === "message").map(row => row.expression), ["delight", "twinkle", "wink", "double-blink"], "each press plays on the face");
+      assert.deepEqual(writes.slice(noCosmeticWrites), [], "working and click expressions never call a mutation");
+      // docs/05 › Working motion: with working faces in both places, the cue alternates between the chat list and the chat
+      // after 4.5–7.5 s. 9.6 s always holds a handoff, and every step still has exactly one moving face.
+      await page.waitForFunction(() => !document.querySelector('.chat-timeline [data-live-row] .node-companion')?.dataset.expression, null, { timeout: 1500 });
       await page.waitForTimeout(800);
-      const laptop = laptopAvatar.locator(".node-laptop");
-      assert.ok(Number(await laptop.evaluate(element => getComputedStyle(element).opacity)) > .9, "a working node unfolds its laptop");
-      const firstHand = await laptop.locator(".node-hand-left").evaluate(element => getComputedStyle(element).transform);
-      await page.waitForTimeout(90);
-      assert.notEqual(await laptop.locator(".node-hand-left").evaluate(element => getComputedStyle(element).transform), firstHand, "the hands type rather than spin");
-      if (shots) await page.screenshot({ path: `${shots}/node-laptop-working.png` });
-      await laptopAvatar.waitFor({ state: "detached", timeout: 5500 });
-      assert.equal(await page.locator('[data-work-zone="chat"]').last().getAttribute("data-vignette"), null, "the laptop vignette settles after five seconds");
-      await sidebar.evaluate(element => { element.style.removeProperty("display"); });
+      const cue = await workCue(9600);
+      oneAtATime(cue, "the cue over 9.6 s");
+      const places = cue.map(moving => moving[0].split(":")[1]);
+      assert.ok(places.includes("sidebar") && places.includes("chat"), `the working cue alternates between the chat list and the chat (${places.join(" ")})`);
+      // A working face off the cue is still, yet a press still plays on it, and it is still again once the press ends.
+      // 14 steps of 150 ms, the press at step 4; a list face moving through every step means the cue stayed in the list.
+      // A handoff can only touch the first or last step (the settle frame), so the checks leave both edges out.
+      let pressed = null;
+      for (let tries = 0; tries < 10 && !pressed?.cueInList; tries++) pressed = await page.evaluate(async () => {
+        const faces = [...document.querySelectorAll("[data-node-avatar]")].filter(face => ["thinking", "working"].includes(face.dataset.nodeState));
+        const line = document.querySelector('.chat-timeline [data-live-row] [data-node-avatar]');
+        const shot = () => faces.map(face => face.querySelector(":scope > canvas").toDataURL());
+        const steps = [];
+        let last = shot();
+        for (let at = 0; at < 14; at++) {
+          if (at === 4) line.closest("button").click();
+          await new Promise(resolve => setTimeout(resolve, 150));
+          const now = shot();
+          steps.push(now.map((url, index) => url !== last[index]));
+          last = now;
+        }
+        return { line: steps.map(step => step[faces.indexOf(line)]), cueInList: faces.some((face, index) => face !== line && steps.every(step => step[index])) };
+      });
+      assert.ok(pressed?.cueInList, "the cue stayed in the chat list for a whole press");
+      assert.deepEqual([pressed.line.slice(1, 4), pressed.line.slice(5, 7), pressed.line.slice(11, 13)], [[false, false, false], [true, true], [false, false]], `a still working face plays a press, then is still again (${pressed.line.map(Number).join("")})`);
+      // The working line has no second moving mark (spec §4.3); the list's "Working…" keeps Ensemble's still knot.
+      assert.equal(await page.locator(".agent-activity-mark [data-live]").count(), 0, "no activity mark moves beside the working face");
+      assert.equal(await chats().locator('[data-conversation="dm"] .agent-activity-mark svg[data-rest]').count(), 1, "the list row keeps its still mark");
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.waitForTimeout(100);
-      assert.equal(await page.locator('[data-node-avatar][data-vignette="laptop"]').count(), 0, "system reduced motion cancels the vignette");
-      assert.equal(await page.locator('[data-node-avatar][data-motion-active="true"]').count(), 0);
-      assert.equal(await page.locator(".agent-activity-mark [data-live]").evaluateAll(layers => layers.filter(layer => getComputedStyle(layer).visibility !== "hidden").length), 0, "activity marks keep their still mark");
+      assert.deepEqual([await repaints(listFace, 300), await repaints(workFace, 300), await repaints(headerFace, 300)], [false, false, false], "system reduced motion stills every face");
+      await reactions();
+      await actor.click();
+      assert.equal(await actor.getAttribute("data-expression"), null, "a press plays nothing under reduced motion");
+      assert.deepEqual(await reactions(), [], "no expression reaches the face under reduced motion");
       await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.waitForFunction(() => document.querySelector('.chat-timeline [data-live-row] [data-node-avatar]')?.dataset.nodeState === "working");
+      await page.waitForTimeout(300);
+      oneAtATime(await workCue(1400), "a working face moves again once motion is allowed");
       await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
-      await actor.click(); clicks++;
-      assert.equal(await actor.getAttribute("data-expression"), "twinkle");
-      await actor.click(); clicks++;
-      assert.equal(await actor.getAttribute("data-expression"), "wink");
-      await actor.click(); clicks++;
-      assert.equal(await actor.getAttribute("data-expression"), "double-blink");
+      await live.waitFor({ state: "detached" });
       await page.waitForTimeout(1200);
       await page.getByRole("button", { name: "Scout", exact: true }).click();
+      // Thinking is one of the nine settings rows (fcfc528); its section holds the choice.
+      await settings.locator('[data-settings-row="thinking"]').click();
       const thinking = settings.getByRole("radiogroup", { name: "Thinking", exact: true });
       await thinking.getByRole("radio", { name: "Medium", exact: true }).click();
       const note = page.locator(".node-toast").filter({ hasText: "Thinking saved." });
@@ -516,19 +635,31 @@ try {
       await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
     }
     await fits();
-    assert.equal(writes.length, beforeAppearance, "appearance does not write to the API");
+    assert.deepEqual(writes.slice(beforeAppearance), [], "appearance does not write to the API");
     await page.goto(`${WEB}/r/dm`);
     await page.getByRole("textbox", { name: "Message Scout", exact: true }).waitFor();
     assert.ok((await page.locator(".chat-wallpaper").evaluate(el => getComputedStyle(el, "::before").maskImage)).includes("constellation.svg"), "the chosen doodle paints the conversation");
-    assert.equal(await page.locator("header .node-work").evaluate(el => getComputedStyle(el).animationName), "none", "quiet mode keeps expressions still");
+    // Quiet mode (Motion off): faces are painted once and stay still; they greet nobody and do not react to typing.
+    const quietHeader = page.locator("header [data-node-avatar]");
+    await assertFace(quietHeader, { state: "idle" }, "the header's face in quiet mode");
+    assert.equal(await repaints(quietHeader, 300), false, "quiet mode keeps expressions still");
+    assert.equal(await page.locator("header .node-companion").getAttribute("data-expression"), null, "quiet mode plays no greeting");
     await page.getByRole("textbox", { name: "Message Scout", exact: true }).fill("A quiet draft");
     assert.equal(await page.getByRole("textbox", { name: "Message Scout", exact: true }).evaluate(el => getComputedStyle(el).outlineStyle), "none", "the composer owns the focus outline, not an inner square");
-    assert.equal(await page.locator(".chat-composer").evaluate(el => getComputedStyle(el).outlineStyle), "solid", "keyboard focus stays clearly visible on the rounded composer");
-    assert.equal(await page.locator("header .node-attention").evaluate(el => getComputedStyle(el).transform), "none", "quiet mode also disables typing reactions");
+    // Since the redesign (e4eacb6) the rounded composer shows focus as its own 1px outer ring (box-shadow), not an outline.
+    const composerShadow = () => page.locator(".chat-composer").evaluate(async el => { await new Promise(resolve => setTimeout(resolve, 220)); return getComputedStyle(el).boxShadow; });
+    const focusedRing = await composerShadow();
+    assert.equal(await repaints(quietHeader, 300), false, "quiet mode also disables typing reactions");
+    await page.getByRole("textbox", { name: "Message Scout", exact: true }).evaluate(el => el.blur());
+    const restingRing = await composerShadow();
+    assert.ok(focusedRing !== restingRing && /0px 0px 0px 1px/.test(focusedRing) && !/inset/.test(focusedRing), `keyboard focus stays clearly visible on the rounded composer (${focusedRing} / ${restingRing})`);
     await emit("node.status", { roomId: "dm", nodeId: "scout", state: "thinking" });
-    await page.waitForTimeout(100);
-    assert.equal(await page.locator("header .node-form").evaluate(el => getComputedStyle(el).animationName), "none", "quiet mode does not animate working nodes");
+    const quietWork = page.locator('.chat-timeline [data-live-row="thinking"] [data-node-avatar]');
+    await quietWork.waitFor();
+    await assertFace(quietWork, { zone: "chat", size: 28 }, "the working line's face in quiet mode");
+    assert.deepEqual([await repaints(quietWork, 300), await repaints(quietHeader, 300)], [false, false], "quiet mode does not animate working nodes");
     await emit("node.status", { roomId: "dm", nodeId: "scout", state: "idle" });
+    await quietWork.waitFor({ state: "detached" });
     if (shots) await page.screenshot({ path: `${shots}/quiet-chat-${width}.png` });
     await fits();
     await page.goto(`${WEB}/connections`);
@@ -548,6 +679,7 @@ try {
     }
     assert.deepEqual(errors, [], "no client errors");
     assert.deepEqual(unexpected, [], "only the intended API reads/writes");
+    assert.ok(watches.includes("/api/node/rooms/dm/watch"), "the open chat reports its presence");
     console.log(`Node chat UX: ${width}px passed`);
     await context.close();
   }

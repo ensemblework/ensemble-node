@@ -16,7 +16,10 @@ const MIN = 360;
 const MAX = 760;
 const DEFAULT = 440;
 
-export function useWide(query = "(min-width: 1024px)") {
+/** From this width the work panel sits beside the chat; below it, it is a sheet over the chat. */
+export const WORK_PANEL_WIDE = "(min-width: 1024px)";
+
+export function useWide(query = WORK_PANEL_WIDE) {
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const media = matchMedia(query);

@@ -25,7 +25,9 @@ const at = (minutes) => new Date(NOW + minutes * 60_000).toISOString();
 
 function fixture() {
   const avatar = (color, shape) => ({ shape, color, eyes: "dot" });
-  const base = { ownerId: "me", status: "active", charter: "", autonomy: {}, runProfileId: null, templateId: null, createdAt: at(-600), provider: "ensemble", model: "gpt-5-mini" };
+  // Ask permissions: the agent's own calls wait for the owner here; none is answered quietly by a node's permission
+  // mode (Review only, the default, would allow them on its own: lib/agent-permission.ts).
+  const base = { ownerId: "me", status: "active", charter: "", autonomy: { permissionMode: "ask" }, runProfileId: null, templateId: null, createdAt: at(-600), provider: "ensemble", model: "gpt-5-mini" };
   const a3 = { ...base, id: "a3", slug: "assistant-3", name: "Assistant 3", role: "assistant", avatar: avatar("#D7B56F", "compass") };
   const lead = { ...base, id: "lead", slug: "lead", name: "Lead", role: "manager", avatar: avatar("#7FB3D5", "square") };
   const tester = { ...base, id: "tester", slug: "tester", name: "Tester", role: "tester", avatar: avatar("#E07A5F", "hex") };
@@ -141,7 +143,8 @@ try {
       if (path === "/api/node/routines") return json({ routines: [] });
       if (path === "/api/node/evidence" && method === "GET") return json({ evidence: [] });
       if (path === "/api/settings" && method === "GET") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false } }, connectors: [] });
-      if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+      // Read marks, and this page's presence in the room (lib/use-room-presence.ts).
+      if (/^\/api\/node\/rooms\/[^/]+\/(read|watch)$/.test(path)) return json({});
       const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
       if (messages && method === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
       const trace = /^\/api\/node\/turns\/([^/]+)\/trace$/.exec(path);
@@ -149,6 +152,9 @@ try {
         state.calls.push({ trace: trace[1] });
         return trace[1] === "t1" ? json(state.trace) : json({ error: "That turn is not available." }, 404);
       }
+      // A plan card with its steps' run cards, for the work panel (lib/api.ts planById).
+      const planOne = /^\/api\/node\/plans\/([^/]+)$/.exec(path);
+      if (planOne && method === "GET") return card(planOne[1]) ? json({ message: card(planOne[1]), runs: [] }) : json({ error: "That plan is not available." }, 404);
       const one = /^\/api\/node\/messages\/([^/]+)$/.exec(path);
       if (one && method === "GET") return card(one[1]) ? json({ message: card(one[1]) }) : json({ error: "That message is not available." }, 404);
       const decide = /^\/api\/decisions\/([^/]+)\/decide$/.exec(path);
@@ -230,8 +236,36 @@ try {
       }
       assert.fail(`${label} at ${width}px`);
     };
-    /** A message's action: the bar shows on hover, focus or a long press; focus works at every size. */
-    const action = (message, name) => message.getByRole("toolbar", { name: "Message actions" }).getByRole("button", { name, exact: true });
+    /** A message's action: the bar shows on hover or focus on a computer, after a long press on a phone (spec §4.6). */
+    const bar = (message) => message.getByRole("toolbar", { name: "Message actions" });
+    const action = (message, name) => bar(message).getByRole("button", { name, exact: true });
+    const touch = phone ? await context.newCDPSession(page) : null;
+    /** Presses an action the way its owner would: keyboard focus and a click on a computer, a tap on a phone. */
+    const press = async (button) => {
+      if (phone) return button.tap();
+      await button.focus();
+      await button.click();
+    };
+    /**
+     * Opens a message's ⋯. On a phone the bar is hidden until a 450 ms long press on the message (real touch events,
+     * nothing hovered or focused), then ⋯ is a tap.
+     */
+    const openMore = async (message) => {
+      if (phone) {
+        const surface = message.locator("[data-message-surface]").first();
+        await surface.scrollIntoViewIfNeeded();
+        const hidden = await bar(message).evaluate((element) => getComputedStyle(element).pointerEvents);
+        assert.equal(hidden, "none", `on a phone the bar waits for a long press at ${width}px`);
+        const box = await surface.boundingBox();
+        const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height - 8) };
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+        await page.waitForTimeout(600);
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await page.waitForFunction((element) => getComputedStyle(element).pointerEvents === "auto" && getComputedStyle(element).opacity === "1", await bar(message).elementHandle());
+      }
+      await press(action(message, "More actions"));
+      await action(message, "Fewer actions").waitFor();
+    };
 
     try {
       // A turn's trace opens from its reply, for the node's owner, in a drawer that fits a phone.
@@ -241,16 +275,16 @@ try {
       await reply.getByText("Fixed the build: the site builds again.").waitFor();
       // A person's message has no trace, also behind its ⋯.
       const person = timeline.locator('[id="m-u1"]');
-      await action(person, "More actions").focus();
-      await action(person, "More actions").click();
+      await openMore(person);
       assert.equal(await person.getByRole("button", { name: "Show steps", exact: true }).count(), 0, "a person's message has no trace");
-      await page.keyboard.press("Escape");
+      if (phone) await press(action(person, "Fewer actions"));
+      else await page.keyboard.press("Escape");
+      await action(person, "Fewer actions").waitFor({ state: "detached" });
+      // Closed, focus goes back to its ⋯ (spec §4.6); only then is the next message's bar ours to focus.
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "More actions" && Boolean(document.activeElement.closest('[id="m-u1"]')));
       // Show steps is behind ⋯ (More actions) on the message's toolbar.
-      await action(reply, "More actions").focus();
-      await action(reply, "More actions").click();
-      const traceButton = action(reply, "Show steps");
-      await traceButton.focus();
-      await traceButton.click();
+      await openMore(reply);
+      await press(action(reply, "Show steps"));
       const drawer = page.getByRole("dialog", { name: "Trace" });
       const summary = drawer.locator("[data-trace-summary]");
       await summary.waitFor();
@@ -317,9 +351,25 @@ try {
 
       // A plan re-planning, a partial step with what is left, and the stuck step's one decision.
       await page.goto(`${WEB}/r/crew`);
-      const plan = timeline.locator('[id="m-plan1"]');
+      // The plan is one line in the chat, its receipt; the whole card opens in the work panel (a sheet on a phone).
+      const receipt = timeline.locator('[data-work-receipt="plan1"]');
+      await receipt.waitFor();
+      assert.equal(await timeline.locator('[id="m-plan1"]').getByText("Partly done").count(), 0, "the chat keeps one line for the plan");
+      const plan = page.locator(".work-panel-card");
+      const openPlan = async () => {
+        await receipt.scrollIntoViewIfNeeded();
+        await receipt.click();
+        await plan.waitFor();
+      };
+      const closePlan = async () => {
+        if (width >= 1024) await page.locator("aside[data-work-panel]").getByRole("button", { name: "Close the work panel" }).click();
+        else await page.keyboard.press("Escape");
+        await plan.waitFor({ state: "detached" });
+      };
+      await openPlan();
       await plan.getByText("Re-planning").first().waitFor();
       assert.ok(await plan.getByText("Partly done").first().isVisible(), "a partial step says so");
+      await closePlan();
       const decision = timeline.locator('[id="m-c-plan"]');
       await decision.getByText("@lead's plan needs your decision").waitFor();
       assert.deepEqual(await decision.getByRole("group", { name: "Your decision" }).getByRole("button", { name: /Try again|Finish without it/ }).allInnerTexts(), ["Try again", "Finish without it"]);
@@ -331,8 +381,10 @@ try {
       await decision.getByRole("button", { name: "Finish without it" }).click();
       await decision.getByRole("button", { name: "Chose “Finish without it” for @tester's step" }).waitFor();
       assert.deepEqual(state.calls.find((row) => row.settle), { settle: "c-plan", body: { decision: "discard" } }, "one press settles it");
-      await plan.scrollIntoViewIfNeeded();
+      await openPlan();
+      await plan.getByText("Re-planning").first().waitFor();
       await shot("plan-replanning", plan);
+      await closePlan();
 
       // A crew answers coordinated or with independent views: one row, its words in the ⓘ.
       await page.getByRole("button", { name: "Site crew settings", exact: true }).click();
@@ -378,7 +430,9 @@ try {
       release();
       await page.getByText("That memory changed while you were saving; it was not replaced.").waitFor();
       state.hold = null;
+      // Opened again, the settings start at their list: Memory is one row of it.
       await page.goto(`${WEB}/n/a3`);
+      await settings.locator('[data-settings-row="memory"]').click();
       await list.getByText("Run coding work with GitHub Copilot and Codex.").waitFor();
       assert.equal(await list.getByText("Run coding work with GitHub Copilot.", { exact: true }).count(), 0, "the replaced revision is gone");
       await row("British spelling").getByRole("button", { name: "Edit", exact: true }).click();

@@ -269,6 +269,8 @@ try {
       }
       const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
       if (read) return json({});
+      // Room presence (lib/room-presence.ts): this page has the room open; the client reads nothing back.
+      if (/^\/api\/node\/rooms\/[^/]+\/watch$/.test(path) && request.method() === "POST") return json({});
       const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
       if (messages && request.method() === "GET") {
         const author = new URL(request.url()).searchParams.get("author");
@@ -295,22 +297,58 @@ try {
       assert.deepEqual(wide, [], `${width}px fits`);
     };
 
-    // The crew: a v3 plan card, a contract 1 card, a work card, session cards and media.
+    // The crew: a v3 plan card, a contract 1 card, a work card, session cards and media. A plan or an agent run
+    // leaves one line in the chat (its receipt); the receipt opens the card in the work panel (beside the chat from
+    // 1024 px, a drawer below that), as e2e/captures.mjs does.
     await page.goto(`${WEB}/r/crew`);
     const timeline = page.locator(".chat-timeline");
-    const plan = timeline.locator("#m-plan3");
+    const work = page.locator(".work-panel-card");
+    const closeWork = async () => {
+      if (width >= 1024) await page.locator("aside[data-work-panel]").getByRole("button", { name: "Close the work panel" }).click();
+      else await page.keyboard.press("Escape");
+      await work.waitFor({ state: "detached" });
+    };
+    const openWork = async (id) => {
+      if (await work.count()) await closeWork();
+      const receipt = timeline.locator(`[data-work-receipt="${id}"]`);
+      await receipt.scrollIntoViewIfNeeded();
+      await receipt.click();
+      await work.waitFor();
+    };
+    // A card's picture for a person to look over. One taller than the window is shot as the window around it:
+    // capturing past the window resizes the page for a moment, which folds what is open in the work panel.
+    const shot = async (locator, name) => {
+      if (!shots) return;
+      // Let a drawer that just opened finish fading in (at most a second).
+      await page.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter((item) => item.effect?.getTiming().iterations !== Infinity).map((item) => item.finished.catch(() => {}))), new Promise((done) => setTimeout(done, 1000))]));
+      const box = await locator.boundingBox();
+      if (box && box.height <= (page.viewportSize()?.height ?? 0)) return locator.screenshot({ path: `${shots}/${name}-${width}.png` });
+      await locator.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${shots}/${name}-${width}.png` });
+    };
+    const planRow = timeline.locator("#m-plan3");
+    const planReceipt = planRow.locator('[data-work-receipt="plan3"]');
+    await planReceipt.waitFor();
+    assert.match((await planReceipt.getAttribute("aria-label")) ?? "", /^Open the plan: Ship the table fix and Needs me expiry, each verified\. .+, 2 of 6 done$/, "the receipt names the plan and how far it got");
+    assert.ok(await planRow.getByText("Here is the plan: two features, each tested before the next.").isVisible(), "the lead's words stay in the chat");
+    assert.equal(await planRow.getByText("1 of 3 accepted · 1 in progress · 1 deferred").count(), 0, "the chat keeps one line for a plan, not its card");
+    await openWork("plan3");
+    const plan = work;
+    if (width >= 1024) assert.ok(await page.getByRole("complementary", { name: "Work: Plan" }).isVisible(), "the plan opens beside the chat");
+    else assert.ok(await page.getByRole("dialog", { name: "Plan" }).isVisible(), "the plan opens in a drawer");
     await plan.getByText("Ship the table fix and Needs me expiry, each verified").waitFor();
     assert.ok(await plan.getByText("1 of 3 accepted · 1 in progress · 1 deferred").isVisible(), "the ledger's line");
     assert.ok(await plan.getByText("Deferred: Update the docs").isVisible());
     assert.ok(await plan.getByText("held by @builder (step 5)").isVisible(), "a held step names what holds it");
 
-    // The brief from §4.11 reads once, by kind, clamped to one line.
+    // The brief from §4.11 reads once, by kind, clamped (two lines on the step list since the card's new look).
     const s3 = plan.getByRole("button", { name: /implement ONLY Expire Needs Me/ });
-    const brief = s3.locator("span.line-clamp-1");
+    const brief = s3.locator("span.line-clamp-2");
     const briefText = (await brief.textContent()) ?? "";
     assert.ok(briefText.includes("Expire Needs Me requests when their task ends (task), read its page. Ensure terminal tasks cannot leave actionable stale requests;"), briefText);
     assert.equal(briefText.match(/actionable stale/g)?.length, 1, "no repeated phrase");
-    assert.ok(await brief.evaluate((el) => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * 1.5), "the folded brief is one line");
+    assert.ok(await brief.evaluate((el) => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * 2.5), "the folded brief is at most two lines");
+    assert.ok(await brief.evaluate((el) => el.scrollHeight > el.clientHeight + 1), "the folded brief is cut, not shown whole");
     await s3.click();
     const opened = plan.locator('[id^="step-plan3-s3"]');
     assert.equal(((await opened.textContent()) ?? "").match(/actionable stale/g)?.length, 1, "the open step shows the brief once");
@@ -318,7 +356,7 @@ try {
     assert.ok(await opened.getByText("Runs with Claude Code · opus · high thinking · long context").isVisible());
 
     // Attempts: a failed check, then a retest that passed; a repair with its commit.
-    await plan.getByRole("button", { name: /@tester.*Verify/ }).first().click();
+    await plan.getByRole("button", { name: /Tester.*Verify/ }).first().click();
     const s2 = plan.locator('[id^="step-plan3-s2"]');
     await s2.getByText("Attempt 2 · retest").waitFor();
     assert.ok(await s2.getByText("Expected 1 cell, got 2.").isVisible());
@@ -347,30 +385,36 @@ try {
     await page.keyboard.press("Home");
     await page.getByRole("dialog", { name: /1 of 2/ }).waitFor();
     // Focus on the caption's requirement link, then to a piece without one: focus stays in the lightbox.
-    const forLink = page.getByRole("dialog").getByRole("link", { name: "For: Tables keep pipes in record titles" });
+    // (Below 1024 px the work panel is a dialog too, so the lightbox is found by its own name.)
+    const lightboxNow = page.getByRole("dialog", { name: /^Screenshot \d of 2:/ });
+    const forLink = lightboxNow.getByRole("link", { name: "For: Tables keep pipes in record titles" });
     for (let tab = 0; tab < 6 && !(await forLink.evaluate((el) => el === document.activeElement)); tab += 1) await page.keyboard.press("Tab");
     assert.equal(await forLink.evaluate((el) => el === document.activeElement), true, "the caption's link takes focus");
     await page.keyboard.press("ArrowRight");
     await page.getByRole("dialog", { name: /2 of 2/ }).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Close", "focus moves to Close, not behind the lightbox");
     await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), true, "Tab stays in the lightbox");
+    assert.match(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]')?.getAttribute("aria-label") ?? "outside"), /^Screenshot \d of 2:/, "Tab stays in the lightbox");
     await page.keyboard.press("Home");
     if (shots) await page.screenshot({ path: `${shots}/lightbox-${width}.png` });
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await lightboxNow.waitFor({ state: "detached" });
+    assert.ok(await work.isVisible(), "Escape closes the lightbox, not the work panel under it");
     assert.equal(await thumbnail.evaluate((el) => el === document.activeElement), true, "focus returns to the thumbnail");
     assert.equal(await page.evaluate(() => window.__svgRan === true), false, "the SVG never ran");
 
-    // The contract 1 card and the work card.
-    assert.ok(await timeline.locator("#m-plan1").getByText("Done", { exact: true }).first().isVisible(), "a plan from before outcomes still reads Done");
-    assert.equal(await timeline.locator("#m-plan1").getByText("Requirements").count(), 0);
-    const workCard = timeline.locator("#m-work1");
+    // The contract 1 card and the work card, each from its receipt.
+    await openWork("plan1");
+    assert.ok(await work.getByText("Done", { exact: true }).first().isVisible(), "a plan from before outcomes still reads Done");
+    assert.equal(await work.getByText("Requirements").count(), 0);
+    await openWork("work1");
+    const workCard = work;
     assert.ok(await workCard.getByText("Compare three hosting providers", { exact: true }).isVisible());
     assert.ok(await workCard.getByText("Reading the pricing pages").isVisible());
 
     // The session card: settings, the queue, steer and stop.
-    const card = timeline.locator("#m-run-live");
+    await openWork("run-live");
+    const card = work;
     await card.getByRole("button", { name: /Settings/ }).click();
     assert.ok(await card.getByText("not as asked").isVisible());
     assert.equal(await card.locator(width < 640 ? "dl" : "table").getByText("not reported").count(), 3, "observed settings the engine did not report");
@@ -381,14 +425,17 @@ try {
     if (width >= 640) await sessionPanel.getByText("3 queued").waitFor();
     assert.equal(await sessionLine.getAttribute("aria-expanded"), "false", "the session panel starts folded");
     assert.equal(await sessionPanel.getByRole("button", { name: "Steer…" }).count(), 0, "its controls wait until it is opened");
-    if (shots) await card.screenshot({ path: `${shots}/session-folded-${width}.png` });
+    await shot(card, "session-folded");
     await sessionLine.click();
     assert.equal(await sessionPanel.getByRole("button", { name: /Hide$/ }).getAttribute("aria-expanded"), "true");
     await sessionPanel.getByRole("list", { name: "Queued messages" }).locator("li").nth(2).waitFor();
     await sessionPanel.getByRole("button", { name: "What it was told" }).click();
     const told = sessionPanel.getByRole("region", { name: "What the agent was told" });
     await told.getByText("Make the redirect return to the page you came from, query string and all.").waitFor();
-    assert.equal(await told.getByText("Your part", { exact: true }).evaluate((el) => getComputedStyle(el).textTransform), "uppercase", "its parts read as small labels");
+    // Its parts read as small labels (no uppercase kickers since the cards' new look): smaller than the words under them.
+    const labelSize = await told.getByText("Your part", { exact: true }).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const textSize = await told.getByText("Make the redirect return to the page you came from, query string and all.").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(labelSize < textSize, `its parts read as small labels (${labelSize}px under ${textSize}px words)`);
     assert.equal(await sessionPanel.getByText("Fix the login redirect so it returns to the page you came from.").count(), 0, "the packet on the card comes before the session's own prompt");
     assert.equal(await card.getByRole("button", { name: "What the agent was told" }).count(), 0, "said once on a session card");
     const queueList = sessionPanel.getByRole("list", { name: "Queued messages" });
@@ -415,9 +462,7 @@ try {
     await sessionPanel.getByRole("button", { name: "Stop, keep the queue (2)" }).click();
     await sessionPanel.getByText("Stopping. Queued messages stay.").waitFor();
     assert.deepEqual(state.calls.at(-1), { control: { action: "stop", queued: "keep" } });
-    const queuedCard = timeline.locator("#m-run-q1");
-    await queuedCard.getByText(/Number 2 of 2 in the session's queue/).waitFor();
-    if (shots) await card.screenshot({ path: `${shots}/session-${width}.png` });
+    await shot(card, "session");
 
     // Who manages the session, and handing it to another of my lasting nodes.
     assert.ok(await sessionPanel.getByText("Managed by").isVisible());
@@ -426,15 +471,19 @@ try {
     const picker = sessionPanel.getByRole("group", { name: "Hand this session to" });
     assert.deepEqual(await picker.getByRole("radio").evaluateAll((radios) => radios.map((radio) => radio.closest("label")?.textContent?.trim())), ["Lead @lead · manager", "Tester @tester · tester"], "my other lasting nodes, not the one that has it");
     await picker.getByRole("radio", { name: /Tester/ }).check();
-    if (shots) await card.screenshot({ path: `${shots}/hand-over-${width}.png` });
+    await shot(card, "hand-over");
     await picker.getByRole("button", { name: "Hand it over" }).click();
     await page.getByText("@tester manages this session now.").first().waitFor();
     assert.deepEqual(state.calls.at(-1), { handOver: "sess1", nodeId: "tester" });
     await sessionPanel.getByText("@tester", { exact: true }).waitFor();
     assert.equal(await sessionPanel.getByRole("group", { name: "Hand this session to" }).count(), 0, "the picker closes");
+    // The queued run's own card (its receipt in the chat) says where it is in the session's queue.
+    await openWork("run-q1");
+    await work.getByText(/Number 2 of 2 in the session's queue/).waitFor();
 
     // An ended run of a session no node manages: given to a node from its newest card.
-    const codex = timeline.locator("#m-run-codex");
+    await openWork("run-codex");
+    const codex = work;
     await codex.getByText("No node manages this session yet.").waitFor();
     await codex.getByRole("button", { name: "Give to…" }).click();
     const give = codex.getByRole("group", { name: "Give this session to" });
@@ -445,8 +494,10 @@ try {
     assert.deepEqual(state.calls.at(-1), { handOver: "sess2", nodeId: "lead" });
     assert.ok(await codex.getByText("@lead", { exact: true }).isVisible());
 
-    // A node's card asking to hand its session over: no prompt, only who it goes to and why.
+    // A node's card asking to hand its session over (a question: in full in the chat): no prompt, only who it goes to and why.
+    await closeWork();
     const handCard = timeline.locator("#m-hand1");
+    await handCard.scrollIntoViewIfNeeded();
     assert.ok(await handCard.getByText("@builder wants to hand a session to @tester").isVisible());
     assert.ok(await handCard.getByText(/It knows the test setup/).isVisible());
     await handCard.getByRole("button", { name: "Hand it over" }).click();
@@ -455,10 +506,11 @@ try {
     await handCard.getByText("Handed over", { exact: true }).waitFor();
     assert.ok(await handCard.getByText("@tester manages this session now.").isVisible(), "the owner's words, not the node's");
     assert.deepEqual(state.calls.at(-1), { approval: "hand1", body: { decision: "approve" } });
-    if (shots) await handCard.screenshot({ path: `${shots}/hand-over-card-${width}.png` });
+    await shot(handCard, "hand-over-card");
 
     // A plan built in parallel: its facts, an integration step, a stale pass and a step waiting for its place.
-    const parallel = timeline.locator("#m-plan4");
+    await openWork("plan4");
+    const parallel = work;
     await parallel.getByText("In ensemble on Development laptop · branch testing · Commits, never pushes · Each build in its own worktree, then merged").waitFor();
     const integration = parallel.locator("#plan-step-plan4-p5");
     assert.equal(((await integration.locator("p").filter({ hasText: "Brings in" }).textContent()) ?? "").replace(/\s+/g, " ").trim(), "Brings in @builder's and @lead's (step 2) work");
@@ -466,52 +518,59 @@ try {
     assert.ok(await integration.getByText("Waiting for @builder's step to finish with live-test.").isVisible(), "a step waiting for its place says for whom");
     const stale = parallel.locator("#plan-step-plan4-p3");
     assert.equal(await stale.getByRole("note").textContent(), "Passed for 1a2b3c4, but @lead's step then changed it (9f8e7d6): this pass doesn't cover that change.");
-    await stale.getByRole("button", { name: /@tester/ }).click();
+    await stale.getByRole("button", { name: /Tester/ }).click();
     await stale.getByText("tested 1a2b3c4").waitFor();
     await integration.getByRole("link", { name: "@builder's" }).click();
     await page.waitForFunction(() => location.hash === "#plan-step-plan4-p1");
-    if (shots) await parallel.screenshot({ path: `${shots}/parallel-${width}.png` });
-    if (shots) await integration.screenshot({ path: `${shots}/integration-${width}.png` });
+    await shot(parallel, "parallel");
+    await shot(integration, "integration");
 
     // A run's report: its summary and outcome on the card, the rest behind "Show the work"; and a node's media.
-    const failed = timeline.locator("#m-run-fail");
+    await openWork("run-fail");
+    const failed = work;
     assert.ok(await failed.getByText("The sign-up page breaks on phones.").isVisible(), "the report's summary is the run's reply");
     assert.equal(await failed.getByRole("region", { name: "Report" }).count(), 0, "the report waits behind Show the work");
     assert.ok(await failed.getByText(/Report: Fail, 1 of 3 checks passed/).isVisible(), "its outcome on the line that opens it");
-    if (shots) await failed.screenshot({ path: `${shots}/run-ended-${width}.png` });
+    await shot(failed, "run-ended");
     await failed.getByRole("button", { name: /^Worked/ }).click();
     const report = failed.getByRole("region", { name: "Report" });
     assert.ok(await report.getByText("1 of 3 checks passed · 1 failed · 1 blocked").isVisible());
     assert.ok(await report.getByText("The button is off screen at 390 px.").isVisible());
     assert.equal(await failed.getByText("The sign-up page breaks on phones.").count(), 1, "its summary is said once");
+    // A run Ensemble asked once for its result says so, and what it was asked.
+    await openWork("run-asked");
+    const askedCard = work;
+    assert.ok(await askedCard.getByText("Asked for its result").isVisible());
+    await askedCard.getByRole("button", { name: "What the agent was told" }).click();
+    await askedCard.getByRole("region", { name: "What the agent was told" }).getByText(/You finished without reporting your result/).waitFor();
+    await closeWork();
     const media = timeline.locator("#m-media1").getByRole("region", { name: "Media" });
+    await media.scrollIntoViewIfNeeded();
     await media.locator("img").first().waitFor();
     await media.getByRole("button", { name: /This video does not play here/ }).waitFor();
     assert.equal(await media.locator("video").count(), 0, "a video that cannot be read becomes a download");
 
-    // A run Ensemble asked once for its result says so, and what it was asked.
-    const askedCard = timeline.locator("#m-run-asked");
-    assert.ok(await askedCard.getByText("Asked for its result").isVisible());
-    await askedCard.getByRole("button", { name: "What the agent was told" }).click();
-    await askedCard.getByRole("region", { name: "What the agent was told" }).getByText(/You finished without reporting your result/).waitFor();
-
-    // The work strip and the room's Stop.
-    const strip = page.getByRole("region", { name: "Working on" });
-    // A routine's run is not in the timeline: its chip opens its card.
+    // The work going on here (the work panel's tree, where the "Working on" strip was) and the room's Stop.
+    // A routine's run is not in the timeline: its row opens its card.
     assert.equal(await timeline.locator("#m-routine-run").count(), 0, "a routine's run is not in the timeline");
-    await strip.getByRole("button", { name: /Routine: Morning summary/ }).click();
-    const routineDrawer = page.getByRole("dialog", { name: "Routine run" });
-    await routineDrawer.getByText("Reading the board").waitFor();
-    assert.equal(await routineDrawer.getByRole("link", { name: "Routine · Morning summary" }).getAttribute("href"), "/routines#routine-r-morning");
-    await page.keyboard.press("Escape");
-    await routineDrawer.waitFor({ state: "detached" });
-    assert.ok(await strip.getByText("Ship the table fix and Needs me expiry, each verified").isVisible());
-    assert.ok(await strip.getByText("Fix the login redirect").isVisible());
+    await page.getByRole("button", { name: /^Work here/ }).click();
+    const overview = width >= 1024 ? page.getByRole("complementary", { name: "Work: Work here" }) : page.getByRole("dialog", { name: "Work here" });
+    const tree = overview.getByRole("group", { name: "Work in this conversation" });
+    await tree.waitFor();
+    assert.ok(await tree.getByText("Ship the table fix and Needs me expiry, each verified").isVisible());
+    assert.ok(await tree.getByText("Fix the login redirect").isVisible());
+    await tree.getByRole("button", { name: /Morning summary/ }).click();
+    const routineCard = work;
+    await routineCard.getByText("Reading the board").waitFor();
+    assert.equal(await routineCard.getByRole("link", { name: "Routine · Morning summary" }).getAttribute("href"), "/routines#routine-r-morning");
+    await closeWork();
     const beforeStop = dialogs.length;
-    await timeline.locator("#m-plan3").getByRole("button", { name: "Stop this plan", exact: true }).click();
+    await openWork("plan3");
+    await plan.getByRole("button", { name: "Stop this plan", exact: true }).click();
     await page.getByText("Plan stopped. What was changed so far stays.").waitFor();
     assert.equal(dialogs.length, beforeStop, "stopping a plan is immediate, without a browser popup");
     assert.deepEqual(state.calls.at(-1), { stop: "plans/plan3" });
+    await closeWork();
     await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: "Stop all work here" }).click();
     await page.getByText("Stopped. What was changed so far stays.", { exact: true }).waitFor();
@@ -531,7 +590,11 @@ try {
     await page.getByRole("button", { name: "Show everything" }).click();
     await fits();
     if (shots) await page.screenshot({ path: `${shots}/crew-${width}.png`, fullPage: false });
-    if (shots) await plan.screenshot({ path: `${shots}/plan-${width}.png` });
+    if (shots) {
+      await openWork("plan3");
+      await shot(plan, "plan");
+      await closeWork();
+    }
 
     // A helper's room is a thread in its parent's chat, not a conversation in the list.
     await page.goto(`${WEB}/r/dm`);
@@ -579,9 +642,9 @@ try {
       // The whole conversation at once, cards open, for a person to look over.
       await page.setViewportSize({ width, height: 4200 });
       await page.goto(`${WEB}/r/crew`);
-      const overview = page.locator(".chat-timeline #m-plan3");
-      await overview.getByText("Ship the table fix and Needs me expiry, each verified").waitFor();
-      for (const name of [/implement ONLY Expire Needs Me/, /Fix table parsing for titles/, /Check the release note/]) await overview.getByRole("button", { name }).click();
+      await openWork("plan3");
+      await plan.getByText("Ship the table fix and Needs me expiry, each verified").waitFor();
+      for (const name of [/implement ONLY Expire Needs Me/, /Fix table parsing for titles/, /Check the release note/]) await plan.getByRole("button", { name }).click();
       await page.locator(".chat-timeline").evaluate((el) => (el.scrollTop = 0));
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${shots}/overview-${width}.png` });

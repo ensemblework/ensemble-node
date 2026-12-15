@@ -45,7 +45,7 @@ import { AskTray } from "./ask-tray";
 import { cardWaits, QuietAsks, usePermissionEpoch, useQuietEpoch } from "./quiet-permission";
 import { RunCard } from "./run-card";
 import { focusWork, publishWork, useWorkFocus, type PublishedWork } from "../work/work-store";
-import { WorkPanel } from "../work/work-panel";
+import { WORK_PANEL_WIDE, WorkPanel } from "../work/work-panel";
 import { AgentMark, WorkTree } from "../work/work-tree";
 import { useConversationShown, useFileWorkspace } from "../files/workspace";
 import { ActivityLine } from "./activity-line";
@@ -484,6 +484,8 @@ export function RoomView({ roomId }: { roomId: string }) {
   const showAsk = useCallback((messageId: string) => {
     setAskId(messageId);
     setAskRequest((count) => count + 1);
+    // As a sheet (phones) the work panel covers the strip it just opened: close it so the question shows.
+    if (!window.matchMedia(WORK_PANEL_WIDE).matches) focusWork(null);
   }, []);
   const openWork = useCallback((messageId: string | null) => focusWork({ roomId, messageId }), [roomId]);
   const published: PublishedWork = useMemo(() => ({ roomId, work, helpers: workHelpers, actions: { open: openWork, ask: showAsk, helper: (thread: HelperThread) => setHelper(thread) } }), [roomId, work, workHelpers, openWork, showAsk]);

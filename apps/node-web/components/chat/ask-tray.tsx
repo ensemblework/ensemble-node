@@ -33,10 +33,13 @@ export function askTitle(message: Message, node: NodePublic | undefined, roomTit
   return `${(message.body?.split("\n")[0]?.trim() || words.title).replace(/\.$/, "")}${detail}`;
 }
 
-/** A waiting question in the chat: its whole card, answered right there. */
-export function AskLine({ message, ctx, node }: { message: Message; ctx: MessageContext; node?: NodePublic }) {
+/**
+ * A card in the chat: while it waits (`asking`), a question answered right there. The same element either way, so a card
+ * that settles keeps what was answered on it piece by piece (React would mount a new card for a different element).
+ */
+export function AskLine({ message, ctx, node, asking = true }: { message: Message; ctx: MessageContext; node?: NodePublic; asking?: boolean }) {
   return (
-    <div data-ask-line={message.id} data-ask-current={ctx.askOpen === message.id || undefined}>
+    <div data-ask-line={asking ? message.id : undefined} data-ask-current={(asking && ctx.askOpen === message.id) || undefined}>
       <ApprovalCard message={message} ctx={ctx} node={node} />
     </div>
   );

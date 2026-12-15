@@ -174,7 +174,8 @@ try {
         if (evidence[1] === "e-log" && url.searchParams.get("message") === "c-media") return route.fulfill({ status: 200, body: "$ npm run build\n✓ built in 3.2s\n", headers: { ...cors, "content-type": "text/plain; charset=utf-8" } });
         return route.fulfill({ status: 404, json: { error: "Not here" }, headers: cors });
       }
-      if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+      // Read markers, and this window's presence in the open room (POST …/watch).
+      if (/^\/api\/node\/rooms\/[^/]+\/(read|watch)$/.test(path)) return json({});
       if (path === "/api/node/rooms/launch/space") return json({ space: null, offer: null });
       if (path === "/api/node/rooms/launch/steward") return json({ steward: null });
       if (path === "/api/spaces") return json({ spaces: [{ id: "me", name: "Mira's space", primary: true }], shared: [] });
@@ -446,11 +447,27 @@ try {
     await thread.getByText("Brief", { exact: true }).waitFor();
     assert.ok(await thread.getByText("Report · Done").isVisible(), "the helper's report, with its outcome");
     assert.ok(await asked.getByText("Asked for privately: only you see it.").isVisible());
-    const planCard = timeline.locator("#m-c-plan");
+    // The plan leaves one line in the chat (its receipt); its card, with the helper's step, opens in the work panel
+    // (a drawer on a phone).
+    const planRow = timeline.locator("#m-c-plan");
+    const receipt = planRow.locator('[data-work-receipt="c-plan"]');
+    await receipt.scrollIntoViewIfNeeded();
+    assert.match((await receipt.getAttribute("aria-label")) ?? "", /^Open the plan: An independent audit of the README\. /, "the receipt names the plan");
+    assert.equal(await planRow.getByRole("button", { name: /Helper · Alpha/ }).count(), 0, "the chat keeps one line for a plan, not its steps");
+    await receipt.click();
+    const planCard = page.locator(".work-panel-card");
+    await planCard.waitFor();
+    const panel = width >= 1024 ? page.getByRole("complementary", { name: "Work: Plan", exact: true }) : page.getByRole("dialog", { name: "Plan", exact: true });
+    await panel.waitFor();
     await planCard.getByRole("button", { name: /Helper · Alpha/ }).click();
     await planCard.getByRole("button", { name: /@lead-alpha, helper of @lead/ }).waitFor();
-    await fits();
+    if (width >= 1024) await fits();
+    else await drawerFits();
     if (shots) await page.screenshot({ path: `${shots}/crew-${width}.png` });
+    if (width >= 1024) await panel.getByRole("button", { name: "Close the work panel" }).click();
+    else await page.keyboard.press("Escape");
+    await planCard.waitFor({ state: "detached" });
+    await fits();
 
     // A request my lead drafted: sent in the words I approve, then its card is in the Room.
     const draft = timeline.locator("#m-c-req-draft");

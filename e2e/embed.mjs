@@ -76,7 +76,7 @@ function fixture() {
   const nodes = [
     { id: "scout", slug: "scout", name: "Scout", role: "Research", avatar: avatar("#D7B56F") },
     { id: "builder", slug: "builder", name: "Builder", role: "Code", avatar: avatar("#7FB3D5", "square") },
-  ].map(node => ({ ...node, ownerId: "me", model: "gpt-5-mini", provider: "ensemble", status: "active", charter: "", autonomy: {}, runProfileId: null, templateId: null, createdAt: stamp(0) }));
+  ].map(node => ({ ...node, ownerId: "me", model: "gpt-5-mini", provider: "ensemble", status: "active", charter: "", autonomy: { permissionMode: "ask" }, runProfileId: null, templateId: null, createdAt: stamp(0) }));
   const person = { id: "person", kind: "person", handle: "mira", accountId: "me", name: "Mira", role: "owner", responsibility: null, me: true };
   const member = node => ({ id: node.id, kind: "node", handle: node.slug, accountId: "me", lead: true, representative: true, node });
   const room = (id, title, kind, members, at) => ({ id, title, kind, members: [person, ...members], createdBy: "me", lastSeq: 0, lastMessageAt: stamp(at), pinned: [], invites: [], leadNodeIds: [nodes[0].id], readSeq: 0, unread: 0 });
@@ -135,6 +135,8 @@ try {
     if (place && place !== state.places.holder) return [409, { error: "Choose an open place to continue here.", code: "PLACE_REPLACED", places: [] }];
     if (path === "/api/node/bootstrap") return [200, state.boot];
     if (path === "/api/node/activity") return [200, { approvals: [], runs: [], turns: [], computers: [], credits: null }];
+    // Agents' questions for Needs me and the chat's asks: none apart from the card's own (it waits on the owner: "Ask permissions").
+    if (path === "/api/decisions") return [200, { decisions: [] }];
     if (path === "/api/node/evidence") return [200, { evidence: [] }];
     if (path === "/api/devices") return [200, { devices: [] }];
     if (path === "/api/settings") return [200, { settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false, needsInEnsemble: true } }, connectors: [] }];

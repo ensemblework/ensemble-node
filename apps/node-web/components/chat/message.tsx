@@ -647,10 +647,8 @@ export function MessageItem({ message, ctx, grouped, tail = true, highlighted, f
           <>
           <MessageActions message={message} ctx={ctx} mine={false} open={press.open} setOpen={press.setOpen} place="card" />
           <div data-message-surface className={`rounded-2xl ${ring}`}>
-            {message.kind === "approval" && isAsk(message) && ctx.onAsk ? (
-              <AskLine message={message} ctx={ctx} node={node} />
-            ) : message.kind === "approval" ? (
-              <ApprovalCard message={message} ctx={ctx} node={node} />
+            {message.kind === "approval" ? (
+              <AskLine message={message} ctx={ctx} node={node} asking={isAsk(message) && Boolean(ctx.onAsk)} />
             ) : (message.kind === "run" || message.kind === "plan") && ctx.onOpenWork ? (
               <div className="flex flex-col items-start gap-1">
                 {message.kind === "plan" && message.body && message.body !== "Plan" && message.body !== "Work" ? (

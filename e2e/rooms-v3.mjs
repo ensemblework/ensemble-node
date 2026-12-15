@@ -217,6 +217,8 @@ try {
       }
       const one = /^\/api\/node\/messages\/([^/]+)$/.exec(path);
       if (one && method === "GET") return find(one[1]) ? json({ message: find(one[1]) }) : json({ error: "That message is not available." }, 404);
+      // This window's presence in the open room.
+      if (/^\/api\/node\/rooms\/[^/]+\/watch$/.test(path) && method === "POST") return json({});
       const read = /^\/api\/node\/rooms\/([^/]+)\/read$/.exec(path);
       if (read) {
         state.reads.push({ room: read[1], ...request.postDataJSON() });
@@ -559,16 +561,24 @@ try {
     await fits("The result");
     await shot("result");
 
-    // The live reply shows in My crew, where it is written.
+    // The live reply shows in My crew, where it is written. The lead posted since it started (the nudge, the result),
+    // so its row stepped aside; the next thing it does shows it again (spec §4.3, the activity line).
     await crewTab.click();
-    await timeline.locator('[data-live-row="thinking"] [data-activity-words]', { hasText: "Thinking…" }).waitFor();
+    await page.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.startsWith("My crew"));
+    await timeline.locator("#m-c-nudge").waitFor();
+    assert.equal(await timeline.locator("[data-live-row]").count(), 0, "once the lead posts, its live row steps aside");
+    await emit("node.status", { roomId: "launch", nodeId: "lead", state: "thinking", private: true });
+    const working = timeline.locator('[data-live-row="thinking"]');
+    await working.locator("[data-activity-words]", { hasText: "Thinking…" }).waitFor();
+    assert.equal(await working.count(), 1, "one live row for the lead");
     await emit("node.status", { roomId: "launch", nodeId: "lead", state: "idle", private: true });
+    await working.waitFor({ state: "detached" });
 
-    // My plan for a task, from its row on the Board: the plan card in My crew.
+    // My plan for a task, from its row on the Board: the plan's line (its receipt) in My crew.
     await boardTab.click();
     await board.locator('[data-task="t-copy"]').getByRole("button", { name: "Your plan for “Landing copy”: Running" }).click();
     await page.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.startsWith("My crew"));
-    await timeline.locator("#m-c-plan-copy").waitFor();
+    await timeline.locator('#m-c-plan-copy [data-work-receipt="c-plan-copy"]').waitFor();
 
     // Another room: a proposed task on its board asks how it runs on my card, before it is accepted; then it folds into a checkpoint.
     await page.goto(`${WEB}/r/studio`);

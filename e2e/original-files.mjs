@@ -112,6 +112,8 @@ try {
       }
       // The chat on screen says I am watching it (room presence), which this fixture does not follow.
       if (/^\/api\/node\/rooms\/[^/]+\/watch$/.test(path)) return json({ error: "Not followed in this fixture." }, 404);
+      // Crew settings counts the crew's routines (its Routines row): none here.
+      if (path === "/api/node/routines" && request.method() === "GET") return json({ routines: [] });
       // Agents' questions for Needs me and the chat's asks: none here.
       if (path === "/api/decisions") return json({ decisions: [] });
       unexpected.push(path);
@@ -153,7 +155,9 @@ try {
       await pane.getByRole("button", { name: "Preview Markdown", exact: true }).click();
       await pane.getByRole("article", { name: "Markdown preview" }).getByRole("heading", { name: "Notes" }).waitFor();
       await pane.getByRole("button", { name: "Edit Markdown", exact: true }).click();
-      assert.ok((await page.getByRole("complementary", { name: "Chat sidebar", exact: true }).boundingBox()).width <= 70);
+      const rail = page.getByRole("complementary", { name: "Chat sidebar", exact: true });
+      assert.equal(await rail.getAttribute("data-sidebar-collapsed"), "true", "editing Markdown folds the chat list to its rail");
+      assert.ok((await rail.boundingBox()).width <= 80, "the rail is 80px at most");
       await pane.getByRole("button", { name: "Focus editor", exact: true }).click();
       assert.equal(await list.isVisible(), true);
       await pane.getByRole("button", { name: "Restore chat and editor", exact: true }).click();
@@ -256,7 +260,8 @@ try {
       const handle = page.locator('.file-list [aria-label="Resize file list"]');
       const before = await handle.getAttribute("aria-valuenow");
       const box = await handle.boundingBox();
-      await page.locator(".chat-header h1 button").click();
+      // The crew's own header, not the chat it came from (the link navigates).
+      await page.locator(".chat-header h1 button", { hasText: "Software Team" }).click();
       const settings = page.getByRole("dialog", { name: "Crew settings", exact: true });
       await settings.waitFor();
       assert.equal(await page.locator(".chat-shell").evaluate(element => element.inert), true);
@@ -275,9 +280,16 @@ try {
       assert.ok(await page.getByRole("link", { name: "Add a node or crew", exact: true }).isVisible());
       await page.evaluate(() => { document.documentElement.dataset.doodle = "orbits"; });
       assert.match(await page.locator(".chat-wallpaper").evaluate(element => getComputedStyle(element, "::before").maskImage), /orbits.svg/);
-      const backgrounds = await page.locator("[data-message-surface]").evaluateAll(elements => elements.map(element => getComputedStyle(element).backgroundColor));
+      // A bubble paints its own base; a card's surface only lays it out, so its base is the card's frame inside.
+      const backgrounds = await page.locator("[data-message-surface]").evaluateAll(elements => elements.map(element => {
+        let layer = element;
+        for (let depth = 0; depth < 4 && layer.firstElementChild && getComputedStyle(layer).backgroundColor === "rgba(0, 0, 0, 0)"; depth++) layer = layer.firstElementChild;
+        return getComputedStyle(layer).backgroundColor;
+      }));
       assert.ok(backgrounds.length);
-      assert.ok(backgrounds.every(color => color.startsWith("rgb(") || /,\s*1\)$/.test(color)), "message surfaces stay opaque above doodles");
+      // rgb(), rgba(…, a) or color(srgb … / a) (a colour-mixed bubble): opaque when there is no alpha below 1.
+      const alpha = color => Number((/\/\s*([\d.]+)\s*\)$/.exec(color) ?? /^rgba\(.*,\s*([\d.]+)\)$/.exec(color) ?? [null, "1"])[1]);
+      assert.deepEqual(backgrounds.filter(color => alpha(color) < 1), [], "message surfaces stay opaque above doodles");
       if (shots) await page.screenshot({ path: `${shots}/original-doodles-${width}.png` });
     }
     assert.equal(await page.locator("main").evaluate(element => element.scrollWidth <= element.clientWidth + 2), true);

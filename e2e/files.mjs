@@ -209,7 +209,7 @@ try {
         return json({ file: { id: `f-${state.uploads.length}`, filename: body.filename, mediaType: body.mediaType, byteSize: Buffer.from(body.dataBase64, "base64").length, kind, format: ext, createdAt: new Date().toISOString() } });
       }
       if (path === "/api/node/routines") return json({ routines: [] });
-      if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+      if (/^\/api\/node\/rooms\/[^/]+\/(read|watch)$/.test(path)) return json({});
       const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
       if (messages && method === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
       if (messages && method === "POST") {
@@ -252,6 +252,12 @@ try {
       await page.setViewportSize({ width, height: 900 });
     };
     const reads = (id) => state.reads.filter((row) => row.id === id);
+    /** How an opened file was read: through these messages only. A development server's StrictMode runs the reading effect twice on mount; a build reads once. */
+    const readVia = (id) => {
+      const rows = reads(id);
+      assert.ok(rows.length >= 1 && rows.length <= 2, `${id} is read once on opening (twice under StrictMode), not ${rows.length} times`);
+      return [...new Set(rows.map((row) => row.via))];
+    };
 
     try {
       await page.goto(`${WEB}/r/dm-a3`);
@@ -269,7 +275,7 @@ try {
       await reader.getByText("Note 48: prices exclude tax.").waitFor();
       assert.equal(await reader.locator("script").count(), 0);
       assert.ok(await reader.getByText("<script>alert('never runs')</script>").isVisible(), "raw HTML remains text");
-      assert.deepEqual(reads("e-report").map(row => row.via), ["n-report"]);
+      assert.deepEqual(readVia("e-report"), ["n-report"]);
       await reader.getByRole("button", { name: "Close editor panel", exact: true }).click();
       await fits("report card");
       await shot("markdown-card", reportCard);
@@ -288,7 +294,7 @@ try {
       assert.equal(reads("e-json").length + reads("e-log").length + reads("e-ts").length, 0);
       await all.getByRole("button", { name: /^Open Report “providers.json”/ }).click();
       await reader.getByText('"name": "fly",', { exact: false }).waitFor();
-      assert.deepEqual(reads("e-json").map((row) => row.via), ["n-files"]);
+      assert.deepEqual(readVia("e-json"), ["n-files"]);
       await reader.getByRole("button", { name: "Close editor panel", exact: true }).click();
       // Sound plays here; it is read through the message too.
       const player = all.locator("audio");
@@ -335,7 +341,9 @@ try {
       assert.equal(await box.inputValue(), "Save “brief.pdf” on my computer.");
       assert.ok(await page.getByText("Replying to you", { exact: false }).or(page.getByText("Replying to Akash")).first().isVisible(), "a reply to that message");
       await shot("save-ask", null);
-      await box.press("Enter");
+      // A fine pointer sends with Enter; on a touch screen Return adds a line and the button sends (spec §7).
+      if (width < 768) await page.getByRole("button", { name: "Send", exact: true }).click();
+      else await box.press("Enter");
       await page.waitForFunction(() => document.querySelector("#m-sent-1"));
       assert.equal(state.sent[0].body, "Save “brief.pdf” on my computer.");
       assert.equal(state.sent[0].replyToId, "u1", "the node reads which file from the message it replies to");

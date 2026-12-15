@@ -124,7 +124,7 @@ try {
       // The owner's own Ensemble settings: the run profile a node's sessions use, and Node's browsing rule.
       if (path === "/api/settings") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false } }, connectors: [] });
       if (/^\/api\/node\/nodes\/[^/]+\/memory$/.test(path)) return json({ memories: [] });
-      if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+      if (/^\/api\/node\/rooms\/[^/]+\/(read|watch)$/.test(path)) return json({});
       const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
       if (messages && method === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
       const plan = /^\/api\/node\/plans\/([^/]+)$/.exec(path);
@@ -197,6 +197,15 @@ try {
       );
     const fits = async () => assert.deepEqual(await overflowing("main"), [], `${width}px fits`);
     const drawerFits = async () => assert.deepEqual(await overflowing('[role="dialog"]'), [], `${width}px: the drawer fits`);
+    /** The time picker: open it, choose the time from its list, and the field reads it (en-GB, 24-hour). */
+    const pickTime = async (scope, time) => {
+      const field = scope.getByRole("button", { name: "Time", exact: true });
+      await field.click();
+      const times = page.getByRole("listbox", { name: "Times" });
+      await times.getByRole("option", { name: time, exact: true }).click();
+      await times.waitFor({ state: "detached" });
+      assert.equal((await field.textContent())?.trim(), time, `the time reads ${time}`);
+    };
 
     // The list: grouped by node, when each runs and how its last run went.
     await page.goto(`${WEB}/routines`);
@@ -236,7 +245,7 @@ try {
     await form.getByLabel("Instruction").fill("Review what the crew shipped this week.");
     await form.getByLabel("Repeats").selectOption("weekly");
     await form.getByLabel("Day of the week").selectOption("5");
-    await form.getByLabel("Time", { exact: true }).fill("16:30");
+    await pickTime(form, "16:30");
     const zone = form.getByRole("combobox", { name: "Time zone" });
     assert.match(await zone.inputValue(), /^Asia\/(Kolkata|Calcutta)$/, "the browser's own time zone by default");
     await zone.click();
@@ -317,7 +326,8 @@ try {
     await told.click();
     const packet = drawer.getByRole("region", { name: "What the agent was told" });
     await packet.getByText("Read what changed on the board since yesterday and what is due this week.").waitFor();
-    assert.equal(await packet.getByText("Your part", { exact: true }).evaluate((el) => getComputedStyle(el).textTransform), "uppercase", "the packet's parts read as small labels");
+    // Its parts read as small labels in sentence case, not as headings (spec §1.8).
+    assert.deepEqual(await packet.getByText("Your part", { exact: true }).evaluate((el) => [el.tagName, getComputedStyle(el).fontSize, getComputedStyle(el).textTransform]), ["P", "11px", "none"], "the packet's parts read as small labels");
     assert.equal(await drawer.getByRole("link", { name: "Open Lead's chat" }).getAttribute("href"), "/r/dm-lead");
     await drawer.getByRole("button", { name: /^Open .*“summary.md”/ }).click();
     const shared = page.getByRole("dialog", { name: "Shared file", exact: true });
@@ -337,10 +347,10 @@ try {
     const edit = page.getByRole("dialog", { name: "Edit routine" });
     assert.equal(await edit.getByLabel("Title", { exact: true }).inputValue(), "Morning summary");
     assert.equal(await edit.getByLabel("Repeats").inputValue(), "weekdays");
-    assert.equal(await edit.getByLabel("Time", { exact: true }).inputValue(), "09:00");
+    assert.equal((await edit.getByRole("button", { name: "Time", exact: true }).textContent())?.trim(), "09:00");
     assert.equal(await edit.getByRole("combobox", { name: "Time zone" }).inputValue(), "Asia/Kolkata");
     assert.equal(await edit.getByRole("combobox", { name: "Node", exact: true }).count(), 0, "a routine's node does not change");
-    await edit.getByLabel("Time", { exact: true }).fill("08:15");
+    await pickTime(edit, "08:15");
     await edit.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("Saved. Weekdays at 08:15 (Asia/Kolkata).").waitFor();
     assert.deepEqual(state.calls.at(-1), { patch: "r-morning", body: { title: "Morning summary", instruction: "Summarise what changed on my board since yesterday.", trigger: "schedule", timezone: "Asia/Kolkata", cron: "15 8 * * 1-5", notify: "always" } });
@@ -364,7 +374,7 @@ try {
     await inline.getByLabel("Title", { exact: true }).fill("Evening wrap-up");
     await inline.getByLabel("Instruction").fill("Say what is left for tomorrow.");
     await inline.getByLabel("Repeats").selectOption("daily");
-    await inline.getByLabel("Time", { exact: true }).fill("18:00");
+    await pickTime(inline, "18:00");
     await inline.getByRole("button", { name: "Create routine" }).click();
     await settings.getByRole("article", { name: "Evening wrap-up" }).waitFor();
     const made = state.calls.at(-1).create;
@@ -375,8 +385,14 @@ try {
 
     // A plan card's routine chip opens Routines at its routine.
     await page.goto(`${WEB}/routines#routine-r-deploy`);
-    await page.waitForFunction(() => document.getElementById("routine-r-deploy")?.className.includes("ring-2"));
+    // It is scrolled to and marked for a moment (its hairline gives way; no coloured edges, spec §1).
+    await page.waitForFunction(() => {
+      const row = document.getElementById("routine-r-deploy");
+      const box = row?.getBoundingClientRect();
+      return Boolean(row?.className.includes("border-transparent") && box && box.top >= 0 && box.bottom <= window.innerHeight);
+    });
     assert.ok(await page.locator("#routine-r-deploy").isVisible());
+    await page.waitForFunction(() => document.getElementById("routine-r-deploy")?.className.includes("border-line"), null, { timeout: 5000 });
 
     assert.deepEqual(errors, [], "no page errors");
     assert.deepEqual([...new Set(unexpected)].filter((path) => !path.includes("/api/runs/")), [], "no unmocked API calls");

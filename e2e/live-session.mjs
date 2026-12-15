@@ -163,7 +163,7 @@ try {
       if (path === "/api/approvals") return json({ approvals: [] });
       if (path === "/api/devices") return json({ devices: [] });
       if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25000000 } });
-      if (/^\/api\/node\/rooms\/dm-lead\/read$/.test(path)) return json({});
+      if (/^\/api\/node\/rooms\/dm-lead\/(read|watch)$/.test(path)) return json({});
       if (path === "/api/node/rooms/dm-lead/messages" && method === "GET") return json({ messages: state.messages });
       if (path === "/api/node/takeovers" && method === "POST") {
         const body = request.postDataJSON();
@@ -257,7 +257,7 @@ try {
     await page.goto(`${WEB}/r/dm-lead`);
     const termCard = page.locator("#m-c-term");
     await termCard.getByText("Live terminal on Studio").waitFor();
-    assert.ok(await termCard.getByText("only you", { exact: true }).isVisible(), "owner only");
+    assert.ok(await termCard.getByTitle("Only you see this card").isVisible(), "owner only: the head's lock mark");
     assert.ok(await termCard.getByText("Live", { exact: true }).isVisible());
     assert.ok(await termCard.getByText(/@lead works in this terminal\. Watch it live, and type in it too: it is your shell\./).isVisible());
     const webCard = page.locator("#m-c-web");

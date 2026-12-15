@@ -91,7 +91,9 @@ const FILES = {
 
 function fixture() {
   const avatar = (color, shape = "orb") => ({ shape, color, eyes: "dot" });
-  const base = { ownerId: "me", status: "active", charter: "", autonomy: {}, runProfileId: null, templateId: null, createdAt: at(-9000), provider: "ensemble", model: "gpt-6-luna", parentNodeId: null };
+  // Ask permissions: every question waits for the owner here; none is answered quietly by a node's permission mode
+  // (Review only, the default, would allow the computer's questions on its own: lib/agent-permission.ts).
+  const base = { ownerId: "me", status: "active", charter: "", autonomy: { permissionMode: "ask" }, runProfileId: null, templateId: null, createdAt: at(-9000), provider: "ensemble", model: "gpt-6-luna", parentNodeId: null };
   const a3 = { ...base, id: "a3", slug: "assistant-3", name: "Assistant 3", role: "assistant", avatar: avatar("#D7B56F", "compass") };
   const lead = { ...base, id: "lead", slug: "lead", name: "Lead", role: "manager", avatar: avatar("#7FB3D5", "square") };
   const tester = { ...base, id: "tester", slug: "tester", name: "Tester", role: "tester", avatar: avatar("#E07A5F", "hex") };
@@ -190,7 +192,8 @@ try {
       if (path === "/api/node/routines") return json({ routines: [] });
       if (path === "/api/node/evidence" && method === "GET") return json({ evidence: [] });
       if (/^\/api\/node\/nodes\/[^/]+\/memory$/.test(path)) return json({ memories: [] });
-      if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+      // Read marks, and this page's presence in the room (lib/use-room-presence.ts).
+      if (/^\/api\/node\/rooms\/[^/]+\/(read|watch)$/.test(path)) return json({});
       if (path === "/api/settings" && method === "GET") return json({ settings: state.settings, connectors: [] });
       if (path === "/api/settings" && method === "PATCH") {
         const body = request.postDataJSON();
@@ -289,7 +292,7 @@ try {
     await browse.getByText("@assistant-3 wants to open walmart.com in the Ensemble browser on Akash's-HomeServer").waitFor();
 
     // A question from the computer: what it tried, where, and the computer's own answers.
-    assert.ok(await browse.getByText("Waiting for you").isVisible());
+    assert.ok(await browse.getByText("Needs you", { exact: true }).isVisible(), "the head says it needs me");
     assert.ok(await browse.getByLabel("What it tried").getByText("Open: https://www.walmart.com/search?q=tv+55").isVisible());
     // Asked at most once per place: the lasting answer comes first.
     assert.deepEqual(await browse.getByRole("group", { name: "Your answer" }).getByRole("button").allInnerTexts(), ["Allow this address from now on", "Only this mission", "Just once", "Don't allow"]);
@@ -344,11 +347,13 @@ try {
     await emit("node.status", { roomId: "dm-a3", nodeId: "a3", state: "waiting", cardId: "c-sudo", private: false });
     const waitingRow = timeline.locator('[data-live-row="waiting"]');
     await waitingRow.locator("[data-waiting-words]").waitFor();
+    // Go to the question opens it in the strip above the composer, so the chat keeps its place (spec §5.3).
+    const strip = page.getByRole("region", { name: "Questions for you", exact: true });
     await waitingRow.getByRole("button", { name: "Go to the question" }).click();
-    await page.waitForFunction(() => {
-      const box = document.querySelector("#m-c-sudo")?.getBoundingClientRect();
-      return box && box.top < window.innerHeight && box.bottom > 0;
-    });
+    await strip.locator(".ask-tray-body").getByText(COMMAND).waitFor();
+    await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
+    await strip.locator(".ask-tray-body").waitFor({ state: "hidden" });
+    await sudo.evaluate((element) => element.scrollIntoView({ block: "center" }));
 
     // A password the computer refused: the card waits again, saying so and how many tries are left.
     await password.fill("wrong-password");
@@ -420,7 +425,22 @@ try {
     await view.waitFor({ state: "detached" });
 
     // A run's own question, answered on its card; what it asked before stays as a checkpoint; its settings come from the card.
-    const run = timeline.locator('[id="m-r1"]');
+    // A run is one line in the chat, its receipt; its card opens in the work panel (a sheet below 1024 px).
+    const receipt = timeline.locator('[data-work-receipt="r1"]');
+    await receipt.waitFor();
+    assert.equal(await timeline.locator('[id="m-r1"]').getByText("gpt-6.1-sol").count(), 0, "the chat keeps one line for the run");
+    const run = page.locator(".work-panel-card");
+    const openRun = async () => {
+      await receipt.scrollIntoViewIfNeeded();
+      await receipt.click();
+      await run.waitFor();
+    };
+    const closeRun = async () => {
+      if (width >= 1024) await page.locator("aside[data-work-panel]").getByRole("button", { name: "Close the work panel" }).click();
+      else await page.keyboard.press("Escape");
+      await run.waitFor({ state: "detached" });
+    };
+    await openRun();
     await run.getByText("GitHub Copilot").waitFor();
     assert.ok(await run.getByText("gpt-6.1-sol").isVisible());
     assert.ok(await run.getByText("medium thinking").isVisible());
@@ -441,12 +461,23 @@ try {
     await shot("cards-run");
 
     // A run's permission on its own card: the agent (from the run's card), its words, the command, the folder and the run.
+    // Go to the first opens it in the strip above the composer (spec §5.3); the chat keeps its place. Below 1024 px the
+    // work panel is a sheet over the chat, so it closes itself; beside the chat it may stay. Either way the question is in
+    // front of the owner, not under the sheet.
     await run.getByRole("button", { name: "Go to the first" }).click();
+    const first = strip.locator(".ask-tray-body");
+    await first.getByText("Run python3 search.py?").waitFor();
+    if (width < 1024) await run.waitFor({ state: "detached" });
+    assert.ok(await first.evaluate((body) => {
+      const box = body.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + Math.min(box.height / 2, 30));
+      return Boolean(hit && body.contains(hit));
+    }), `the question it goes to is uncovered at ${width}px`);
+    if (width >= 1024) await closeRun();
+    await strip.getByRole("button", { name: "Fold the question", exact: true }).click();
+    await first.waitFor({ state: "hidden" });
     const perm = timeline.locator('[id="m-c-run-perm"]');
-    await page.waitForFunction(() => {
-      const box = document.querySelector("#m-c-run-perm")?.getBoundingClientRect();
-      return box && box.top < window.innerHeight && box.bottom > 0;
-    });
+    await perm.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await perm.getByText("GitHub Copilot wants to run a command").waitFor();
     assert.ok(await perm.getByText("Run python3 search.py?").isVisible());
     assert.ok(await perm.getByLabel("Command").getByText(RUN_COMMAND).isVisible());
@@ -475,7 +506,10 @@ try {
     await answered.click();
     await question.getByText(/^You answered at/).waitFor();
     await answered.click();
+    await openRun();
+    await run.getByText("GitHub Copilot").waitFor();
     await run.getByText(/It waits for/).waitFor({ state: "detached" });
+    await closeRun();
     await perm.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await shot("cards-run-decision-answered");
 

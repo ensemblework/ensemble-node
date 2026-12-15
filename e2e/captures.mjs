@@ -179,7 +179,7 @@ try {
       if (path === "/api/settings") return json({ settings: { runProfiles: [], defaultRunProfileId: null, node: { askBeforeBrowsing: false } }, connectors: [] });
       if (/^\/api\/node\/nodes\/[^/]+\/memory$/.test(path)) return json({ memories: [] });
       if (path === "/api/node/routines") return json({ routines: [] });
-      if (/^\/api\/node\/rooms\/[^/]+\/read$/.test(path)) return json({});
+      if (/^\/api\/node\/rooms\/[^/]+\/(read|watch)$/.test(path)) return json({});
       const messages = /^\/api\/node\/rooms\/([^/]+)\/messages$/.exec(path);
       if (messages && method === "GET") return json({ messages: state.messages[messages[1]] ?? [] });
       const job = /^\/api\/agent\/jobs\/([^/]+)$/.exec(path);
@@ -266,11 +266,23 @@ try {
     await shot("held-offline");
     await held.getByRole("button", { name: "Hide keys.png" }).click();
 
-    // The conversation: a working run with its live view and evidence; the held card; media with posters.
-    const run = timeline.locator("#m-run1");
-    await run.waitFor();
-    await timeline.locator("#m-run2").scrollIntoViewIfNeeded();
-    await run.scrollIntoViewIfNeeded();
+    // The conversation: a working run leaves one line in the chat (its receipt), and its card, with its live view and
+    // evidence, opens in the work panel (a drawer on a phone); then the held card; media with posters.
+    const run = page.locator(".work-panel-card");
+    const openWork = async (id) => {
+      if (await run.count()) await closeWork();
+      const receipt = timeline.locator(`[data-work-receipt="${id}"]`);
+      await receipt.scrollIntoViewIfNeeded();
+      await receipt.click();
+      await run.waitFor();
+    };
+    const closeWork = async () => {
+      if (width >= 1024) await page.locator("[data-work-panel]").getByRole("button", { name: "Close the work panel" }).click();
+      else await page.keyboard.press("Escape");
+      await run.waitFor({ state: "detached" });
+    };
+    assert.equal(await timeline.locator("#m-run1 [data-live]").count(), 0, "the chat keeps one line for a run, no live view in it");
+    await openWork("run1");
     await run.getByRole("region", { name: "Live view" }).waitFor();
     const liveView = run.getByRole("region", { name: "Live view" });
     assert.ok(await liveView.getByRole("img", { name: "Live view of Pricing — Fieldnote" }).isVisible(), "the picture names its page");
@@ -295,9 +307,14 @@ try {
     await shot("live-takeover");
     await takeover.getByRole("button", { name: "Close" }).last().click();
     await takeover.waitFor({ state: "detached" });
+    // The second run, opened in its place: its computer is asked and sends none, so nothing shows.
+    await openWork("run2");
     for (let tries = 0; tries < 40 && !state.calls.some((call) => call.live === J2); tries += 1) await page.waitForTimeout(100);
     assert.ok(state.calls.some((call) => call.live === J2), "the second run was asked");
-    assert.equal(await timeline.locator("#m-run2 [data-live]").count(), 0, "nothing when the computer sends no live view");
+    assert.ok(await run.getByText("Run the unit tests").isVisible(), "the panel shows the second run");
+    assert.equal(await run.locator("[data-live]").count(), 0, "nothing when the computer sends no live view");
+    await openWork("run1");
+    await run.getByRole("region", { name: "Live view" }).waitFor();
 
     // A sensitive tab (a sign-in, or someone controlling it) pauses it; a sign-in's card is pointed to once it is there.
     state.live = "paused";
@@ -329,7 +346,7 @@ try {
     const gallery = run.getByRole("region", { name: "Evidence" });
     await gallery.scrollIntoViewIfNeeded();
     const runVideo = gallery.locator("video");
-    await page.waitForFunction(() => document.querySelector("#m-run1 section[aria-label='Evidence'] video")?.getAttribute("poster")?.startsWith("blob:"));
+    await page.waitForFunction(() => document.querySelector(".work-panel-card section[aria-label='Evidence'] video")?.getAttribute("poster")?.startsWith("blob:"));
     assert.ok(!(await runVideo.getAttribute("src")).endsWith("#t=0.1"), "the poster, not the first frame");
     assert.ok(await gallery.getByLabel("0:08 long").isVisible(), "its length");
     assert.ok(await gallery.locator('[data-kept="held"]').getByText("Held for you to check first").isVisible());
@@ -337,10 +354,11 @@ try {
     assert.ok(state.fetched.filter((id) => id === "h-shot").length === 1 && !state.fetched.includes("l-trace"), "a held or kept file is never read for a thumbnail");
 
     // The held card: previews from the computer, a poster for a video too large, files answered one by one.
+    await closeWork();
     const card = timeline.locator("#m-card-held");
     await card.scrollIntoViewIfNeeded();
     assert.ok(await card.getByText("@builder has 3 captures for you to check first").isVisible());
-    assert.ok(await card.getByText("Waiting for you").isVisible());
+    assert.ok(await card.locator('[data-owner-card="waiting"]').getByText("Needs you", { exact: true }).isVisible(), "its head says it needs me");
     assert.ok(await card.getByText("Nothing goes to a model or into a chat until you send them.").isVisible());
     await card.getByRole("button", { name: "Preview keys.png" }).click();
     await card.getByRole("img", { name: "Preview of keys.png" }).waitFor();

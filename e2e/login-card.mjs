@@ -128,7 +128,7 @@ try {
       if (path === "/api/approvals") return json({ approvals: [] });
       if (path === "/api/devices") return json({ devices: [] });
       if (path === "/api/documents") return json({ files: [], usage: { maxFileBytes: 25000000 } });
-      if (/^\/api\/node\/rooms\/dm-lead\/read$/.test(path)) return json({});
+      if (/^\/api\/node\/rooms\/dm-lead\/(read|watch)$/.test(path)) return json({});
       if (path === "/api/node/rooms/dm-lead/messages" && method === "GET") return json({ messages: state.messages });
       const one = /^\/api\/node\/messages\/([^/]+)$/.exec(path);
       if (one && method === "GET" && cardOf(one[1])) return json({ message: cardOf(one[1]) });
@@ -175,7 +175,7 @@ try {
     const card = page.locator("#m-c-login");
     await card.getByText("@lead needs you to sign in to ledger.example.com").waitFor();
     assert.ok(await card.getByText("On Mira's laptop · Why: the page has a password field.").isVisible());
-    assert.ok(await card.getByText("only you").isVisible(), "owner only");
+    assert.ok(await card.getByTitle("Only you see this card").isVisible(), "owner only: the head's lock mark");
     const answers = await card.locator("[data-owner-card]").getByRole("button").allInnerTexts();
     assert.deepEqual(answers.map((text) => text.trim()).filter((text) => !/Open on your phone/.test(text)), ["Sign in here", "Type my login", "Use saved login", "Not now"], "the remote view first, then the rest");
     assert.equal(await card.getByRole("button", { name: "Use the window on Mira's laptop" }).count(), 0, "no screen there: no window to use");
@@ -296,8 +296,8 @@ try {
     // A device code: the code, large, Copy, the page in a new tab, the command, the computer and the time left.
     const deviceCode = page.locator("#m-c-code");
     await deviceCode.getByText("F7KQ-9PZT").waitFor();
-    assert.ok(await deviceCode.getByText("only you", { exact: true }).isVisible(), "owner only");
-    assert.ok(await deviceCode.getByText("Waiting for you").isVisible());
+    assert.ok(await deviceCode.getByTitle("Only you see this card").isVisible(), "owner only: the head's lock mark");
+    assert.ok(await deviceCode.locator('[data-owner-card="waiting"]').getByText("Needs you", { exact: true }).isVisible(), "its head says it needs me");
     assert.equal((await deviceCode.locator("[data-device-code-value]").innerText()).trim(), "F7KQ-9PZT");
     const fontSize = await deviceCode.locator("[data-device-code-value]").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
     assert.ok(fontSize >= 24, `the code is large: ${fontSize}px`);

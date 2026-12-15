@@ -2,10 +2,10 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import type { Avatar } from "@/lib/types";
 import { FACE_COLORS, FACE_SHAPES, faceFromStatus, normalizeFace, paintNode, type FaceLook } from "@/lib/node-face";
-import type { WorkingZone } from "@/lib/working-motion";
+import { workingMotion, type WorkingZone } from "@/lib/working-motion";
 import { useAppearance, useVisibleMotion } from "./appearance-provider";
 
 const DEFAULT_LOOK: Avatar = { shape: "orb", color: "#D7B56F", eyes: "dot" };
@@ -77,6 +77,17 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
   gazeRef.current = gaze;
   const press = useRef({ start: -10, until: -10 });
   const phase = phaseOf(look);
+  // In a list or the chat (a work zone) only a working face moves, one at a time across the page (lib/working-motion.ts);
+  // idle faces there stay still. Faces elsewhere (a header, a profile, a preview) keep their own life.
+  const id = useId();
+  const working = thinking && !dim;
+  useEffect(() => {
+    if (visible && working && workZone) return workingMotion.register(id, workZone);
+  }, [visible, working, workZone, id]);
+  const selected = useSyncExternalStore(workingMotion.subscribe, () => workingMotion.getSnapshot() === id, () => false);
+  const moving = visible && (!workZone || (working && selected));
+  // A still face still plays an expression (a press): this restarts its loop until the expression ends.
+  const kick = useRef(() => {});
 
   useEffect(() => {
     const root = wrap.current;
@@ -84,6 +95,7 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
     const play = () => {
       const now = performance.now() / 1000;
       press.current = { start: now, until: now + 0.78 };
+      kick.current();
     };
     root.addEventListener("node-react", play);
     return () => root.removeEventListener("node-react", play);
@@ -96,7 +108,10 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
     let frame = 0;
     let alive = true;
     const draw = (now: number) => {
+      frame = 0;
       if (!alive) return;
+      // A still face is drawn at a fixed moment, unless an expression is playing on it.
+      const live = !reduced && (moving || now / 1000 < press.current.until);
       const ctx = el.getContext("2d");
       if (!ctx) return;
       // Faces render at the screen's density (up to 2x), so the larger chat faces stay sharp.
@@ -111,7 +126,7 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
         state: status.state,
         think: status.think,
         work: status.work,
-        time: reduced ? 0.8 : now / 1000,
+        time: live ? now / 1000 : 0.8,
         phase,
         reduced,
         intensity: reduced ? 0.15 : 0.7,
@@ -121,11 +136,14 @@ export function NodeAvatar({ node, avatar, size = 36, thinking = false, resting 
         lookX: gazeRef.current?.x ?? 0,
         lookY: gazeRef.current?.y ?? 0,
       });
-      if (visible && !reduced) frame = requestAnimationFrame(draw);
+      if (live) frame = requestAnimationFrame(draw);
+    };
+    kick.current = () => {
+      if (alive && !frame && !reduced) frame = requestAnimationFrame(draw);
     };
     draw(performance.now());
-    return () => { alive = false; cancelAnimationFrame(frame); };
-  }, [visible, motion, size, look.shape, look.color, look.eyes, status.state, status.think, status.work, phase]);
+    return () => { alive = false; cancelAnimationFrame(frame); kick.current = () => {}; };
+  }, [moving, motion, size, look.shape, look.color, look.eyes, status.state, status.think, status.work, phase]);
 
   return (
     <span

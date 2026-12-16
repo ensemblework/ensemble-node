@@ -29,6 +29,7 @@ import { Drawer, IconButton, MenuItem, Spinner, useDismiss } from "../ui";
 import { ActivityView } from "../motion/activity-view";
 import { SkeletonRows } from "../motion/skeletons";
 import { Composer, type ComposerDraft, type MentionOption } from "./composer";
+import { onCompose, takeCompose } from "@/lib/compose";
 import { HelperThreadView } from "./helper-thread";
 import { authorLabel, MessageItem, NameLine, replyOf, type MessageContext } from "./message";
 import { PinnedBar, PinsDrawer } from "./pins";
@@ -150,6 +151,15 @@ export function RoomView({ roomId }: { roomId: string }) {
   const [stopping, setStopping] = useState(false);
   const [reply, setReply] = useState<Message | null>(null);
   const [draft, setDraft] = useState<ComposerDraft | null>(null);
+  // A draft Ensemble started here (Ask a node on a record): into the composer, for me to finish and send.
+  useEffect(() => {
+    const take = () => {
+      const text = takeCompose(roomId);
+      if (text) setDraft({ nonce: Date.now(), body: text, private: false, files: [] });
+    };
+    take();
+    return onCompose(take);
+  }, [roomId]);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [olderDone, setOlderDone] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);

@@ -8,6 +8,7 @@ import { ENSEMBLE_APP } from "@/lib/config";
 import { EMBED_THEME_KEY, guestMessage, isNodeAppPath, pageTitle, plainClick, readHostMessage, sharedHubPath, zoomKey } from "@/lib/embed";
 import { currentPath, HOST_SHOWN_EVENT, postToHost, routeHubClick, setEmbedState, useEmbed } from "@/lib/embed-client";
 import { keys } from "@/lib/hooks";
+import { offerCompose } from "@/lib/compose";
 import type { Bootstrap } from "@/lib/types";
 import { NodeAvatar } from "./node-avatar";
 import { Button } from "./ui";
@@ -44,6 +45,9 @@ function Bridge() {
         // The Hub already added a history entry for this move: replace, never push a second one.
         // Applied even while hidden (the Hub does not send it then).
         if (isNodeAppPath(message.path)) router.replace(message.path);
+      } else if (message.type === "compose") {
+        // Ask a node in Ensemble: the chat's view puts it in its composer (lib/compose.ts). Nothing is sent.
+        offerCompose(message.roomId, message.text);
       } else {
         // Hidden in the Hub: polls that only matter on screen pause and chats are not marked read; the
         // live stream, heartbeats and work go on. Shown again, a window waiting for Node may rejoin.

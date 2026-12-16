@@ -41,7 +41,12 @@ export type HostMessage =
   | Host<"theme", { mode: ThemeMode }>
   | Host<"navigate", { path: string }>
   | Host<"surface-theme", { colors: SurfaceColors }>
-  | Host<"visible", { visible: boolean }>;
+  | Host<"visible", { visible: boolean }>
+  | Host<"compose", { roomId: string; text: string }>;
+
+/** The longest draft the Hub may start in a chat (`compose`, Ask a node in Ensemble). */
+export const MAX_COMPOSE = 4_000;
+const ROOM_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 const head = { source: GUEST_SOURCE, v: BRIDGE_VERSION } as const;
 const count = (value: number) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
@@ -176,6 +181,9 @@ export function readHostMessage(event: { origin: string; source: unknown; data: 
       return typeof row.path === "string" ? { ...message, type: "navigate", path: row.path } : null;
     case "visible":
       return typeof row.visible === "boolean" ? { ...message, type: "visible", visible: row.visible } : null;
+    // Ask a node in Ensemble: a draft for one of my chats. It only fills the composer; the person sends it, or not.
+    case "compose":
+      return typeof row.roomId === "string" && ROOM_ID.test(row.roomId) && typeof row.text === "string" && row.text.length <= MAX_COMPOSE ? { ...message, type: "compose", roomId: row.roomId, text: row.text } : null;
     case "surface-theme": {
       if (!row.colors || typeof row.colors !== "object") return null;
       const colors = row.colors as Record<string, unknown>;

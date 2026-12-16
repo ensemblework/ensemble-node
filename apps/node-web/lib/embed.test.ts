@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ENSEMBLE_LINKS } from "./config";
-import { attentionCounts, EMBED_SCRIPT, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, sharedHubPath, SURFACE_COLORS, themeAsked, toHubPath, withoutEmbed, zoomKey } from "./embed";
+import { attentionCounts, EMBED_SCRIPT, MAX_COMPOSE, embedAsked, frameAncestors, guestMessage, isEmbedded, isNodeAppPath, originOf, pageTitle, plainClick, readHostMessage, sharedHubPath, SURFACE_COLORS, themeAsked, toHubPath, withoutEmbed, zoomKey } from "./embed";
 import { refHref } from "./entity-text";
 import { linkTarget } from "./text";
 
@@ -78,6 +78,10 @@ test("host messages are read only from the Hub's exact origin and window, in the
   assert.equal(from({ ...head, type: "init", mode: "sepia" }), null);
   assert.equal(from({ ...head, type: "visible", visible: "no" }), null);
   assert.equal(from({ ...head, type: "eval", code: "x" }), null);
+  assert.deepEqual(from({ ...head, type: "compose", roomId: "room_1-a", text: "About [Plan](ensemble://task/t1): " }), { ...head, type: "compose", roomId: "room_1-a", text: "About [Plan](ensemble://task/t1): " });
+  assert.equal(from({ ...head, type: "compose", roomId: "../settings", text: "x" }), null, "a draft names one chat, nothing else");
+  assert.equal(from({ ...head, type: "compose", roomId: "r1", text: 5 }), null);
+  assert.equal(from({ ...head, type: "compose", roomId: "r1", text: "x".repeat(MAX_COMPOSE + 1) }), null, "no longer than a draft the Hub may start");
   assert.equal(from("init"), null);
   assert.equal(readHostMessage({ origin: APP, source: parent, data: { ...head, type: "init", mode: "dark" } }, { app: "not a url", parent }), null);
 });

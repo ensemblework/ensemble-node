@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Crown, Download, Handshake, LogOut, MailPlus, Pencil, Pin, Plus, Repeat, Reply, ShieldCheck, Trash2, UserMinus, UserPlus, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
-import { ENSEMBLE_LINKS } from "@/lib/config";
 import { keys, limitsOf, putRoom, useBootstrap, useRoomRequests, useRoomStatus, useRoutines } from "@/lib/hooks";
 import { useSharedSurfaces } from "@/lib/embed-client";
 import { awayLine, presenceBadge, requestKind, requestState, requestUndecided } from "@/lib/rooms";
@@ -18,7 +17,7 @@ import { NodeAvatar, PersonAvatar } from "../node-avatar";
 import { NodeSettings } from "../node-settings";
 import { RoomAvatar } from "../room-avatar";
 import { RoutineRow } from "../routines";
-import { Button, Drawer, DrawerGuard, External, Field, Input, Notice, Pill, Segmented, SettingRow, SettingsGroup, SettingsLink, SettingsSection, Spinner } from "../ui";
+import { Button, Drawer, DrawerGuard, Field, Input, Notice, Pill, Segmented, SettingRow, SettingsGroup, SettingsLink, SettingsSection, Spinner } from "../ui";
 import { PinsList, pinAuthors } from "./pins";
 import { useKeepHelper } from "./helper-thread";
 import { PresenceDot } from "./room-cards";
@@ -686,7 +685,7 @@ export function RoomSettings({
         {creator ? (
           <Section
             title="Requests to join"
-            hint={`Up to ${limits.roomPeople} people (your own limit), counting open requests (${Math.max(0, seats)} left). Someone who declines can be asked again after ${limits.declineBlockDays} days. Only you see this list.`}
+            hint={`Up to ${limits.roomPeople} people, you and open requests included (${Math.max(0, seats)} left). Someone who declines can be asked again after ${limits.declineBlockDays} days. Only you see this list.`}
           >
             <div className="flex gap-2">
               <Input
@@ -704,10 +703,7 @@ export function RoomSettings({
             {inviteNote ? <Notice tone={inviteNote.tone}>{inviteNote.text}</Notice> : null}
             {seats <= 0 ? (
               <p className="text-xs text-muted">
-                This room is full for your limit.{" "}
-                <External href={ENSEMBLE_LINKS.sharing} icon className="link-quiet">
-                  Raise it in Ensemble&apos;s Settings › Sharing
-                </External>
+                This room is full: a room can have up to {limits.roomPeople} people, you and open requests to join included. Withdraw a request or remove someone to invite another.
               </p>
             ) : null}
             {room.invites.length ? (

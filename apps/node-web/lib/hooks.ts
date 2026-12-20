@@ -120,7 +120,7 @@ const confirmedReads = new Map<string, number>();
 /** Messages per page of a room. */
 export const PAGE = 100;
 
-export const DEFAULT_LIMITS: Limits = { roomPeople: 10, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"], declineBlockDays: 30 };
+export const DEFAULT_LIMITS: Limits = { roomPeople: 5, nodesPerPerson: 3, crewNodes: 24, pins: 25, reactions: ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"], declineBlockDays: 30 };
 
 export const limitsOf = (boot: Bootstrap | undefined): Limits => ({ ...DEFAULT_LIMITS, ...(boot?.limits ?? {}) });
 

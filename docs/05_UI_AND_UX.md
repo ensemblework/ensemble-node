@@ -179,7 +179,7 @@ Create → Node (`app/(app)/new/page.tsx`; the rules in `lib/crew.ts`, tested):
 | Start from | **Start from scratch** (chosen at first), then Ensemble's templates ([06 §4](06_CAPABILITIES_AND_ROADMAP.md#4-templates)). A template fills in the fields below. Choosing another replaces only the fields you have not changed. |
 | Name | Unique among your nodes, checked as you type and by Ensemble. |
 | Handle | After `@`: lowercase letters, digits and dashes, up to 24. It follows the name as Ensemble makes one ("TEST-E1" → `@test-e1`; a template's own handle while the name is the template's), numbered when one of your nodes has it, until you edit it. Checked as you type against your nodes' handles and `@all`, `@everyone` and `@nodes`; Ensemble's refusal shows under it too. |
-| Role | One or two words. |
+| Role | One of your Roles in Ensemble (Skills › Roles), offered as you type (`components/role-input.tsx`, `lib/roles.ts`), or a new name, which joins your roles there when you save. The hint under it says which. A template fills in the role it gets (the Software developer is the Builder). Nodes, crews and Ensemble's teams share these roles: a role renamed in Ensemble shows its new name here ([Ensemble docs/35](https://github.com/ensemblework/ensemble/blob/main/docs/35_ENSEMBLE_NODE.md#a-nodes-role)). |
 | Appearance | Shape, colour and eyes, with a live preview (`AppearancePicker` in `components/node-avatar.tsx`; the same picker in each new node of a crew and in the node's settings). |
 | Instructions | The template's instructions, editable. From scratch it is empty, with an example of what to write. |
 | Chat model | [The model picker](#the-model-picker). |

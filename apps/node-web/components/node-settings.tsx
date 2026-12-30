@@ -20,6 +20,8 @@ import type { Avatar, NodeFull, Room } from "@/lib/types";
 import { ModelPicker, useModelSummary } from "./model-picker";
 import { ModelLogo } from "./model-logo";
 import { HandleInput } from "./handle-input";
+import { RoleInput } from "./role-input";
+import { roleHint } from "@/lib/roles";
 import { AppearancePicker, nodeTint } from "./node-avatar";
 import { NodeCompanion } from "./node-companion";
 import { NodeMemories } from "./node-memory";
@@ -255,8 +257,8 @@ export function NodeSettings({ node, room, onExport, onJump }: { node: NodeFull;
           <HandleInput value={slug} onValue={setSlug} invalid={Boolean(fieldError.slug ?? slugProblem)} aria-label="Handle" />
         </Field>
       </div>
-      <Field label="Role">
-        <Input value={role} onChange={(event) => setRole(event.target.value)} maxLength={40} />
+      <Field label="Role" hint={roleHint(boot.data?.roles, role)}>
+        <RoleInput roles={boot.data?.roles} value={role} onChange={(event) => setRole(event.target.value)} />
       </Field>
       <Field label="Appearance" group>
         <AppearancePicker value={avatar} onChange={setAvatar} />

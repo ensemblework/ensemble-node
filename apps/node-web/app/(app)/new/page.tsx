@@ -17,6 +17,8 @@ import { AppearancePicker, NodeAvatar } from "@/components/node-avatar";
 import { NodePicker } from "@/components/node-picker";
 import { NodePreview } from "@/components/node-preview";
 import { Button, Field, Input, Notice, Segmented, Textarea } from "@/components/ui";
+import { RoleInput } from "@/components/role-input";
+import { roleHint } from "@/lib/roles";
 import { ContentSkeleton } from "@/components/motion/skeletons";
 
 type Tab = "node" | "crew" | "room";
@@ -167,8 +169,8 @@ function NewNode({ boot }: { boot: Bootstrap }) {
           />
         </Field>
       </div>
-      <Field label="Role" hint="One or two words: what it is in your team.">
-        <Input value={role} onChange={(event) => (setRole(event.target.value), mark("role"))} maxLength={40} placeholder={chosen?.role ?? "researcher"} />
+      <Field label="Role" hint={roleHint(boot.roles, role || chosen?.role || "")}>
+        <RoleInput roles={boot.roles} value={role} onChange={(event) => (setRole(event.target.value), mark("role"))} placeholder={chosen?.role ?? "Researcher"} />
       </Field>
       <Field label="Appearance" group>
         <AppearancePicker value={avatar} onChange={(next) => (setAvatar(next), mark("avatar"))} />
@@ -201,6 +203,7 @@ function CrewRow({
   onLead,
   onRemove,
   onSwap,
+  roles,
 }: {
   row: DraftNode;
   templateName: string | null;
@@ -213,6 +216,7 @@ function CrewRow({
   onLead: () => void;
   onRemove: () => void;
   onSwap: (node: NodeFull) => void;
+  roles: Bootstrap["roles"];
 }) {
   const [open, setOpen] = useState(false);
   const made = Boolean(row.createdId);
@@ -235,7 +239,7 @@ function CrewRow({
           </label>
           <label className="min-w-0">
             <span className="sr-only">Role</span>
-            <Input value={row.role} disabled={made} onChange={(event) => onChange({ role: event.target.value })} maxLength={40} placeholder="Role" />
+            <RoleInput roles={roles} value={row.role} disabled={made} onChange={(event) => onChange({ role: event.target.value })} placeholder="Role" aria-label={`${label}'s role`} />
           </label>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
@@ -452,6 +456,7 @@ function NewCrew({ boot }: { boot: Bootstrap }) {
                 onLead={() => setLead(`new:${row.key}`)}
                 onRemove={() => setRows((current) => current.filter((item) => item.key !== row.key))}
                 onSwap={(node) => swapForExisting(row, node)}
+                roles={boot.roles}
               />
             ))}
           </ul>

@@ -13,6 +13,8 @@ export type NodePublic = { id: string; ownerId: string; slug: string; name: stri
 /** What a helper may do: read (the default), run its own agent sessions, or use the computer's tools too. */
 export type HelperGrant = "read" | "sessions" | "computer";
 export type NodeFull = NodePublic & {
+  /** Its role in the owner's Roles in Ensemble (Skills › Roles); `role` is that role's name. */
+  roleId?: string | null;
   charter: string;
   provider: string | null;
   model: string | null;
@@ -405,6 +407,22 @@ export type GroupMode = "coordinated" | "independent";
 export type Computer = { id: string; name: string; platform: string; online: boolean; lastSeenAt: string | null };
 export type Credits = { available: boolean; limit: number; used: number; remaining: number; resetsAt: string; paused: boolean } | null;
 
+/** One of the owner's Roles in Ensemble (Skills › Roles): the one set of roles nodes, crews and Ensemble's teams share. */
+export type NodeRole = {
+  id: string;
+  name: string;
+  summary: string;
+  /** Ensemble's lead role (the Orchestrator): a crew's lead takes it. */
+  leads: boolean;
+  templateId: string | null;
+  /** What a node with no instructions of its own works by. */
+  instructions: string;
+  agent: string | null;
+  model: string | null;
+  effort: string | null;
+  skillCount: number;
+};
+
 export type NodeTemplate = { id: string; name: string; slug: string; role: string; summary: string; avatar: Avatar; charter: string; hidden?: boolean };
 export type CrewTemplate = { id: string; title: string; summary: string; nodes: string[]; lead: string };
 /**
@@ -447,6 +465,8 @@ export type Bootstrap = {
   invites: IncomingInvite[];
   limits: Limits;
   templates: { nodes: NodeTemplate[]; crews: CrewTemplate[] };
+  /** The owner's Roles in Ensemble. Missing from an Ensemble older than one set of roles. */
+  roles?: NodeRole[];
 };
 
 export type Run = {
